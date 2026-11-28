@@ -536,28 +536,43 @@ function kernelSequence(kind: string, stepId: string): number {
   return match ? Number(match[1]) : 0;
 }
 
-/** A call answered from history: its kind and id, no payloads. */
+/**
+ * A call answered from history: its kind and id and what it called for (the
+ * task type, the timer's length, the child's workflow type), which sdk-core
+ * compares with what the journal recorded. No payloads.
+ */
 function satisfied(step: ReachedStep): Command {
   switch (step.kind) {
     case 'task':
       return call(
         kernelSequence('task', step.id),
         step.id,
-        { oneofKind: 'runTask', runTask: RunTask.create() },
+        { oneofKind: 'runTask', runTask: RunTask.create({ taskType: step.workType ?? '' }) },
         true
       );
     case 'timer':
       return call(
         kernelSequence('timer', step.id),
         step.id,
-        { oneofKind: 'startTimer', startTimer: StartTimer.create() },
+        {
+          oneofKind: 'startTimer',
+          startTimer: StartTimer.create(
+            step.durationMs === undefined ? {} : { duration: duration(step.durationMs) }
+          ),
+        },
         true
       );
     case 'child':
       return call(
         0,
         '',
-        { oneofKind: 'startChild', startChild: StartChild.create({ workflowId: step.id }) },
+        {
+          oneofKind: 'startChild',
+          startChild: StartChild.create({
+            workflowId: step.id,
+            workflowType: step.workType ?? '',
+          }),
+        },
         true
       );
   }

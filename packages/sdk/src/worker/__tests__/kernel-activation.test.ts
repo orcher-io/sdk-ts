@@ -139,6 +139,30 @@ describe('a kernel activation', () => {
     expect(first?.oneofKind === 'runTask' && first.runTask.input).toEqual([]);
   });
 
+  it('says what each call answered from history called for', () => {
+    // No command says what a satisfied call was for, so the call itself
+    // does: sdk-core compares it with the step the journal recorded, and code
+    // that now calls other work there is not handed that step's outcome
+    // (sdk-core#182).
+    const [task, timer, child] = kernelCommands(
+      [],
+      [
+        { kind: 'task' as const, id: 'task-0', workType: 'charge' },
+        { kind: 'timer' as const, id: 'timer-1', durationMs: 5_400_500 },
+        { kind: 'child' as const, id: 'order-7-receipt', workType: 'receipt' },
+      ]
+    ).map((command) => command.what);
+    expect(task?.oneofKind === 'runTask' && task.runTask.taskType).toBe('charge');
+    expect(timer?.oneofKind === 'startTimer' && timer.startTimer.duration).toEqual({
+      seconds: '5400',
+      nanos: 500_000_000,
+    });
+    expect(child?.oneofKind === 'startChild' && child.startChild).toMatchObject({
+      workflowId: 'order-7-receipt',
+      workflowType: 'receipt',
+    });
+  });
+
   it.each([
     [1, 1],
     [2, 2],

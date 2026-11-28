@@ -83,6 +83,15 @@ export type StepKind = 'task' | 'timer' | 'child';
 export interface ReachedStep {
   id: string;
   kind: StepKind;
+  /**
+   * What the code called for there: the task type or child workflow type.
+   * When the journal already answers the step no command says so, and
+   * sdk-core compares this with what the journal recorded: code that now
+   * calls other work at a recorded step is not handed that step's outcome.
+   */
+  workType?: string;
+  /** What the code called for there, for a timer: its length. */
+  durationMs?: number;
 }
 
 /**
@@ -543,7 +552,7 @@ export class WorkflowContext {
     // already completed.
     const sequence = this.nextSequence();
     const taskId = this.stepIdFor('task', sequence, `${taskName}_${sequence}`);
-    this.reachStep(taskId, 'task');
+    this.reachStep(taskId, 'task', { workType: taskName });
     this.cancellationFor(taskId);
 
     // A journaled result means the task already ran: return it instead of
@@ -671,7 +680,7 @@ export class WorkflowContext {
     const sequence = this.nextSequence();
     const sessionId = `session_${sequence}`;
     const taskId = this.stepIdFor('task', sequence, `${SESSION_CREATE_TASK}_${sequence}`);
-    this.reachStep(taskId, 'task');
+    this.reachStep(taskId, 'task', { workType: SESSION_CREATE_TASK });
     this.cancellationFor(taskId);
 
     // On replay, the journaled session creation result is a serialized SessionInfo.
@@ -896,7 +905,7 @@ export class WorkflowContext {
    * this check, so IDs stay in lockstep across replays.
    */
   private emitTimer(timerId: string, sequence: number, durationMs: number): void {
-    this.reachStep(timerId, 'timer');
+    this.reachStep(timerId, 'timer', { durationMs });
     this.cancellationFor(`timer:${timerId}`);
     if (this.state.pendingTaskResults.has(`timer:${timerId}`)) {
       this.observe(`timer:${timerId}`);
@@ -974,7 +983,7 @@ export class WorkflowContext {
     // consumed so ordering stays stable.
     const sequence = this.nextSequence();
     const workflowId = options?.workflowId || this.defaultChildId(sequence);
-    this.reachStep(workflowId, 'child');
+    this.reachStep(workflowId, 'child', { workType: workflowType });
 
     // Emit StartChildWorkflow unless the child has already completed, in which
     // case its outcome is cached under `child:{id}`.
@@ -1081,7 +1090,7 @@ export class WorkflowContext {
     // it (informational only) so it does not consume values from ctx.random.
     const sequence = this.nextSequence();
     const workflowId = options?.workflowId || this.defaultChildId(sequence);
-    this.reachStep(workflowId, 'child');
+    this.reachStep(workflowId, 'child', { workType: workflowType });
     const runId = `run_${workflowId}`;
 
     // Emit StartChildWorkflow unless the child has already completed. This does
@@ -1649,7 +1658,7 @@ export class WorkflowContext {
       : this.eventTimeoutTimerId(eventName);
     // Reached on every path, whichever of the event and the deadline wins:
     // the journal holds this timer whenever an earlier activation parked here.
-    this.reachStep(timerId, 'timer');
+    this.reachStep(timerId, 'timer', { durationMs: timeoutMs });
     const fired = this.state.pendingTaskResults.get(`timer:${timerId}`);
     const timerFired = this.state.pendingTaskResults.has(`timer:${timerId}`);
     // This wait's result is the event or the deadline, whichever the journal
@@ -1909,8 +1918,12 @@ export class WorkflowContext {
    *
    * @internal
    */
-  reachStep(stepId: string, kind: StepKind): void {
-    this.reachedSteps.push({ id: stepId, kind });
+  reachStep(
+    stepId: string,
+    kind: StepKind,
+    called: { workType?: string; durationMs?: number } = {}
+  ): void {
+    this.reachedSteps.push({ id: stepId, kind, ...called });
   }
 
   /**
