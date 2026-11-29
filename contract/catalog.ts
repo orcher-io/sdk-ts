@@ -1003,6 +1003,49 @@ export const childIdChangesOnReplay = workflow<{ key: string }, unknown>({
   },
 });
 
+/** How many times `replay_counted` ran for each run, keyed by the harness key. */
+export const countedTaskRuns = new Map<string, number>();
+
+type Keyed = { key: string };
+
+/** The step recorded ahead of the place the code later changes. */
+export const replayFirst = task<Keyed, unknown>({
+  name: 'replay_first',
+  execute: async (): Promise<unknown> => ({ first: true }),
+});
+
+/** The task the changed code adds: it has no place in the run's journal. */
+export const replayAdded = task<Keyed, unknown>({
+  name: 'replay_added',
+  execute: async (): Promise<unknown> => ({ added: true }),
+});
+
+/** The recorded step the added task lands on. Counts its runs. */
+export const replayCounted = task<Keyed, unknown>({
+  name: 'replay_counted',
+  retryPolicy: { maxAttempts: 1 },
+  execute: async (_ctx: TaskContext, input: Keyed): Promise<unknown> => {
+    countedTaskRuns.set(input.key, (countedTaskRuns.get(input.key) ?? 0) + 1);
+    return { counted: true };
+  },
+});
+
+/** Runs two tasks, and once the second has run, calls a third ahead of it:
+ * what a deploy that adds a task does to a run already in flight. The added
+ * task stands where the journal recorded `replay_counted`, so replaying is
+ * deliberately not deterministic. */
+export const taskAddedOnReplay = workflow<Keyed, unknown>({
+  name: 'task_added_on_replay',
+  run: async (ctx: WorkflowContext, input: Keyed): Promise<unknown> => {
+    recordActivation(input.key);
+    const changed = (countedTaskRuns.get(input.key) ?? 0) >= 1;
+    const first = await ctx.executeTask(replayFirst, { key: input.key });
+    const added = changed ? await ctx.executeTask(replayAdded, { key: input.key }) : undefined;
+    const counted = await ctx.executeTask(replayCounted, { key: input.key });
+    return { first, added, counted };
+  },
+});
+
 // ---------------------------------------------------------------------------
 // Falsy values, list inputs and several arguments arrive exactly.
 // ---------------------------------------------------------------------------
