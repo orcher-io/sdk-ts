@@ -84,6 +84,11 @@ import {
   countedChild,
   childIdChangesOnReplay,
   childRuns,
+  taskAddedOnReplay,
+  replayFirst,
+  replayAdded,
+  replayCounted,
+  countedTaskRuns,
   falsyValue,
   falsyTaskResults,
   falsyResult,
@@ -471,6 +476,7 @@ async function runNonDeterminismHeldScenario(
     const observed = {
       replayed: (activations.get(key) ?? 0) >= 2,
       child_runs: childRuns.get(key) ?? 0,
+      task_runs: countedTaskRuns.get(key) ?? 0,
     };
     if (jsonMatches(expect.observed ?? {}, observed)) return [true, ''];
     return [
@@ -985,6 +991,7 @@ async function main(): Promise<void> {
       sagaCompensateFailure,
       countedChild,
       childIdChangesOnReplay,
+      taskAddedOnReplay,
       falsyTaskResults,
       falsyResult,
       listInput,
@@ -1010,6 +1017,9 @@ async function main(): Promise<void> {
       sagaRelease,
       sagaRefund,
       sagaCompensationsRan,
+      replayFirst,
+      replayAdded,
+      replayCounted,
       falsyValue,
       listTask,
       severalArgumentsTask,
