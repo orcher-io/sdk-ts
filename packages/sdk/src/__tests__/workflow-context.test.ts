@@ -10,12 +10,12 @@
  * - Command generation
  */
 
-import { isWorkflowSuspension } from '../errors';
 import { WorkflowContext, WorkflowExecution } from '../workflow/context';
 import { WorkflowRandom } from '../workflow/random';
 import { WorkflowTime } from '../workflow/time';
 import { Duration } from '../workflow/types';
 import { GlobalRegistry } from '../di/registry';
+import { waiting } from './support/waiting';
 
 describe('WorkflowContext', () => {
   let ctx: WorkflowContext;
@@ -274,12 +274,10 @@ describe('WorkflowContext', () => {
         retryPolicy: undefined,
       });
 
-      try {
-        await ctx.executeTask(taskRef, { test: 'data' });
-      } catch (error: any) {
-        // Expected to throw suspension error
-        expect(error.message).toContain('Workflow suspended');
-      }
+      // The call waits for the task: it neither returns nor throws.
+      expect(await waiting(ctx, ctx.executeTask(taskRef, { test: 'data' }))).toBe(
+        'Waiting for task: testTask'
+      );
 
       const commands = ctx.takeCommands();
       expect(commands).toHaveLength(1);
@@ -290,7 +288,7 @@ describe('WorkflowContext', () => {
       });
     });
 
-    it('marks suspension so the executor can re-assert a swallowed signal', async () => {
+    it('marks suspension so the executor can end the activation', async () => {
       class MockTaskHandler {
         async run(_c: any, i: any) {
           return i;
@@ -307,18 +305,14 @@ describe('WorkflowContext', () => {
 
       expect(ctx.wasSuspensionRequested()).toBe(false);
 
-      let caught: unknown;
-      try {
-        await ctx.executeTask(taskRef as any, {});
-      } catch (e) {
-        caught = e;
-      }
+      // Nothing is thrown into the workflow's code: the call stays pending ...
+      const reason = await waiting(ctx, ctx.executeTask(taskRef as any, {}));
 
-      // The thrown value is the identifiable suspension signal ...
-      expect(isWorkflowSuspension(caught)).toBe(true);
-      // ... and the context recorded it, so the executor re-asserts suspension even
-      // if user code swallows the throw — a swallowed signal can't break durability.
+      // ... and the context recorded why and on what it waits, which is what the
+      // executor reports when it ends the activation.
       expect(ctx.wasSuspensionRequested()).toBe(true);
+      expect(reason).toBe('Waiting for task: t_reassert');
+      expect(ctx.pendingSuspensionOps()).toEqual([expect.stringMatching(/^t_reassert_\d+$/)]);
     });
 
     it('should use replay cache when replaying', async () => {
@@ -398,11 +392,11 @@ describe('WorkflowContext', () => {
 
   describe('timers', () => {
     it('should suspend on sleep (first execution)', async () => {
-      await expect(ctx.sleep(Duration.fromSeconds(1))).rejects.toThrow(/Waiting for timer/);
+      expect(await waiting(ctx, ctx.sleep(Duration.fromSeconds(1)))).toMatch(/Waiting for timer/);
     });
 
     it('should generate a start timer command', async () => {
-      await expect(ctx.sleep(Duration.fromSeconds(5))).rejects.toThrow();
+      await waiting(ctx, ctx.sleep(Duration.fromSeconds(5)));
 
       const commands = ctx.takeCommands();
       expect(commands).toHaveLength(1);
@@ -414,7 +408,7 @@ describe('WorkflowContext', () => {
 
     it('should accept Duration helper', async () => {
       const duration = Duration.fromMinutes(5);
-      await expect(ctx.sleep(duration)).rejects.toThrow();
+      await waiting(ctx, ctx.sleep(duration));
 
       const commands = ctx.takeCommands();
       expect(commands[0]).toMatchObject({
@@ -503,12 +497,10 @@ describe('WorkflowContext', () => {
 
       expect(userData.email).toBe('user@example.com');
 
-      // Execute registered task (will throw suspension error)
-      try {
-        await ctx.executeTask(sendEmailRef, { to: userData.email });
-      } catch (error: any) {
-        expect(error.message).toContain('Workflow suspended');
-      }
+      // Execute registered task (the call waits for it)
+      expect(await waiting(ctx, ctx.executeTask(sendEmailRef, { to: userData.email }))).toBe(
+        'Waiting for task: sendEmail'
+      );
 
       const commands = ctx.takeCommands();
       expect(commands).toHaveLength(2);

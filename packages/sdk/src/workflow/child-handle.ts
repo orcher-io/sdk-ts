@@ -228,7 +228,7 @@ export class ChildWorkflowHandle<T = any> {
  * @internal
  */
 export interface ChildWorkflowParent {
-  resolveChildWorkflowResult<T = any>(workflowType: string, workflowId: string): T;
+  resolveChildWorkflowResult<T = any>(workflowType: string, workflowId: string): T | Promise<T>;
   sendEventToChild(workflowId: string, eventName: string, payload: unknown): Promise<void>;
   cancelChildWorkflow(workflowId: string): Promise<void>;
 }

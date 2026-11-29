@@ -18,7 +18,7 @@
  *
  * @example
  * ```ts
- * import { Saga, isWorkflowSuspension } from '@orcher/sdk';
+ * import { Saga } from '@orcher/sdk';
  *
  * // bookingTasks = createTaskRefs(BookingTasks), paymentTasks = createTaskRefs(PaymentTasks)
  * const saga = new Saga();
@@ -35,10 +35,7 @@
  *
  *   saga.commit();
  * } catch (err) {
- *   // `ctx.executeTask` suspends the workflow by throwing, and this `catch`
- *   // sees that too. It is not a failure: re-throw it before compensating,
- *   // or a healthy workflow undoes its own steps.
- *   if (isWorkflowSuspension(err)) throw err;
+ *   // Only a real failure gets here: a step that is waiting throws nothing.
  *   await saga.compensate();
  *   throw err;
  * }
@@ -54,11 +51,9 @@ import { ErrorCode, WorkflowError, isWorkflowSuspension } from '../errors';
 
 /**
  * Whether a thrown value is the durable *suspension* signal rather than a real
- * error. Suspension is control flow: `ctx.executeTask`/`ctx.execute`/timers
- * throw `WorkflowError.suspended()` to hand control back to the executor so it
- * can schedule work and replay the workflow. Combinators that catch errors
- * (sagas, races, retries) MUST re-throw this untouched — never treat it as a
- * failed step.
+ * error. The context no longer throws it into workflow code (a waiting step's
+ * promise stays pending), so a saga's action does not raise it; the check is
+ * kept for an action that throws one itself, which is still not a failed step.
  *
  * Matched by code, as {@link isWorkflowSuspension} does, not by class: a
  * signal from a second copy of the SDK (a CommonJS and an ES module build

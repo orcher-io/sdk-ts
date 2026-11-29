@@ -10,7 +10,8 @@
 
 import { WorkflowContext } from '../context';
 import { Duration } from '../types';
-import { WorkflowError, ErrorCode, isWorkflowCancellation } from '../../errors';
+import { WorkflowError, isWorkflowCancellation } from '../../errors';
+import { waiting } from '../../__tests__/support/waiting';
 import type { TaskReference } from '../../di/types';
 
 const execution = {
@@ -50,8 +51,6 @@ async function outcome(run: () => Promise<unknown>): Promise<unknown> {
 }
 
 const isCancellation = (e: unknown) => e instanceof WorkflowError && isWorkflowCancellation(e);
-const isSuspension = (e: unknown) =>
-  e instanceof WorkflowError && e.code === ErrorCode.WORKFLOW_SUSPENDED;
 
 describe('cancellation requests', () => {
   it('receives a result recorded before the request', async () => {
@@ -68,7 +67,7 @@ describe('cancellation requests', () => {
     expect(ctx.isCancelRequested()).toBe(true);
 
     // Cleanup: the next wait is scheduled as usual, not cancelled again.
-    expect(isSuspension(await outcome(() => ctx.executeTask(refund, 2)))).toBe(true);
+    expect(await waiting(ctx, ctx.executeTask(refund, 2))).toBe('Waiting for task: refund');
   });
 
   it('tells the same wait on every replay', async () => {
@@ -97,7 +96,7 @@ describe('cancellation requests', () => {
     const after = asked(3, 2);
     expect(isCancellation(await outcome(() => after.executeTask(work, 0)))).toBe(true);
     // Cleanup runs.
-    expect(isSuspension(await outcome(() => after.executeTask(refund, 1)))).toBe(true);
+    expect(await waiting(after, after.executeTask(refund, 1))).toBe('Waiting for task: refund');
   });
 
   it('receives a result with no known place', async () => {
@@ -118,7 +117,7 @@ describe('cancellation requests', () => {
 
   it('cancels nothing without a request', async () => {
     const ctx = replaying();
-    expect(isSuspension(await outcome(() => ctx.executeTask(work, 0)))).toBe(true);
+    expect(await waiting(ctx, ctx.executeTask(work, 0))).toBe('Waiting for task: work');
     expect(ctx.isCancelRequested()).toBe(false);
   });
 

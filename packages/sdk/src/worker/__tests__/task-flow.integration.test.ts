@@ -23,7 +23,7 @@ import { globalRegistry } from '../../di/registry';
 import { Injectable } from '../../di/decorators/injectable';
 import { Tasks } from '../../di/decorators/tasks';
 import { Task } from '../../di/decorators/task';
-import { WorkflowError, ErrorCode } from '../../errors';
+import { waiting } from '../../__tests__/support/waiting';
 import { fromPayload } from '../../core/bridge/payload';
 import type { TaskReference } from '../../di/types';
 import type { Logger, TaskDefinition, ExecutionRequest } from '../types';
@@ -71,21 +71,12 @@ describe('Task Flow Integration', () => {
         methodName: 'charge',
       };
 
-      // Execute task should throw suspended error
-      let suspendedError: WorkflowError | null = null;
-      try {
-        await ctx.executeTask(taskRef, { amount: 100 });
-      } catch (e) {
-        if (e instanceof WorkflowError) {
-          suspendedError = e;
-        } else {
-          throw e;
-        }
-      }
+      // Execute task should wait: the call neither returns nor throws
+      const reason = await waiting(ctx, ctx.executeTask(taskRef, { amount: 100 }));
 
       // Verify workflow suspended
-      expect(suspendedError).not.toBeNull();
-      expect((suspendedError as any).code).toBe(ErrorCode.WORKFLOW_SUSPENDED);
+      expect(ctx.wasSuspensionRequested()).toBe(true);
+      expect(reason).toBe('Waiting for task: chargeCard');
 
       // Verify SCHEDULE_TASK command was emitted
       const commands = ctx.takeCommands();
@@ -124,7 +115,7 @@ describe('Task Flow Integration', () => {
       };
 
       // Should suspend
-      await expect(ctx.executeTask(taskRef, {})).rejects.toThrow();
+      await waiting(ctx, ctx.executeTask(taskRef, {}));
 
       // Should emit SCHEDULE_TASK
       const commands = ctx.takeCommands();
@@ -132,7 +123,7 @@ describe('Task Flow Integration', () => {
       expect(commands[0].type).toBe(WorkflowCommandType.SCHEDULE_TASK);
     });
 
-    it('should include task ID in suspension message', async () => {
+    it('should name the task in the suspension reason', async () => {
       const ctx = new WorkflowContext(
         {
           workflowId: 'wf-123',
@@ -153,16 +144,9 @@ describe('Task Flow Integration', () => {
         methodName: 'process',
       };
 
-      let errorMessage = '';
-      try {
-        await ctx.executeTask(taskRef, {});
-      } catch (e) {
-        if (e instanceof Error) {
-          errorMessage = e.message;
-        }
-      }
+      const reason = await waiting(ctx, ctx.executeTask(taskRef, {}));
 
-      expect(errorMessage).toContain('Waiting for task: processPayment');
+      expect(reason).toContain('Waiting for task: processPayment');
     });
   });
 
@@ -223,7 +207,7 @@ describe('Task Flow Integration', () => {
       };
 
       // Should suspend because no cached result
-      await expect(ctx.executeTask(taskRef, {})).rejects.toThrow();
+      await waiting(ctx, ctx.executeTask(taskRef, {}));
 
       // Should emit SCHEDULE_TASK
       const commands = ctx.takeCommands();
