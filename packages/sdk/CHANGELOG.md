@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.23](https://github.com/orcher-io/sdk-ts/compare/v0.5.22...v0.5.23) (2026-11-29)
+
+
+### Bug Fixes
+
+* a step that has to wait throws nothing into the workflow's code ([#96](https://github.com/orcher-io/sdk-ts/issues/96)) ([7f1de13](https://github.com/orcher-io/sdk-ts/commit/7f1de137cb699552dea225060737158071faa2ee)), closes [#25](https://github.com/orcher-io/sdk-ts/issues/25) [#89](https://github.com/orcher-io/sdk-ts/issues/89)
+* say what a call answered from history called ([#94](https://github.com/orcher-io/sdk-ts/issues/94)) ([6186287](https://github.com/orcher-io/sdk-ts/commit/6186287d96df52ce1370fb3164c87c6d33e8e28a)), closes [#93](https://github.com/orcher-io/sdk-ts/issues/93)
+* take sdk-core 0.23.4, which compares answered calls with the journal ([#98](https://github.com/orcher-io/sdk-ts/issues/98)) ([da85bcb](https://github.com/orcher-io/sdk-ts/commit/da85bcbfbdba816d39c90fd45ce98d164057c29c)), closes [#97](https://github.com/orcher-io/sdk-ts/issues/97)
+
 ## [0.5.22](https://github.com/orcher-io/sdk-ts/compare/v0.5.21...v0.5.22) (2026-11-28)
 
 
