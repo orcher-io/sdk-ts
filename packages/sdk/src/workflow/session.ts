@@ -132,7 +132,7 @@ export class SessionContext {
     // A step like any other: one number from the workflow's step counter.
     const sequence: number = (this.ctx as any).nextSequence();
     const taskId = this.ctx.stepIdFor('task', sequence, `${SESSION_COMPLETE_TASK}_${sequence}`);
-    this.ctx.reachStep(taskId, 'task');
+    this.ctx.reachStep(taskId, 'task', { workType: SESSION_COMPLETE_TASK });
 
     const command: ScheduleTaskCommand = {
       type: WorkflowCommandType.SCHEDULE_TASK,
