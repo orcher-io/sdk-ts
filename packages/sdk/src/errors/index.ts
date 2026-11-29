@@ -393,7 +393,8 @@ export class WorkflowError extends OrchestrationError {
    * The workflow is suspended, waiting on pending operations.
    *
    * Suspension is expected control flow, not a failure, so the severity is `INFO`.
-   * See {@link isWorkflowSuspension}.
+   * The worker uses it to end an activation; it is never thrown into a
+   * workflow's code. See {@link isWorkflowSuspension}.
    */
   static suspended(reason: string, pendingOperations: string[]): WorkflowError {
     return new WorkflowError(
@@ -550,23 +551,24 @@ export class WorkflowTimedOutError extends WorkflowOutcomeError {
 /**
  * Whether a thrown value is the workflow-suspension control signal.
  *
- * Inside a workflow, `ctx.executeTask()` / `ctx.waitForEvent()` / sessions
- * suspend by **throwing** {@link WorkflowError.suspended}. A `try/catch` around
- * those calls catches that signal like any other error, so if you catch errors
- * around them, you MUST re-throw the suspension:
+ * A workflow's code never sees one. A step that has to wait
+ * (`ctx.executeTask()`, `ctx.waitForEvent()`, a timer, a session) does not
+ * throw: its promise stays pending, and the run goes on in a later
+ * activation. So a `try/catch` around a step catches only the step's real
+ * failure, and needs no guard:
  *
  * ```ts
  * try {
  *   await ctx.executeTask(chargeCard, input);
  * } catch (e) {
- *   if (isWorkflowSuspension(e)) throw e; // never swallow suspension
  *   // ...handle a real task failure...
  * }
  * ```
  *
- * (The runtime also re-asserts a swallowed suspension as a safety net, but code
- * that re-throws is correct by construction.) Detection is by error code, so it
- * holds even if the value crossed a boundary and lost its prototype.
+ * Earlier releases threw the signal into the workflow and asked every `catch`
+ * to re-throw it. That check is harmless to keep and always false there now.
+ * Detection is by error code, so it holds even if the value crossed a
+ * boundary and lost its prototype.
  */
 export function isWorkflowSuspension(err: unknown): boolean {
   return (

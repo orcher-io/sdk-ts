@@ -23,7 +23,7 @@ import { globalRegistry as diGlobalRegistry } from '../../di/registry';
 import { createTaskRefs } from '../../di/types';
 import { TaskContext } from '../../task/context';
 import { TaskExecutor } from '../../worker/task-executor';
-import { WorkflowError, ErrorCode } from '../../errors';
+import { waiting } from '../../__tests__/support/waiting';
 import type { TaskReference } from '../../di/types';
 import type { ExecutionRequest, Logger, TaskDefinition } from '../../worker/types';
 
@@ -52,14 +52,7 @@ function createWorkflowContext(replaying = false): WorkflowContext {
  * that the workflow suspended rather than running the task itself.
  */
 async function scheduleTask<I>(ctx: WorkflowContext, ref: TaskReference<I, any>, input: I) {
-  let thrown: unknown;
-  try {
-    await ctx.executeTask(ref, input);
-  } catch (e) {
-    thrown = e;
-  }
-  expect(thrown).toBeInstanceOf(WorkflowError);
-  expect((thrown as WorkflowError).code).toBe(ErrorCode.WORKFLOW_SUSPENDED);
+  expect(await waiting(ctx, ctx.executeTask(ref, input))).toBe(`Waiting for task: ${ref.taskName}`);
 
   const commands = ctx.takeCommands();
   expect(commands).toHaveLength(1);

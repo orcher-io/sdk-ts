@@ -12,6 +12,7 @@
 import { WorkflowContext, WorkflowExecution, WorkflowCommandType } from '../workflow/context';
 import { Duration } from '../workflow/types';
 import { EventHelpers } from '../workflow/events';
+import { waiting } from './support/waiting';
 
 describe('WorkflowContext Event Methods', () => {
   let ctx: WorkflowContext;
@@ -47,25 +48,17 @@ describe('WorkflowContext Event Methods', () => {
     });
 
     it('should accept valid event names', async () => {
-      // Valid names pass validation and then suspend execution, so the
-      // suspension error is caught and must not be a validation error.
+      // Valid names pass validation and then wait for the event; a validation
+      // error would reject the call instead.
       const validNames = ['approve', 'order_received', 'payment-done', 'Event123'];
 
       for (const name of validNames) {
-        try {
-          await ctx.waitForEvent(name);
-        } catch (err: any) {
-          expect(err.message).not.toContain('Event name must');
-        }
+        expect(await waiting(ctx, ctx.waitForEvent(name))).toBe(`Waiting for event: ${name}`);
       }
     });
 
     it('should generate WAIT_FOR_EVENT command', async () => {
-      try {
-        await ctx.waitForEvent('approve');
-      } catch {
-        // Expected to throw (suspension)
-      }
+      await waiting(ctx, ctx.waitForEvent('approve'));
 
       const commands = ctx.takeCommands();
       expect(commands).toHaveLength(1);
@@ -77,17 +70,9 @@ describe('WorkflowContext Event Methods', () => {
     });
 
     it('takes no number from the step counter', async () => {
-      try {
-        await ctx.waitForEvent('event1');
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEvent('event1'));
 
-      try {
-        await ctx.waitForEvent('event2');
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEvent('event2'));
 
       // A wait is not an engine step: parked or not, it leaves the counter
       // where it was, so the steps around it keep their ids once the event is
@@ -121,12 +106,10 @@ describe('WorkflowContext Event Methods', () => {
       const validTimeouts = [1, 100, 1000, 60000, 86400000]; // 1ms to 24 hours
 
       for (const timeout of validTimeouts) {
-        try {
-          await ctx.waitForEventWithTimeout('approve', timeout);
-        } catch (err: any) {
-          // Should fail with suspension, not validation error
-          expect(err.message).not.toContain('Timeout must be');
-        }
+        // Waits for the event; a validation error would reject the call instead.
+        expect(await waiting(ctx, ctx.waitForEventWithTimeout('approve', timeout))).toBe(
+          'Waiting for event (with timeout): approve'
+        );
       }
     });
 
@@ -134,9 +117,7 @@ describe('WorkflowContext Event Methods', () => {
     // the wait (which the engine ignores) and a StartTimer for the deadline
     // (which the engine fires).
     it('parks on the event and starts a deadline timer', async () => {
-      await expect(
-        ctx.waitForEventWithTimeout('approve', Duration.fromSeconds(5))
-      ).rejects.toThrow();
+      await waiting(ctx, ctx.waitForEventWithTimeout('approve', Duration.fromSeconds(5)));
 
       const commands = ctx.takeCommands();
       expect(commands).toHaveLength(2);
@@ -185,10 +166,8 @@ describe('WorkflowContext Event Methods', () => {
       // timer only times out the wait it belongs to.
       ctx.bufferEvent('status', { round: 1 });
       await ctx.waitForEventWithTimeout('status', Duration.fromSeconds(1));
-      await expect(
-        ctx.waitForEventWithTimeout('status', Duration.fromSeconds(1))
-      ).rejects.toThrow();
-      await expect(ctx.waitForEventWithTimeout('other', Duration.fromSeconds(2))).rejects.toThrow();
+      await waiting(ctx, ctx.waitForEventWithTimeout('status', Duration.fromSeconds(1)));
+      await waiting(ctx, ctx.waitForEventWithTimeout('other', Duration.fromSeconds(2)));
 
       const timers = ctx
         .takeCommands()
@@ -259,17 +238,9 @@ describe('WorkflowContext Event Methods', () => {
   describe('command generation', () => {
     it('should generate deterministic commands', async () => {
       // Generate commands in sequence
-      try {
-        await ctx.waitForEvent('event1');
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEvent('event1'));
 
-      try {
-        await ctx.waitForEventWithTimeout('event2', 1000);
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEventWithTimeout('event2', 1000));
 
       // The wait with a timeout also emits its deadline timer.
       const commands = ctx.takeCommands();
@@ -288,17 +259,9 @@ describe('WorkflowContext Event Methods', () => {
     });
 
     it('should include event names in commands', async () => {
-      try {
-        await ctx.waitForEvent('order_approved');
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEvent('order_approved'));
 
-      try {
-        await ctx.waitForEvent('payment_received');
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEvent('payment_received'));
 
       const commands = ctx.takeCommands();
       expect((commands[0] as any).eventName).toBe('order_approved');
@@ -306,11 +269,7 @@ describe('WorkflowContext Event Methods', () => {
     });
 
     it('should clear commands after taking', async () => {
-      try {
-        await ctx.waitForEvent('test');
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEvent('test'));
 
       const commands1 = ctx.takeCommands();
       expect(commands1).toHaveLength(1);
@@ -323,12 +282,7 @@ describe('WorkflowContext Event Methods', () => {
   describe('integration scenarios', () => {
     it('should handle approval workflow pattern', async () => {
       // Simulate approval workflow
-      try {
-        // Wait for approval with 24-hour timeout
-        await ctx.waitForEventWithTimeout('approve', 24 * 60 * 60 * 1000);
-      } catch {
-        // Expected suspension
-      }
+      await waiting(ctx, ctx.waitForEventWithTimeout('approve', 24 * 60 * 60 * 1000));
 
       // The wait, and the durable timer that enforces its 24-hour deadline.
       const commands = ctx.takeCommands();
@@ -341,18 +295,10 @@ describe('WorkflowContext Event Methods', () => {
 
     it('should handle multi-step approval', async () => {
       // Department approval
-      try {
-        await ctx.waitForEventWithTimeout('dept_approve', 48 * 60 * 60 * 1000);
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEventWithTimeout('dept_approve', 48 * 60 * 60 * 1000));
 
       // Executive approval
-      try {
-        await ctx.waitForEventWithTimeout('exec_approve', 72 * 60 * 60 * 1000);
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEventWithTimeout('exec_approve', 72 * 60 * 60 * 1000));
 
       const waits = ctx.takeCommands().filter((c) => c.type === WorkflowCommandType.WAIT_FOR_EVENT);
       expect(waits).toHaveLength(2);
@@ -372,18 +318,10 @@ describe('WorkflowContext Event Methods', () => {
 
     it('should combine events with other workflow operations', async () => {
       // Wait for order event
-      try {
-        await ctx.waitForEvent('order_received');
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEvent('order_received'));
 
       // Wait for payment with timeout
-      try {
-        await ctx.waitForEventWithTimeout('payment_confirmed', 300000); // 5 min
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEventWithTimeout('payment_confirmed', 300000)); // 5 min
 
       // Get all commands: two waits, and the second one's deadline timer.
       const commands = ctx.takeCommands();
@@ -403,16 +341,9 @@ describe('WorkflowContext Event Methods', () => {
         reason: string;
       }
 
-      // Type-safe event waiting
-      try {
-        const approval = await ctx.waitForEvent<ApprovalData>('approve');
-        // TypeScript should know approval is ApprovalData
-        if (approval) {
-          expect(typeof approval.approved).toBe('boolean');
-        }
-      } catch {
-        // Expected suspension
-      }
+      // Type-safe event waiting: the call is typed by the payload it resolves to.
+      const approval: Promise<ApprovalData> = ctx.waitForEvent<ApprovalData>('approve');
+      expect(await waiting(ctx, approval)).toBe('Waiting for event: approve');
     });
 
     it('should support timeout with generic types', async () => {
@@ -422,15 +353,12 @@ describe('WorkflowContext Event Methods', () => {
         items: string[];
       }
 
-      try {
-        const order = await ctx.waitForEventWithTimeout<OrderData>('order', 5000);
-        // TypeScript should know order is OrderData | null
-        if (order) {
-          expect(typeof order.orderId).toBe('string');
-        }
-      } catch {
-        // Expected
-      }
+      // The call is typed by the payload, or null for a timeout.
+      const order: Promise<OrderData | null> = ctx.waitForEventWithTimeout<OrderData>(
+        'order',
+        5000
+      );
+      expect(await waiting(ctx, order)).toBe('Waiting for event (with timeout): order');
     });
   });
 
@@ -469,12 +397,8 @@ describe('WorkflowContext Event Methods', () => {
     it('should handle very long event names (max 255)', async () => {
       const longName = 'a'.repeat(255);
 
-      try {
-        await ctx.waitForEvent(longName);
-      } catch (err: any) {
-        // Should not fail validation
-        expect(err.message).not.toContain('Event name must not exceed');
-      }
+      // Passes validation and waits; a validation error would reject the call.
+      expect(await waiting(ctx, ctx.waitForEvent(longName))).toBe(`Waiting for event: ${longName}`);
     });
 
     it('should reject event names over 255 characters', async () => {
@@ -486,11 +410,7 @@ describe('WorkflowContext Event Methods', () => {
     });
 
     it('should handle very short timeouts', async () => {
-      try {
-        await ctx.waitForEventWithTimeout('event', 1); // 1ms
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEventWithTimeout('event', 1)); // 1ms
 
       const commands = ctx.takeCommands();
       expect((commands[0] as any).timeoutMs).toBe(1);
@@ -499,11 +419,7 @@ describe('WorkflowContext Event Methods', () => {
     it('should handle very long timeouts', async () => {
       const oneWeek = 7 * 24 * 60 * 60 * 1000; // 1 week in ms
 
-      try {
-        await ctx.waitForEventWithTimeout('event', oneWeek);
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEventWithTimeout('event', oneWeek));
 
       const commands = ctx.takeCommands();
       expect((commands[0] as any).timeoutMs).toBe(oneWeek);
@@ -513,21 +429,13 @@ describe('WorkflowContext Event Methods', () => {
       const validNames = ['event_name', 'event-name', 'Event123', 'EVENT_NAME_123'];
 
       for (const name of validNames) {
-        try {
-          await ctx.waitForEvent(name);
-        } catch (err: any) {
-          expect(err.message).not.toContain('Event name must contain only');
-        }
+        expect(await waiting(ctx, ctx.waitForEvent(name))).toBe(`Waiting for event: ${name}`);
       }
     });
 
     it('should handle rapid consecutive event waits', async () => {
       for (let i = 0; i < 100; i++) {
-        try {
-          await ctx.waitForEvent(`event${i}`);
-        } catch {
-          // Expected
-        }
+        await waiting(ctx, ctx.waitForEvent(`event${i}`));
       }
 
       const commands = ctx.takeCommands();
@@ -537,11 +445,7 @@ describe('WorkflowContext Event Methods', () => {
 
   describe('metadata and context', () => {
     it('should maintain workflow metadata during event operations', async () => {
-      try {
-        await ctx.waitForEvent('test');
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEvent('test'));
 
       // Metadata should still be accessible
       expect(ctx.workflowId()).toBe('test-workflow-123');
@@ -550,11 +454,7 @@ describe('WorkflowContext Event Methods', () => {
     });
 
     it('should maintain deterministic helpers during event operations', async () => {
-      try {
-        await ctx.waitForEvent('test');
-      } catch {
-        // Expected
-      }
+      await waiting(ctx, ctx.waitForEvent('test'));
 
       // Deterministic helpers should still work
       expect(ctx.random).toBeDefined();
@@ -564,11 +464,7 @@ describe('WorkflowContext Event Methods', () => {
     it('should maintain replay state during event operations', async () => {
       const replayCtx = new WorkflowContext(execution, true);
 
-      try {
-        await replayCtx.waitForEvent('test');
-      } catch {
-        // Expected
-      }
+      await waiting(replayCtx, replayCtx.waitForEvent('test'));
 
       expect(replayCtx.isReplaying()).toBe(true);
     });

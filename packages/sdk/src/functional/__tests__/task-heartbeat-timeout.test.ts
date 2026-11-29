@@ -9,7 +9,7 @@ import { task } from '../task';
 import { WorkflowContext, WorkflowCommandType } from '../../workflow/context';
 import { Duration } from '../../workflow/types';
 import { globalRegistry } from '../../di/registry';
-import { ErrorCode } from '../../errors';
+import { waiting } from '../../__tests__/support/waiting';
 import type { TaskReference } from '../../di/types';
 import type { TaskExecuteOptions } from '../../workflow/context';
 
@@ -25,9 +25,9 @@ const execution = {
 /** Schedule the task and return the SCHEDULE_TASK command it emitted. */
 async function schedule(ref: TaskReference<any, any>, options?: TaskExecuteOptions) {
   const ctx = new WorkflowContext(execution, false, '1.0.0', Date.now());
-  await expect(ctx.executeTask(ref, {}, options)).rejects.toMatchObject({
-    code: ErrorCode.WORKFLOW_SUSPENDED,
-  });
+  expect(await waiting(ctx, ctx.executeTask(ref, {}, options))).toBe(
+    `Waiting for task: ${ref.taskName}`
+  );
   const [command] = ctx.takeCommands() as any[];
   expect(command.type).toBe(WorkflowCommandType.SCHEDULE_TASK);
   return command;

@@ -363,14 +363,29 @@ export class WorkflowContext {
   /**
    * Whether a suspension was requested during this activation.
    *
-   * Suspension is signaled by throwing `WorkflowError.suspended()`. Because a
-   * JavaScript `catch` swallows every throw regardless of type, a workflow that
-   * wraps `executeTask()`/`waitForEvent()`/… in a `try/catch` can accidentally
-   * swallow the signal and continue as if the call returned. This flag lets the
-   * executor re-assert suspension so a swallowed signal can never produce a wrong
-   * terminal state. See `suspend()`.
+   * A step that has to wait hands the workflow code a promise that never
+   * settles, and sets this. Nothing is thrown into the workflow's code, so no
+   * `catch` or `finally` of its own runs because a step is waiting. The
+   * executor ends the activation once the code has nothing left to run. See
+   * `suspend()`.
    */
   private suspensionRequested = false;
+
+  /** Why the most recent suspension was requested. */
+  private suspensionWhy = '';
+
+  /** Resolved when a step first has to wait in this activation. */
+  private suspendedSignal!: () => void;
+  private readonly suspended = new Promise<void>((resolve) => {
+    this.suspendedSignal = resolve;
+  });
+
+  /**
+   * Counts what the code has done this activation: every step reached,
+   * command issued and wait begun. The executor reads it to tell when the
+   * code has stopped.
+   */
+  private progress = 0;
 
   /** Pending-operation ids from the most recent suspension request. */
   private suspensionOps: string[] = [];
@@ -621,13 +636,13 @@ export class WorkflowContext {
 
     this.state.stepTypeMap.set(taskId, 'task');
 
-    // Suspend until a task worker has run the task. The executor catches
-    // WorkflowError.suspended() and then:
+    // Wait until a task worker has run the task: this call does not return
+    // in this activation. The executor then:
     // 1. Includes the SCHEDULE_TASK command in the ExecutionResult
     // 2. Marks the execution as suspended, not failed
     // 3. The engine journals TaskScheduled and dispatches to the task queue
     // 4. When the task completes, the workflow resumes with the cached result
-    this.suspend(`Waiting for task: ${taskName}`, [taskId]);
+    return this.suspend(`Waiting for task: ${taskName}`, [taskId]);
   }
 
   // ============================================================================
@@ -720,7 +735,7 @@ export class WorkflowContext {
     this.addCommand(command);
     this.state.stepTypeMap.set(taskId, 'task');
 
-    this.suspend(`Creating session '${sessionId}'`, [taskId]);
+    return this.suspend(`Creating session '${sessionId}'`, [taskId]);
   }
 
   /**
@@ -904,7 +919,7 @@ export class WorkflowContext {
    * under `timer:{id}`. Callers consume the sequence unconditionally, before
    * this check, so IDs stay in lockstep across replays.
    */
-  private emitTimer(timerId: string, sequence: number, durationMs: number): void {
+  private emitTimer(timerId: string, sequence: number, durationMs: number): void | Promise<never> {
     this.reachStep(timerId, 'timer', { durationMs });
     this.cancellationFor(`timer:${timerId}`);
     if (this.state.pendingTaskResults.has(`timer:${timerId}`)) {
@@ -918,7 +933,7 @@ export class WorkflowContext {
       durationMs,
     };
     this.addCommand(command);
-    this.suspend(`Waiting for timer: ${timerId}`, [timerId]);
+    return this.suspend(`Waiting for timer: ${timerId}`, [timerId]);
   }
 
   // ============================================================================
@@ -1021,7 +1036,7 @@ export class WorkflowContext {
    * @throws {ChildWorkflowFailedError} If the child workflow failed
    * @internal
    */
-  resolveChildWorkflowResult<T = any>(workflowType: string, workflowId: string): T {
+  resolveChildWorkflowResult<T = any>(workflowType: string, workflowId: string): T | Promise<T> {
     const cacheKey = `child:${workflowId}`;
     this.cancellationFor(cacheKey);
     if (this.state.pendingTaskResults.has(cacheKey)) {
@@ -1037,7 +1052,7 @@ export class WorkflowContext {
       return cached as T;
     }
     // Not completed yet: suspend so the runtime waits for the child.
-    this.suspend(`Waiting for child workflow: ${workflowType}`, [workflowId]);
+    return this.suspend(`Waiting for child workflow: ${workflowType}`, [workflowId]);
   }
 
   /**
@@ -1588,7 +1603,7 @@ export class WorkflowContext {
       eventName,
     } as any);
 
-    this.suspend(`Waiting for event: ${eventName}`, [`event:${eventName}`]);
+    return this.suspend(`Waiting for event: ${eventName}`, [`event:${eventName}`]);
   }
 
   /**
@@ -1721,7 +1736,10 @@ export class WorkflowContext {
     };
     this.addCommand(timerCommand);
 
-    this.suspend(`Waiting for event (with timeout): ${eventName}`, [`event:${eventName}`, timerId]);
+    return this.suspend(`Waiting for event (with timeout): ${eventName}`, [
+      `event:${eventName}`,
+      timerId,
+    ]);
   }
 
   /**
@@ -1903,6 +1921,7 @@ export class WorkflowContext {
    * @internal
    */
   private addCommand(command: WorkflowCommand): void {
+    this.progress += 1;
     this.state.commands.push(command);
   }
 
@@ -1923,6 +1942,7 @@ export class WorkflowContext {
     kind: StepKind,
     called: { workType?: string; durationMs?: number } = {}
   ): void {
+    this.progress += 1;
     this.reachedSteps.push({ id: stepId, kind, ...called });
   }
 
@@ -1951,19 +1971,49 @@ export class WorkflowContext {
   }
 
   /**
-   * Suspend the workflow until pending external work completes.
+   * Wait for a step that is not done: its outcome arrives with a later
+   * activation, which runs the workflow's code again from the start.
    *
-   * Records that suspension was requested (so the executor can re-assert it even
-   * if a user `try/catch` swallows the throw), then throws the suspension signal.
-   * All suspension points (`executeTask`, `waitForEvent`, sessions, …) route
-   * through here.
+   * Returns a promise that never settles, so the code that awaits it goes no
+   * further in this activation, and tells the executor a step is waiting.
+   * Nothing is thrown: a `catch` or `finally` around the step does not run,
+   * and neither does what follows a `Promise.allSettled`. All suspension
+   * points (`executeTask`, `waitForEvent`, sessions, …) route through here.
    *
    * @internal
    */
-  private suspend(reason: string, pendingOperations: string[]): never {
+  private suspend(reason: string, pendingOperations: string[]): Promise<never> {
     this.suspensionRequested = true;
     this.suspensionOps = pendingOperations;
-    throw WorkflowError.suspended(reason, pendingOperations);
+    this.suspensionWhy = reason;
+    this.progress += 1;
+    this.suspendedSignal();
+    return new Promise<never>(() => {});
+  }
+
+  /**
+   * Resolves when a step first has to wait in this activation; never, in an
+   * activation that runs to its end.
+   *
+   * @internal
+   */
+  whenSuspended(): Promise<void> {
+    return this.suspended;
+  }
+
+  /** Why the most recent suspension was requested. @internal */
+  suspensionReason(): string {
+    return this.suspensionWhy;
+  }
+
+  /**
+   * What the code has done so far this activation, as a count that only
+   * grows, and whether a closure it started is still running.
+   *
+   * @internal
+   */
+  activity(): { progress: number; closuresRunning: boolean } {
+    return { progress: this.progress, closuresRunning: this.runningClosures.size > 0 };
   }
 
   /**

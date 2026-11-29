@@ -277,7 +277,7 @@ cancelled from the `WorkflowError`:
 try {
   await ctx.executeTask(charge, orderId);
 } catch (e) {
-  // Anything but a task failure, suspension included, goes on up.
+  // Anything but a task failure goes on up.
   if (!(e instanceof WorkflowError) || e.taskErrorType === undefined) throw e;
   if (e.isTaskCancelled) {
     // the task was cancelled

@@ -8,7 +8,15 @@ import type { WorkflowDefinition } from './types';
 import { WorkflowContext, WorkflowCommandType } from '../workflow/context';
 import type { ExecutionRequest, ExecutionResult, Logger } from './types';
 import { ExecutionError, ExecutionTimeoutError, raisedAsNonRetryable } from './errors';
-import { WorkflowError, ErrorCode } from '../errors';
+import { WorkflowError, ErrorCode, isWorkflowSuspension } from '../errors';
+
+/**
+ * Runs `fn` on the next turn of the event loop, after every promise callback
+ * already queued. Taken when the module loads, so a test's fake timers do not
+ * hold it back.
+ */
+const nextTurn: (fn: () => void) => void =
+  typeof setImmediate === 'function' ? setImmediate : (fn) => setTimeout(fn, 0);
 
 /**
  * A value whose JSON is `null`, for a workflow result of null: `toPayload`
@@ -203,20 +211,18 @@ export class WorkflowExecutor {
         `[WF-EXEC] Workflow handler returned for ${request.executionId}, result type: ${typeof result}`
       );
 
-      // Re-assert suspension. If the workflow requested suspension during this
-      // activation (executeTask, waitForEvent, ...) but still returned a value, its
-      // catch block swallowed the WorkflowError.suspended() signal. Honor the
-      // suspension instead of completing with a wrong result: a swallowed signal
-      // must never produce a wrong terminal state.
+      // The workflow returned while a step it started is still waiting: it
+      // started the step and did not await it. The step's work is already
+      // scheduled, so the run waits for it instead of completing over it.
       if (context.wasSuspensionRequested()) {
         this.logger.warn(
-          `[WF-EXEC] Workflow ${request.type} (${request.executionId}) returned after requesting ` +
-            `suspension — a try/catch likely swallowed the suspension signal. Re-asserting ` +
-            `suspension and ignoring the returned value. Re-throw isWorkflowSuspension(e) errors ` +
-            `from workflow catch blocks.`
+          `[WF-EXEC] Workflow ${request.type} (${request.executionId}) returned while a step ` +
+            `it started is still waiting (${context.suspensionReason()}): the step was not ` +
+            `awaited. The run waits for the step and the returned value is ignored. Await ` +
+            `every step the workflow starts.`
         );
         throw WorkflowError.suspended(
-          're-asserted swallowed suspension',
+          'returned with a step still waiting',
           context.pendingSuspensionOps()
         );
       }
@@ -312,10 +318,9 @@ export class WorkflowExecutor {
       // WorkflowError.suspended() is not a failure. It is a control-flow signal that the
       // workflow must wait for external work (a task, a timer, an event).
       //
-      // Suspension is also re-asserted if the workflow requested it this activation but
-      // then threw a different error: its catch swallowed the suspension signal and
-      // raised something else. Suspension wins, because the stray throw must not
-      // override work the workflow has already scheduled.
+      // The run also waits if a step the workflow started is waiting and the
+      // workflow then threw: a branch beside the waiting step failed. The wait
+      // wins, because the throw must not override work already scheduled.
       const isSuspend =
         error instanceof WorkflowError && (error as any).code === ErrorCode.WORKFLOW_SUSPENDED;
       // The cancellation the workflow was told of, not caught: it ends as
@@ -353,9 +358,9 @@ export class WorkflowExecutor {
         if (!isSuspend) {
           this.logger.warn(
             `[WF-EXEC] Workflow ${request.type} (${request.executionId}) threw ` +
-              `${error instanceof Error ? error.name : 'a value'} after requesting suspension — a ` +
-              `try/catch likely swallowed the suspension signal. Re-asserting suspension. Re-throw ` +
-              `isWorkflowSuspension(e) errors from workflow catch blocks.`
+              `${error instanceof Error ? error.name : 'a value'} while a step it started is still ` +
+              `waiting (${context.suspensionReason()}). The step's work is already scheduled, so ` +
+              `the run waits for it and the error is not reported.`
           );
         }
         this.logger.info(
@@ -593,15 +598,26 @@ export class WorkflowExecutor {
       this.logger.info(
         `[WF-EXEC] executeHandler: Calling workflowDef function, workflowType=${context.workflowType()}`
       );
-      // workflowDef is the handler function itself.
-      const result = await workflowDef(context, ...args);
+      // workflowDef is the handler function itself. A step that has to wait
+      // never returns to the code, so the handler does not settle either: the
+      // activation ends when the code has nothing left to run.
+      const handler = Promise.resolve().then(() => workflowDef(context, ...args));
+      const waiting = this.untilWaiting(context);
+      // Whichever loses the race settles unobserved.
+      handler.catch(() => undefined);
+      waiting.catch(() => undefined);
+      const result = await Promise.race([handler, waiting]);
       this.logger.info(
         `[WF-EXEC] executeHandler: workflowDef returned, result type: ${typeof result}`
       );
       return result;
     } catch (error) {
-      // A WorkflowError (including suspension) is re-thrown unwrapped, because it is a
-      // control-flow signal that execute() must recognize.
+      // A workflow that is waiting has not failed: nothing to report here.
+      if (isWorkflowSuspension(error)) {
+        throw error;
+      }
+      // A WorkflowError is re-thrown unwrapped, because it is a control-flow
+      // signal that execute() must recognize.
       if (error instanceof WorkflowError) {
         this.logger.info(
           `[WF-EXEC] executeHandler: WorkflowError thrown, re-throwing: ${error.message}`
@@ -618,6 +634,30 @@ export class WorkflowExecutor {
         error instanceof Error ? error : undefined
       );
     }
+  }
+
+  /**
+   * Rejects with the suspension once a step of the workflow has to wait and
+   * its code has nothing left to run; never settles for a workflow that runs
+   * to its end.
+   *
+   * The code has stopped when a turn of the event loop passes in which it
+   * issued nothing and no closure of its own is running: every branch beside
+   * the waiting step (a `Promise.all`, a step started and awaited later) has
+   * by then reached its own wait, and their commands go out together.
+   */
+  private async untilWaiting(context: WorkflowContext): Promise<never> {
+    await context.whenSuspended();
+    for (;;) {
+      await context.closuresSettled();
+      const before = context.activity().progress;
+      await new Promise<void>((resolve) => nextTurn(resolve));
+      const now = context.activity();
+      if (now.progress === before && !now.closuresRunning) {
+        break;
+      }
+    }
+    throw WorkflowError.suspended(context.suspensionReason(), context.pendingSuspensionOps());
   }
 
   /**
