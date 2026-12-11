@@ -1047,6 +1047,34 @@ export const taskAddedOnReplay = workflow<Keyed, unknown>({
 });
 
 // ---------------------------------------------------------------------------
+// An activation longer than the task timeout runs once.
+// ---------------------------------------------------------------------------
+
+/** The steps of `long_activation` that ran, keyed by the harness key, each
+ * appended as it ran. */
+export const stepsRun = new Map<string, number[]>();
+
+/** Runs `steps` inline steps of `step_ms` each, one after another in a single
+ * activation, so the activation lasts longer than a task timeout shorter than
+ * their sum. Each step appends its number to the run's list when it runs. */
+export const longActivation = workflow<{ key: string; steps: number; step_ms: number }, unknown>({
+  name: 'long_activation',
+  run: async (ctx: WorkflowContext, input): Promise<unknown> => {
+    recordActivation(input.key);
+    for (let i = 0; i < input.steps; i++) {
+      await ctx.execute('long_step', async () => {
+        await sleep(input.step_ms);
+        const ran = stepsRun.get(input.key) ?? [];
+        ran.push(i);
+        stepsRun.set(input.key, ran);
+        return i;
+      });
+    }
+    return { steps: input.steps };
+  },
+});
+
+// ---------------------------------------------------------------------------
 // Falsy values, list inputs and several arguments arrive exactly.
 // ---------------------------------------------------------------------------
 

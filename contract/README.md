@@ -54,6 +54,10 @@ Beyond the default start-and-await shape, `scenarios.json` carries:
   to be retried and the workflow to complete there.
 - `kind: "workflow_id_reuse"`: starts a workflow, then starts it again under the
   same id and asserts the refusal (`expect.error_code`) and the reuse policies.
+- `kind: "long_activation"`: starts the workflow with a task timeout of
+  `workflow_task_timeout_ms`, shorter than its one activation, waits for it to
+  complete, and asserts the result and what the worker observed
+  (`expect.observed`: its activations and the steps that ran).
 
 A scenario with `known_gap` describes behavior that is specified but not built
 yet. It is expected to fail: it is reported as `XFAIL` and not counted against
