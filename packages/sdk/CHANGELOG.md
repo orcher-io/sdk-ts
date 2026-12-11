@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.24](https://github.com/orcher-io/sdk-ts/compare/v0.5.23...v0.5.24) (2026-12-11)
+
+
+### Bug Fixes
+
+* take sdk-core 0.23.5, which renews a workflow claim while its activation runs ([#102](https://github.com/orcher-io/sdk-ts/issues/102)) ([3eb1397](https://github.com/orcher-io/sdk-ts/commit/3eb1397bd346180a684efa98f6025c562467a99f)), closes [#101](https://github.com/orcher-io/sdk-ts/issues/101)
+
 ## [0.5.23](https://github.com/orcher-io/sdk-ts/compare/v0.5.22...v0.5.23) (2026-11-29)
 
 
