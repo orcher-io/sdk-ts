@@ -116,6 +116,10 @@ glibc 2.17 or later, and musl). To add a platform, add its package under
 - Keep each pull request focused on one change.
 - Add or update tests for any behavior you change.
 - Make sure the build, type-checks and tests above pass locally.
+- Agent attribution is not accepted: a commit or pull request description that
+  credits a coding agent, through a co-author trailer, an agent's bot account
+  as author or committer, or a "Generated with" footer, fails the
+  `agent-attribution` check.
 
 ## License
 
