@@ -89,6 +89,8 @@ import {
   replayAdded,
   replayCounted,
   countedTaskRuns,
+  longActivation,
+  stepsRun,
   falsyValue,
   falsyTaskResults,
   falsyResult,
@@ -168,6 +170,9 @@ interface Scenario {
   /** How long to keep watching a held run once it has been replayed, for
    * `kind: "non_determinism_held"`. */
   hold_ms?: number;
+  /** The task timeout to start the workflow with, for
+   * `kind: "long_activation"`. */
+  workflow_task_timeout_ms?: number;
   /** Named client call to make, for `kind: "client_error"`. */
   client_call?: string;
   actor?: string;
@@ -486,6 +491,59 @@ async function runNonDeterminismHeldScenario(
   } finally {
     await handle.terminate('contract: held run checked').catch(() => undefined);
   }
+}
+
+/** Starts a workflow whose one activation outlasts its task timeout, and
+ * checks the activation is not handed out again while it runs.
+ *
+ * The workflow is started with a task timeout of `workflow_task_timeout_ms`.
+ * Once it has completed, its result must match `expect.result`, and what the
+ * worker observed (keyed by the `key` passed in as input) must match
+ * `expect.observed`: how many times the workflow was activated, and the steps
+ * that ran, in order. */
+async function runLongActivationScenario(
+  client: Client,
+  taskQueue: string,
+  timeoutMs: number,
+  sc: Scenario
+): Promise<[boolean, string]> {
+  if (!sc.workflow || !sc.expect || sc.workflow_task_timeout_ms === undefined) {
+    return [false, 'long activation scenario missing `workflow`, `expect` or a task timeout'];
+  }
+  const expect = sc.expect;
+  if (expect.status !== 'completed') {
+    return [false, `unknown expected status '${expect.status}' for a long activation`];
+  }
+  const key = `conf-${randomUUID()}`;
+  const input = { ...(isObject(sc.input) ? sc.input : {}), key };
+  const handle = await client.startWorkflow({
+    workflowType: sc.workflow,
+    taskQueue,
+    args: [input],
+    workflowTaskTimeout: sc.workflow_task_timeout_ms,
+  });
+  const observed = () => ({
+    activations: activations.get(key) ?? 0,
+    steps_run: stepsRun.get(key) ?? [],
+  });
+  let result: unknown;
+  try {
+    result = await handle.resultWithTimeout(timeoutMs);
+  } catch (e) {
+    // A run handed out again and again never completes: say what ran.
+    return [false, `expected completion but got: ${e} (observed: ${JSON.stringify(observed())})`];
+  }
+  if (!jsonMatches(expect.result ?? {}, result)) {
+    return [
+      false,
+      `result mismatch\n    expected: ${JSON.stringify(expect.result)}\n    actual:   ${JSON.stringify(result)}`,
+    ];
+  }
+  if (jsonMatches(expect.observed ?? {}, observed())) return [true, ''];
+  return [
+    false,
+    `observed mismatch\n    expected: ${JSON.stringify(expect.observed)}\n    actual:   ${JSON.stringify(observed())}`,
+  ];
 }
 
 /** Runs a workflow to completion, resets it to `reset_to_event_id`, then asserts
@@ -992,6 +1050,7 @@ async function main(): Promise<void> {
       countedChild,
       childIdChangesOnReplay,
       taskAddedOnReplay,
+      longActivation,
       falsyTaskResults,
       falsyResult,
       listInput,
@@ -1061,6 +1120,8 @@ async function main(): Promise<void> {
       [ok, msg] = await runCancelQueuedTaskScenario(client, serverUrl, namespace, timeoutMs, sc);
     } else if (sc.kind === 'non_determinism_held') {
       [ok, msg] = await runNonDeterminismHeldScenario(client, taskQueue, timeoutMs, sc);
+    } else if (sc.kind === 'long_activation') {
+      [ok, msg] = await runLongActivationScenario(client, taskQueue, timeoutMs, sc);
     } else if (sc.kind === 'engine_restart') {
       [ok, msg] = await runEngineRestartScenario(client, taskQueue, timeoutMs, sc);
     } else if (sc.kind === 'worker_crash') {
