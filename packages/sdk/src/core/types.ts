@@ -701,7 +701,9 @@ export interface NativeModule {
 
   /**
    * Write one key of an actor's state; resolves its new version. With
-   * `expectedVersion`, the write is refused unless the stored version is that one.
+   * `expectedVersion`, the write is refused unless the stored version is that
+   * one. `operationId` names the operation making the write: the engine
+   * refuses a write from an operation it is no longer running on the instance.
    */
   hostSetActorState(
     host: NativeHostHandle,
@@ -710,16 +712,21 @@ export interface NativeModule {
     executionId: string,
     stateKey: string,
     value: Uint8Array,
-    expectedVersion?: string
+    expectedVersion?: string,
+    operationId?: string
   ): Promise<string>;
 
-  /** Delete one key of an actor's state; resolves whether it was set. */
+  /**
+   * Delete one key of an actor's state, for operation `operationId` as
+   * `hostSetActorState` writes; resolves whether it was set.
+   */
   hostDeleteActorState(
     host: NativeHostHandle,
     actorName: string,
     key: string,
     executionId: string,
-    stateKey: string
+    stateKey: string,
+    operationId?: string
   ): Promise<boolean>;
 
   /** The keys of an actor's state that start with `prefix`. */

@@ -21,19 +21,27 @@ export interface ActorStateClient {
     executionId: string
   ): Promise<{ value: Uint8Array; exists: boolean }>;
 
+  /**
+   * `operationId` names the operation making the write (empty outside one):
+   * the engine owning the instance refuses a write from an operation it is no
+   * longer running there, as when the instance moved to another engine.
+   */
   setState(
     actorName: string,
     key: string,
     stateKey: string,
     value: Uint8Array,
-    executionId: string
+    executionId: string,
+    operationId?: string
   ): Promise<{ success: boolean }>;
 
+  /** `operationId` as for {@link ActorStateClient.setState}. */
   deleteState(
     actorName: string,
     key: string,
     stateKey: string,
-    executionId: string
+    executionId: string,
+    operationId?: string
   ): Promise<{ existed: boolean }>;
 
   listStateKeys(
@@ -79,7 +87,9 @@ export class ActorState {
     private readonly _actorName: string,
     private readonly _key: string,
     private readonly _executionId: string,
-    private readonly _client: ActorStateClient
+    private readonly _client: ActorStateClient,
+    /** The operation this state is written by; empty outside one. */
+    private readonly _operationId: string = ''
   ) {}
 
   /**
@@ -115,7 +125,8 @@ export class ActorState {
       this._key,
       stateKey,
       bytes,
-      this._executionId
+      this._executionId,
+      this._operationId
     );
     if (!response.success) {
       throw new Error(`Failed to set state key "${stateKey}" for actor ${this._actorName}[${this._key}]`);
@@ -133,7 +144,8 @@ export class ActorState {
       this._actorName,
       this._key,
       stateKey,
-      this._executionId
+      this._executionId,
+      this._operationId
     );
     return response.existed;
   }
@@ -230,7 +242,8 @@ export class ActorContext {
       execution.actorName,
       execution.key,
       execution.executionId,
-      stateClient
+      stateClient,
+      execution.operationId
     );
   }
 }

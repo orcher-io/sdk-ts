@@ -1083,7 +1083,7 @@ export class Worker {
         );
         return { value: state?.value ?? new Uint8Array(0), exists: state !== null };
       },
-      async setState(actorName, key, stateKey, value, executionId) {
+      async setState(actorName, key, stateKey, value, executionId, operationId) {
         // The host rejects a write the actor service refuses.
         await getNativeModule().hostSetActorState(
           hostOf(),
@@ -1091,17 +1091,20 @@ export class Worker {
           key,
           executionId,
           stateKey,
-          value
+          value,
+          undefined,
+          operationId
         );
         return { success: true };
       },
-      async deleteState(actorName, key, stateKey, executionId) {
+      async deleteState(actorName, key, stateKey, executionId, operationId) {
         const existed = await getNativeModule().hostDeleteActorState(
           hostOf(),
           actorName,
           key,
           executionId,
-          stateKey
+          stateKey,
+          operationId
         );
         return { existed };
       },

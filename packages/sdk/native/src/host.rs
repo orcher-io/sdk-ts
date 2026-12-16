@@ -393,6 +393,17 @@ fn state_scope(cx: &mut FunctionContext) -> NeonResult<StateScope> {
     Ok(StateScope::new(actor_name, key, execution_id))
 }
 
+/// The operation a state write is made by, from optional argument `index`;
+/// empty when it is not given, as outside an operation.
+fn operation_arg(cx: &mut FunctionContext, index: usize) -> NeonResult<String> {
+    match cx.argument_opt(index) {
+        Some(v) if v.is_a::<JsString, _>(cx) => {
+            Ok(v.downcast_or_throw::<JsString, _>(cx)?.value(cx))
+        }
+        _ => Ok(String::new()),
+    }
+}
+
 /// One key of an actor's state, as JavaScript receives it.
 struct StateValueJs {
     value: Vec<u8>,
@@ -429,13 +440,16 @@ pub fn host_get_actor_state(mut cx: FunctionContext) -> JsResult<JsPromise> {
     })
 }
 
-/// `hostSetActorState(host, actorName, key, executionId, stateKey, value: Uint8Array, expectedVersion?: string): Promise<string>`
+/// `hostSetActorState(host, actorName, key, executionId, stateKey, value: Uint8Array, expectedVersion?: string, operationId?: string): Promise<string>`
 ///
 /// Resolves the key's new version. With `expectedVersion`, the write is
-/// refused unless the stored version is that one.
+/// refused unless the stored version is that one. `operationId` names the
+/// operation making the write: the engine refuses a write from an operation
+/// it is no longer running on the instance.
 pub fn host_set_actor_state(mut cx: FunctionContext) -> JsResult<JsPromise> {
     let host = host_arg(&mut cx, 0)?;
-    let scope = state_scope(&mut cx)?;
+    let operation_id = operation_arg(&mut cx, 7)?;
+    let scope = state_scope(&mut cx)?.with_operation_id(operation_id);
     let state_key = cx.argument::<JsString>(4)?.value(&mut cx);
     let value = bytes_arg(&mut cx, 5)?;
     let expected_version = match cx.argument_opt(6) {
@@ -451,12 +465,14 @@ pub fn host_set_actor_state(mut cx: FunctionContext) -> JsResult<JsPromise> {
     })
 }
 
-/// `hostDeleteActorState(host, actorName, key, executionId, stateKey): Promise<boolean>`
+/// `hostDeleteActorState(host, actorName, key, executionId, stateKey, operationId?: string): Promise<boolean>`
 ///
-/// Resolves whether the key was set.
+/// Resolves whether the key was set. `operationId` as for
+/// `hostSetActorState`.
 pub fn host_delete_actor_state(mut cx: FunctionContext) -> JsResult<JsPromise> {
     let host = host_arg(&mut cx, 0)?;
-    let scope = state_scope(&mut cx)?;
+    let operation_id = operation_arg(&mut cx, 5)?;
+    let scope = state_scope(&mut cx)?.with_operation_id(operation_id);
     let state_key = cx.argument::<JsString>(4)?.value(&mut cx);
     Runtime::global().execute::<_, _, String>(&mut cx, async move {
         host.delete_actor_state(&scope, &state_key)
