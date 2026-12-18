@@ -2,7 +2,8 @@
  * The contract workflow/task catalog (TypeScript).
  *
  * Mirrors the Rust/Python catalogs: the same workflow and task names, and the
- * same JSON result shapes, so one `scenarios.json` drives every SDK's worker.
+ * same JSON result shapes, so sdk-core's `verify/scenarios.json` drives every
+ * SDK's worker.
  * Each workflow returns a JSON-able result describing the durable behavior it
  * observed; the harness asserts only on that client-observable outcome.
  */
