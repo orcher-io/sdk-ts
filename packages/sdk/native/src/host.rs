@@ -311,6 +311,22 @@ pub fn host_complete_activation(mut cx: FunctionContext) -> JsResult<JsPromise> 
     })
 }
 
+/// `hostCheckpointActivation(host, progress: Uint8Array): void`
+///
+/// Hands over the calls the workflow's code has made so far in an activation
+/// it is still running, an encoded `RunActivationResult` whose commands are
+/// every call so far, in issue order, as the answer will carry them. Called
+/// when an inline step finishes: the engine records its result at once, so a
+/// crash later in the activation does not run the step again. Never waits.
+pub fn host_checkpoint_activation(mut cx: FunctionContext) -> JsResult<JsUndefined> {
+    let host = encoded_arg(&mut cx, 0)?;
+    let bytes = bytes_arg(&mut cx, 1)?;
+    match host.checkpoint_activation(&bytes) {
+        Ok(()) => Ok(cx.undefined()),
+        Err(e) => cx.throw_error(refused(e, "the calls made so far were not taken")),
+    }
+}
+
 /// `hostNextTask(host): Promise<Buffer | null>`
 ///
 /// The next task, an encoded `TaskAssignment`; `null` once the worker has

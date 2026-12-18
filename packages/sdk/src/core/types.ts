@@ -664,6 +664,13 @@ export interface NativeModule {
   /** Answer an activation with an encoded `RunActivationResult`. */
   hostCompleteActivation(host: NativeHostHandle, result: Uint8Array): Promise<void>;
 
+  /**
+   * Hand over the calls made so far in an activation still running, an
+   * encoded `RunActivationResult`, so finished steps' results are recorded at
+   * once.
+   */
+  hostCheckpointActivation(host: NativeHostHandle, progress: Uint8Array): void;
+
   /** The next task, an encoded `TaskAssignment`. */
   hostNextTask(host: NativeHostHandle): Promise<Uint8Array | null>;
 

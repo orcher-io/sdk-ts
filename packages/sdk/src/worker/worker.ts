@@ -48,6 +48,7 @@ import {
   type TaskDefinition,
 } from './types';
 import { WorkflowExecutor } from './workflow-executor';
+import type { ReachedStep } from '../workflow/context';
 import {
   answerActivation,
   loadActivation,
@@ -924,7 +925,7 @@ export class Worker {
   /** Run one workflow activation and hand its answer to the host. */
   private async handleActivation(host: NativeHostHandle, bytes: Uint8Array): Promise<void> {
     const activation = RunActivation.fromBinary(bytes);
-    const answer = await this.runActivation(activation);
+    const answer = await this.runActivation(activation, host);
     try {
       await getNativeModule().hostCompleteActivation(host, RunActivationResult.toBinary(answer));
     } catch (error) {
@@ -1201,13 +1202,19 @@ export class Worker {
    *
    * @internal
    */
-  async runActivation(activation: RunActivation): Promise<RunActivationResult> {
+  async runActivation(
+    activation: RunActivation,
+    host?: NativeHostHandle
+  ): Promise<RunActivationResult> {
     const activationId = activation.activationId;
     let loaded: LoadedActivation;
     try {
       loaded = loadActivation(activation, this.options.namespace);
     } catch (error) {
       return protocolError(activationId, error instanceof Error ? error.message : String(error));
+    }
+    if (host !== undefined) {
+      loaded.context.onStepFinished((ctx) => this.handOverCalls(host, activationId, ctx));
     }
 
     const workflowDef = this.workflowMap.get(loaded.workflowType);
@@ -1247,6 +1254,32 @@ export class Worker {
     } finally {
       this.stats.workflowsInProgress--;
       this.workflowSemaphore.release();
+    }
+  }
+
+  /**
+   * Hand the worker host the calls `ctx`'s code has made so far, so the
+   * results of the closures among them are recorded at once. Nothing is lost
+   * when it cannot be done: the activation's answer carries every call.
+   */
+  private handOverCalls(
+    host: NativeHostHandle,
+    activationId: Uint8Array,
+    ctx: { commandsSoFar(): unknown[]; reachedSoFar(): ReachedStep[] }
+  ): void {
+    const soFar = answerActivation(
+      activationId,
+      { success: true, commands: ctx.commandsSoFar(), reached: ctx.reachedSoFar() },
+      [],
+      []
+    );
+    if (soFar.outcome.oneofKind !== 'commands') {
+      return;
+    }
+    try {
+      getNativeModule().hostCheckpointActivation(host, RunActivationResult.toBinary(soFar));
+    } catch (error) {
+      this.logger.debug('[Workflow] The calls made so far were not handed over:', error);
     }
   }
 
