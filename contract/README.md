@@ -6,66 +6,36 @@ cannot: a worker that silently does not run, mis-reports a task failure, or
 swallows a control signal. Those only show up when a real worker runs against a
 real engine, so this harness makes that check repeatable.
 
-It is one part of a cross-SDK contract suite. `scenarios.json` is a shared,
-language-agnostic contract, and the workflow catalog is named identically across
-the TypeScript, Python, and Rust SDKs, so the same scenarios drive every worker.
-The Python and Rust SDKs carry equivalent checks.
+It is one part of a cross-SDK contract suite. The scenarios and their judgement
+are sdk-core's: `verify/scenarios.json` in sdk-core holds every scenario, and
+orcher-verify (sdk-core's `verify/`) runs them against this SDK's worker. The
+workflow catalog is named identically across the TypeScript, Python, and Rust
+SDKs, so one catalog and one judge check every worker.
 
 ## Layout
 
-- `scenarios.json`: the shared contract, kept byte-identical across the SDKs.
-  Each scenario names a catalog workflow, an `input`, and the `expect`ed terminal
-  `status` and returned `result`. Matching is structural: a scenario asserts only
-  the fields it lists, so SDK-specific extras are ignored. A scenario with
-  `result_exact` set asserts the whole result instead.
 - `catalog.ts`: the shared workflow and task catalog this worker serves (the
-  functional `task()` / `workflow()` API). Each workflow returns a JSON result
-  describing the durable behavior it observed.
-- `run.ts`: the driver. It starts the worker, runs every scenario against the
-  engine, asserts the outcome, and exits non-zero on any failure.
-- `run.sh`: checks that an engine is reachable, then runs `run.ts`.
+  functional `task()` / `workflow()` API), by the names `verify/scenarios.json`
+  uses. Each workflow returns a JSON result describing the durable behavior it
+  observed.
+- `run.ts`: the driver. It starts the worker, has orcher-verify run the shared
+  scenarios against it, then runs the scenarios orcher-verify skips because
+  they need workers of this harness's own, and checks the worker's wire
+  metrics. It exits non-zero on any failure.
+- `harness-scenarios.json`: those harness-only scenarios
+  (`cancel_queued_task`, `worker_crash`), copied from sdk-core's file.
+- `orcher-verify.rev`: the sdk-core commit orcher-verify is installed from.
+- `run.sh`: checks that an engine is reachable, installs orcher-verify, then
+  runs `run.ts`.
 - `long_wait.ts`: a separate long-running check, described below.
 - `replay-check.ts`: an engine-free replay of recorded activations against
   committed expected results (`replay/`), described below.
 - `tsconfig.json`: config for `ts-node`.
 
-## Scenario kinds
-
-Beyond the default start-and-await shape, `scenarios.json` carries:
-
-- `kind: "actor"`: invokes catalog actor operations (`steps`, `expect_each`).
-- `kind: "reset"`: runs to completion, resets to `reset_to_event_id`, and asserts
-  the successor run.
-- `kind: "client_error"`: makes a failing client call (`client_call`) and asserts
-  `expect.error_code`.
-- `kind: "event"`: starts the workflow, waits until the catalog reports it parked
-  (an in-process gauge, keyed by the `key` the driver injects into `input`), sends
-  `event_name` with `event_payload` by workflow id alone, and asserts the result.
-  `expect.result_at_most` gives upper bounds on numeric result fields; the event
-  catalog reports its activation count there, so a parked workflow that the
-  engine re-dispatches in a loop fails the bound.
-- `kind: "engine_restart"`: runs `ORCHER_CONTRACT_RESTART_CMD`, waits, then
-  starts a workflow and expects the untouched worker to pick it up. Reported as
-  skipped when the variable is unset, because the harness cannot restart an
-  engine it did not start. Point it at something that restarts the engine on
-  `ORCHER_SERVER_URL` and blocks until it is healthy.
-- `kind: "worker_crash"`: starts the workflow on its own queue, served by a worker
-  process that the task kills, then starts a second worker and expects the task
-  to be retried and the workflow to complete there.
-- `kind: "workflow_id_reuse"`: starts a workflow, then starts it again under the
-  same id and asserts the refusal (`expect.error_code`) and the reuse policies.
-- `kind: "long_activation"`: starts the workflow with a task timeout of
-  `workflow_task_timeout_ms`, shorter than its one activation, waits for it to
-  complete, and asserts the result and what the worker observed
-  (`expect.observed`: its activations and the steps that ran).
-
-A scenario with `known_gap` describes behavior that is specified but not built
-yet. It is expected to fail: it is reported as `XFAIL` and not counted against
-the run. If it passes, the run fails with a note to remove the flag, so the suite
-cannot quietly carry a stale expectation. `known_gap_sdks` narrows the gap to the
-SDKs it lists (`typescript`, `rust`, `python`); when absent, it applies to all.
-An SDK that builds the behavior removes itself from the list, and the flag goes
-when the list is empty.
+To add a scenario, add it to sdk-core's `verify/scenarios.json` (the scenario
+kinds and `known_gap` are described there and in sdk-core's `verify/README.md`),
+add its workflow to `catalog.ts` and the other SDKs' catalogs, and move
+`orcher-verify.rev` to the sdk-core commit that has it.
 
 ## Running
 
@@ -96,9 +66,13 @@ from the repository root:
 
 ```bash
 ./contract/run.sh
-# or directly:
-npx ts-node --project contract/tsconfig.json contract/run.ts
 ```
+
+`run.sh` installs orcher-verify from sdk-core at the commit
+`orcher-verify.rev` names, under `ORCHER_VERIFY_ROOT` (default
+`~/.cache/orcher-verify`), the first time it runs; it needs cargo, which
+building the native module already does. Set `ORCHER_VERIFY` to an
+orcher-verify binary to use that one instead.
 
 ### Writing catalog workflows
 
@@ -120,7 +94,7 @@ deadline gets that default, so the client must keep re-issuing its long-poll
 until the workflow is terminal rather than failing while the workflow is still
 healthy and running.
 
-It is not part of `scenarios.json` because it has to outlive that window to prove
+It is not one of the contract scenarios because it has to outlive that window to prove
 anything, so a real run takes over a minute:
 
 ```bash
