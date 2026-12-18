@@ -621,6 +621,39 @@ export const outliveHeartbeatTimeout = workflow<{ sleep_secs: number }, unknown>
     ctx.executeTask(sleepPastHeartbeatTimeout, { sleep_secs: input.sleep_secs }),
 });
 
+type HeartbeatInput = { beats: number; interval_ms: number };
+
+/** Heartbeats `{done, of}` from its own code `beats` times, `interval_ms`
+ * apart, and says how many of those calls succeeded and how many times it has
+ * run for its workflow. Sleeps after each heartbeat, the last one included, so
+ * the last details are sent before it returns. */
+export const reportProgress = task<HeartbeatInput, unknown>({
+  name: 'report_progress',
+  execute: async (ctx: TaskContext, input: HeartbeatInput): Promise<unknown> => {
+    const run = (runs.get(ctx.workflowId()) ?? 0) + 1;
+    runs.set(ctx.workflowId(), run);
+    let beatsSent = 0;
+    for (let done = 1; done <= input.beats; done++) {
+      await ctx.heartbeatWithDetails({ done, of: input.beats });
+      beatsSent += 1;
+      await new Promise((r) => setTimeout(r, input.interval_ms));
+    }
+    const hb = ctx.heartbeatTimeout();
+    return {
+      runs: run,
+      beats_sent: beatsSent,
+      heartbeat_timeout_secs: hb === undefined ? null : Math.round(hb / 1000),
+    };
+  },
+});
+
+/** Runs a task that heartbeats from its own code past a 2-second heartbeat timeout. */
+export const heartbeatFromCode = workflow<HeartbeatInput, unknown>({
+  name: 'heartbeat_from_code',
+  run: async (ctx: WorkflowContext, input: HeartbeatInput): Promise<unknown> =>
+    ctx.executeTask(reportProgress, input, { heartbeatTimeout: Duration.fromSeconds(2) }),
+});
+
 /** Takes its worker process down when run by a worker started with
  * `ORCHER_CONTRACT_DOOMED_WORKER` set, as a worker dying mid-task would;
  * completes on any other. */
