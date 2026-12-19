@@ -95,10 +95,8 @@ fn main(mut cx: ModuleContext) -> NeonResult<()> {
     cx.export_function("hostStart", host::host_start)?;
     cx.export_function("hostNextActivation", host::host_next_activation)?;
     cx.export_function("hostCompleteActivation", host::host_complete_activation)?;
-    cx.export_function(
-        "hostCheckpointActivation",
-        host::host_checkpoint_activation,
-    )?;
+    cx.export_function("hostCheckpointActivation", host::host_checkpoint_activation)?;
+    cx.export_function("hostReleaseRun", host::host_release_run)?;
     cx.export_function("hostNextTask", host::host_next_task)?;
     cx.export_function("hostHeartbeat", host::host_heartbeat)?;
     cx.export_function("hostTaskCancelled", host::host_task_cancelled)?;
@@ -120,7 +118,10 @@ fn main(mut cx: ModuleContext) -> NeonResult<()> {
     cx.export_function("kernelResolve", kernel::kernel_resolve)?;
     cx.export_function("kernelExecutionResult", kernel::kernel_execution_result)?;
     cx.export_function("kernelCheck", kernel::kernel_check)?;
-    cx.export_function("kernelCarriesWholeJournal", kernel::kernel_carries_whole_journal)?;
+    cx.export_function(
+        "kernelCarriesWholeJournal",
+        kernel::kernel_carries_whole_journal,
+    )?;
 
     tracing::info!("ORCHER Core Native module loaded successfully");
 

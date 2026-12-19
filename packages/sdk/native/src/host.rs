@@ -71,6 +71,9 @@ struct ConfigJson {
     heartbeat_interval_ms: Option<u64>,
     max_sessions: Option<usize>,
     shutdown_grace_ms: Option<u64>,
+    /// How many runs' code the worker holds between activations; 0 or
+    /// absent, none.
+    max_live_runs: Option<usize>,
     sdk_name: Option<String>,
     sdk_version: Option<String>,
     /// `gzip`, to compress every payload.
@@ -209,6 +212,11 @@ impl ConfigJson {
         if let Some(ms) = self.shutdown_grace_ms {
             config = config.with_shutdown_grace(Duration::from_millis(ms));
         }
+        // The worker holds runs between activations, and answers a
+        // continuation of one it no longer holds as such (`worker/live-runs`).
+        if let Some(max_runs) = self.max_live_runs {
+            config = config.with_live_runs(max_runs);
+        }
         // The seal belongs to the connection, which every driver of the host
         // (workflows, tasks, actors and their state) is built from.
         let seal = SealSettings {
@@ -326,6 +334,17 @@ pub fn host_checkpoint_activation(mut cx: FunctionContext) -> JsResult<JsUndefin
         Ok(()) => Ok(cx.undefined()),
         Err(e) => cx.throw_error(refused(e, "the calls made so far were not taken")),
     }
+}
+
+/// `hostReleaseRun(host, runId: string): void`
+///
+/// The worker no longer holds `runId`'s code: its next activation is a full
+/// one. Never waits.
+pub fn host_release_run(mut cx: FunctionContext) -> JsResult<JsUndefined> {
+    let host = encoded_arg(&mut cx, 0)?;
+    let run_id = cx.argument::<JsString>(1)?.value(&mut cx);
+    host.release_run(&run_id);
+    Ok(cx.undefined())
 }
 
 /// `hostNextTask(host): Promise<Buffer | null>`
@@ -562,6 +581,7 @@ mod tests {
                 "heartbeatIntervalMs": 1500,
                 "maxSessions": 9,
                 "shutdownGraceMs": 2500,
+                "maxLiveRuns": 7,
                 "sdkName": "typescript",
                 "sdkVersion": "1.2.3"
             }"#,
@@ -595,6 +615,7 @@ mod tests {
         assert_eq!(config.heartbeat_interval, Duration::from_millis(1500));
         assert_eq!(config.max_sessions, 9);
         assert_eq!(config.shutdown_grace, Duration::from_millis(2500));
+        assert_eq!(config.max_live_runs, 7);
         assert_eq!(
             (config.sdk_name.as_str(), config.sdk_version.as_str()),
             ("typescript", "1.2.3")

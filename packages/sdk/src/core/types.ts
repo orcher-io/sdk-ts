@@ -61,6 +61,8 @@ export interface HostConfig {
   maxSessions?: number;
   /** How long a stopping worker gives its running work to finish. */
   shutdownGraceMs?: number;
+  /** How many runs' code the worker holds between activations; 0, none. */
+  maxLiveRuns?: number;
   sdkName?: string;
   sdkVersion?: string;
   /** `gzip`, to compress every payload. */
@@ -666,6 +668,12 @@ export interface NativeModule {
    * once.
    */
   hostCheckpointActivation(host: NativeHostHandle, progress: Uint8Array): void;
+
+  /**
+   * The worker no longer holds `runId`'s code: its next activation is a full
+   * one.
+   */
+  hostReleaseRun(host: NativeHostHandle, runId: string): void;
 
   /** The next task, an encoded `TaskAssignment`. */
   hostNextTask(host: NativeHostHandle): Promise<Uint8Array | null>;

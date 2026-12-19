@@ -5,10 +5,10 @@
 import { ServiceType } from "@protobuf-ts/runtime-rpc";
 import type { BinaryWriteOptions } from "@protobuf-ts/runtime";
 import type { IBinaryWriter } from "@protobuf-ts/runtime";
-import { WireType } from "@protobuf-ts/runtime";
 import type { BinaryReadOptions } from "@protobuf-ts/runtime";
 import type { IBinaryReader } from "@protobuf-ts/runtime";
 import { UnknownFieldHandler } from "@protobuf-ts/runtime";
+import { WireType } from "@protobuf-ts/runtime";
 import type { PartialMessage } from "@protobuf-ts/runtime";
 import { reflectionMergePartial } from "@protobuf-ts/runtime";
 import { MessageType } from "@protobuf-ts/runtime";
@@ -17,6 +17,7 @@ import { Failure } from "./types";
 import { Command } from "./types";
 import { Timestamp } from "./google/protobuf/timestamp";
 import { JournalEntry } from "./types";
+import { StepIdScheme } from "./types";
 import { Duration } from "./google/protobuf/duration";
 /**
  * PollWorkflowExecutionRequest polls for workflow execution work.
@@ -73,6 +74,27 @@ export interface PollWorkflowExecutionRequest {
      * @generated from protobuf field: string worker_instance_id = 9
      */
     workerInstanceId: string;
+    /**
+     * Every step-id scheme this worker can replay: the kernel's, if it lets the
+     * kernel assign ids, and its SDK's own legacy scheme. The server hands it
+     * only runs bound to one of them, and binds a run it activates for the
+     * first time: to the kernel's scheme when the run is new and the worker
+     * supports it, otherwise to the worker's legacy scheme. Empty, a worker
+     * from before schemes: it gets only runs not bound yet, and binds nothing.
+     *
+     * @generated from protobuf field: repeated orcher.v1.StepIdScheme supported_step_ids = 10
+     */
+    supportedStepIds: StepIdScheme[];
+    /**
+     * This worker process keeps each run's journal between activations, and
+     * so accepts an activation carrying only the entries after those it was
+     * sent before (see history_after_entry_id on the response). False, the
+     * default and every worker from before it: every activation carries the
+     * run's whole journal.
+     *
+     * @generated from protobuf field: bool history_cached = 11
+     */
+    historyCached: boolean;
 }
 /**
  * PollWorkflowExecutionResponse contains workflow execution work.
@@ -122,7 +144,10 @@ export interface PollWorkflowExecutionResponse {
      */
     journal: JournalEntry[];
     /**
-     * Previous execution started event ID (for pagination).
+     * The journal entry the run's last applied activation read to: the run
+     * observed every outcome at or before it in an earlier activation, which a
+     * worker may report to the code it re-runs. 0: not known, as on a run's
+     * first activation or from an engine that does not report it.
      *
      * @generated from protobuf field: int64 previous_started_event_id = 8
      */
@@ -172,6 +197,71 @@ export interface PollWorkflowExecutionResponse {
      * @generated from protobuf field: repeated orcher.v1.UpdateRequest updates = 15
      */
     updates: UpdateRequest[];
+    /**
+     * The step-id scheme the run is bound to. UNSPECIFIED only for a poll that
+     * reported no schemes.
+     *
+     * @generated from protobuf field: orcher.v1.StepIdScheme step_ids = 16
+     */
+    stepIds: StepIdScheme;
+    /**
+     * The run's history lineage: the line of decisions its steps belong to.
+     * Bound with the scheme; a reset copies it, and a fresh history
+     * (restart-fresh, workflow retry) gets its own. Default child workflow ids
+     * and the run's random seed derive from it, never from the run id.
+     *
+     * @generated from protobuf field: string history_lineage = 17
+     */
+    historyLineage: string;
+    /**
+     * Which part of the run's journal `journal` carries. 0: the whole journal,
+     * as every activation did before this field. N > 0: only the entries after
+     * entry N, sent only to a poll with history_cached from the worker process
+     * (worker_instance_id) that was sent entries 1 to N of this run before; the
+     * worker joins them to the entries it holds. A worker that does not hold
+     * exactly entries 1 to N of this run (it restarted, or evicted the run)
+     * releases the activation with history_missing and is sent the whole
+     * journal next time. The entries of one run never change once written, so
+     * any entries 1 to N it holds are the ones meant.
+     *
+     * @generated from protobuf field: int64 history_after_entry_id = 18
+     */
+    historyAfterEntryId: string;
+    /**
+     * The workflow id clients know the run by: the one it was started with
+     * (for example "order-1001"), or, for a run started without one, the id the
+     * server gave it, as StartWorkflowResponse.workflow_id reported. Name the
+     * run by it to the people who run it, in logs and errors. `workflow_id` is
+     * the engine's own id for the run, to send back in completions. Empty from
+     * an engine that does not report it.
+     *
+     * @generated from protobuf field: string client_workflow_id = 19
+     */
+    clientWorkflowId: string;
+    /**
+     * How long the claim on this activation lasts unless renewed: the run's
+     * task timeout, or the server's default claim term when the run set none.
+     * A service that runs the activation for longer than this keeps it by
+     * sending CheckpointWorkflowExecution, about every third of it; once the
+     * term runs out unrenewed, the server may hand the activation to another
+     * poll and discard this one's completion. Unset or zero, from an engine
+     * that does not renew claims: the service sends no checkpoints, and the
+     * claim lasts whatever term that engine gives it.
+     *
+     * @generated from protobuf field: google.protobuf.Duration claim_term = 20
+     */
+    claimTerm?: Duration;
+    /**
+     * The server records the step results a CheckpointWorkflowExecution
+     * carries for this activation (ActivationCheckpoint.commands), so a service
+     * may send each inline step's result as soon as the step finishes, and a
+     * crash later in the activation does not run the step again. False, from an
+     * engine that refuses them: the service sends results only with its
+     * completion, and its checkpoints carry no commands.
+     *
+     * @generated from protobuf field: bool checkpoint_commands_accepted = 21
+     */
+    checkpointCommandsAccepted: boolean;
 }
 /**
  * CompleteWorkflowExecutionRequest completes a workflow execution step.
@@ -594,6 +684,22 @@ export interface PollTaskExecutionResponse {
      * @generated from protobuf field: orcher.v1.RetryPolicy retry_policy = 15
      */
     retryPolicy?: RetryPolicy;
+    /**
+     * The workflow id clients know the task's run by, as
+     * PollWorkflowExecutionResponse.client_workflow_id. Empty from an engine
+     * that does not report it.
+     *
+     * @generated from protobuf field: string client_workflow_id = 16
+     */
+    clientWorkflowId: string;
+    /**
+     * The task's dispatch priority, as scheduled; higher first. A worker may
+     * start higher-priority work first among what it has claimed. 0 from an
+     * engine that does not report it.
+     *
+     * @generated from protobuf field: uint32 priority = 17
+     */
+    priority: number;
 }
 /**
  * CompleteTaskExecutionRequest reports successful task completion.
@@ -862,6 +968,151 @@ export interface TaskHeartbeatAnswer {
     refusedMessage: string;
 }
 /**
+ * CheckpointWorkflowExecutionRequest reports the workflow activations a
+ * service is still running.
+ *
+ * @generated from protobuf message orcher.v1.CheckpointWorkflowExecutionRequest
+ */
+export interface CheckpointWorkflowExecutionRequest {
+    /**
+     * Namespace of the activations.
+     *
+     * @generated from protobuf field: string namespace = 1
+     */
+    namespace: string;
+    /**
+     * Identity of the service, as it sends it on its polls and completions.
+     *
+     * @generated from protobuf field: string identity = 2
+     */
+    identity: string;
+    /**
+     * The process holding the activations, as it sends worker_instance_id on
+     * its polls. The server counts each accepted checkpoint as a sign that this
+     * process is alive, as it counts an open poll.
+     *
+     * @generated from protobuf field: string worker_instance_id = 3
+     */
+    workerInstanceId: string;
+    /**
+     * One checkpoint per activation held.
+     *
+     * @generated from protobuf field: repeated orcher.v1.ActivationCheckpoint checkpoints = 4
+     */
+    checkpoints: ActivationCheckpoint[];
+}
+/**
+ * ActivationCheckpoint is one held activation in
+ * CheckpointWorkflowExecutionRequest.
+ *
+ * @generated from protobuf message orcher.v1.ActivationCheckpoint
+ */
+export interface ActivationCheckpoint {
+    /**
+     * Workflow execution identifiers, as the poll response carried them.
+     *
+     * @generated from protobuf field: string workflow_id = 1
+     */
+    workflowId: string;
+    /**
+     * @generated from protobuf field: string execution_id = 2
+     */
+    executionId: string;
+    /**
+     * The stream_entry_id the poll response carried for this activation, sent
+     * back unchanged. Required: it names the activation, so a checkpoint from
+     * an activation that has since been superseded renews nothing.
+     *
+     * @generated from protobuf field: string stream_entry_id = 3
+     */
+    streamEntryId: string;
+    /**
+     * Results the activation has produced so far, recorded before it ends:
+     * RecordStepResult commands only, each for a step the activation has
+     * finished, in the order the workflow's code issued them. Send them only
+     * for an activation whose poll response set checkpoint_commands_accepted.
+     * The server records them once the claim is renewed, and only then; a step
+     * already recorded keeps its first result, so the completion may carry the
+     * same commands again. A server that does not accept them, or a command of
+     * another type, refuses the checkpoint with INVALID_ARGUMENT and does not
+     * renew its claim.
+     *
+     * @generated from protobuf field: repeated orcher.v1.Command commands = 4
+     */
+    commands: Command[];
+}
+/**
+ * CheckpointWorkflowExecutionResponse answers each checkpoint of the request.
+ *
+ * @generated from protobuf message orcher.v1.CheckpointWorkflowExecutionResponse
+ */
+export interface CheckpointWorkflowExecutionResponse {
+    /**
+     * One answer per checkpoint, in the order the request sent them.
+     *
+     * @generated from protobuf field: repeated orcher.v1.ActivationCheckpointAnswer answers = 1
+     */
+    answers: ActivationCheckpointAnswer[];
+}
+/**
+ * ActivationCheckpointAnswer says what became of one activation's checkpoint.
+ *
+ * @generated from protobuf message orcher.v1.ActivationCheckpointAnswer
+ */
+export interface ActivationCheckpointAnswer {
+    /**
+     * The identifiers and stream_entry_id the checkpoint carried.
+     *
+     * @generated from protobuf field: string workflow_id = 1
+     */
+    workflowId: string;
+    /**
+     * @generated from protobuf field: string execution_id = 2
+     */
+    executionId: string;
+    /**
+     * @generated from protobuf field: string stream_entry_id = 3
+     */
+    streamEntryId: string;
+    /**
+     * When the renewed claim runs out unless renewed again. Set only for a
+     * checkpoint that was accepted.
+     *
+     * @generated from protobuf field: google.protobuf.Timestamp claim_expires_at = 4
+     */
+    claimExpiresAt?: Timestamp;
+    /**
+     * Cancellation of the run has been requested. The activation that carries
+     * the request is a later one; the service needs to do nothing but finish
+     * this one. Set only for a checkpoint that was accepted.
+     *
+     * @generated from protobuf field: bool cancel_requested = 5
+     */
+    cancelRequested: boolean;
+    /**
+     * 0 (OK) when the claim was renewed. Otherwise a gRPC status code:
+     * - NOT_FOUND: no run the caller may act on has these identifiers.
+     * - FAILED_PRECONDITION: the activation is no longer this service's to
+     *   complete. It was completed or released, or its claim ran out and it was
+     *   handed to another poll; the server will discard its completion.
+     * - DEADLINE_EXCEEDED: the activation has run longer than the server lets
+     *   one activation run. Its claim is not renewed and runs out at the end of
+     *   its current term.
+     * - INVALID_ARGUMENT: the checkpoint was malformed, for example it carried
+     *   no stream_entry_id, or carried commands.
+     * - UNAVAILABLE: it could not be recorded now and may be sent again.
+     *
+     * @generated from protobuf field: int32 refused_code = 6
+     */
+    refusedCode: number;
+    /**
+     * Why it was refused; empty when the claim was renewed.
+     *
+     * @generated from protobuf field: string refused_message = 7
+     */
+    refusedMessage: string;
+}
+/**
  * RespondQueryTaskRequest responds to a workflow query.
  *
  * @generated from protobuf message orcher.v1.RespondQueryTaskRequest
@@ -934,6 +1185,15 @@ export interface ReleaseWorkflowExecutionRequest {
      * @generated from protobuf field: bytes task_token = 5
      */
     taskToken: Uint8Array;
+    /**
+     * The step carried only the entries after history_after_entry_id, and this
+     * service does not hold the run's earlier entries. The step is released as
+     * any other, and the next activation of the run, to whichever poll, carries
+     * the whole journal.
+     *
+     * @generated from protobuf field: bool history_missing = 6
+     */
+    historyMissing: boolean;
 }
 /**
  * ReleaseWorkflowExecutionResponse acknowledges the release.
@@ -1209,7 +1469,9 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
             { no: 3, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "poll_timeout", kind: "message", T: () => Duration },
             { no: 8, name: "version_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 9, name: "worker_instance_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 9, name: "worker_instance_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 10, name: "supported_step_ids", kind: "enum", repeat: 1 /*RepeatType.PACKED*/, T: () => ["orcher.v1.StepIdScheme", StepIdScheme, "STEP_ID_SCHEME_"] },
+            { no: 11, name: "history_cached", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     override create(value?: PartialMessage<PollWorkflowExecutionRequest>): PollWorkflowExecutionRequest {
@@ -1219,6 +1481,8 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
         message.identity = "";
         message.versionId = "";
         message.workerInstanceId = "";
+        message.supportedStepIds = [];
+        message.historyCached = false;
         if (value !== undefined)
             reflectionMergePartial<PollWorkflowExecutionRequest>(this, message, value!);
         return message;
@@ -1245,6 +1509,16 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
                     break;
                 case /* string worker_instance_id */ 9:
                     message.workerInstanceId = reader.string();
+                    break;
+                case /* repeated orcher.v1.StepIdScheme supported_step_ids */ 10:
+                    if (wireType === WireType.LengthDelimited)
+                        for (let e = reader.int32() + reader.pos; reader.pos < e;)
+                            message.supportedStepIds.push(reader.int32());
+                    else
+                        message.supportedStepIds.push(reader.int32());
+                    break;
+                case /* bool history_cached */ 11:
+                    message.historyCached = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1276,6 +1550,16 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
         /* string worker_instance_id = 9; */
         if (message.workerInstanceId !== "")
             writer.tag(9, WireType.LengthDelimited).string(message.workerInstanceId);
+        /* repeated orcher.v1.StepIdScheme supported_step_ids = 10; */
+        if (message.supportedStepIds.length) {
+            writer.tag(10, WireType.LengthDelimited).fork();
+            for (let i = 0; i < message.supportedStepIds.length; i++)
+                writer.int32(message.supportedStepIds[i]);
+            writer.join();
+        }
+        /* bool history_cached = 11; */
+        if (message.historyCached !== false)
+            writer.tag(11, WireType.Varint).bool(message.historyCached);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -1304,7 +1588,13 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
             { no: 12, name: "execution_start_time", kind: "message", T: () => Timestamp },
             { no: 13, name: "input", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
             { no: 14, name: "stream_entry_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 15, name: "updates", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => UpdateRequest }
+            { no: 15, name: "updates", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => UpdateRequest },
+            { no: 16, name: "step_ids", kind: "enum", T: () => ["orcher.v1.StepIdScheme", StepIdScheme, "STEP_ID_SCHEME_"] },
+            { no: 17, name: "history_lineage", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 18, name: "history_after_entry_id", kind: "scalar", T: 3 /*ScalarType.INT64*/ },
+            { no: 19, name: "client_workflow_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 20, name: "claim_term", kind: "message", T: () => Duration },
+            { no: 21, name: "checkpoint_commands_accepted", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     override create(value?: PartialMessage<PollWorkflowExecutionResponse>): PollWorkflowExecutionResponse {
@@ -1322,6 +1612,11 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
         message.input = new Uint8Array(0);
         message.streamEntryId = "";
         message.updates = [];
+        message.stepIds = 0;
+        message.historyLineage = "";
+        message.historyAfterEntryId = "0";
+        message.clientWorkflowId = "";
+        message.checkpointCommandsAccepted = false;
         if (value !== undefined)
             reflectionMergePartial<PollWorkflowExecutionResponse>(this, message, value!);
         return message;
@@ -1375,6 +1670,24 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
                     break;
                 case /* repeated orcher.v1.UpdateRequest updates */ 15:
                     message.updates.push(UpdateRequest.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* orcher.v1.StepIdScheme step_ids */ 16:
+                    message.stepIds = reader.int32();
+                    break;
+                case /* string history_lineage */ 17:
+                    message.historyLineage = reader.string();
+                    break;
+                case /* int64 history_after_entry_id */ 18:
+                    message.historyAfterEntryId = reader.int64().toString();
+                    break;
+                case /* string client_workflow_id */ 19:
+                    message.clientWorkflowId = reader.string();
+                    break;
+                case /* google.protobuf.Duration claim_term */ 20:
+                    message.claimTerm = Duration.internalBinaryRead(reader, reader.uint32(), options, message.claimTerm);
+                    break;
+                case /* bool checkpoint_commands_accepted */ 21:
+                    message.checkpointCommandsAccepted = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1433,6 +1746,24 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
         /* repeated orcher.v1.UpdateRequest updates = 15; */
         for (let i = 0; i < message.updates.length; i++)
             UpdateRequest.internalBinaryWrite(message.updates[i], writer.tag(15, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.v1.StepIdScheme step_ids = 16; */
+        if (message.stepIds !== 0)
+            writer.tag(16, WireType.Varint).int32(message.stepIds);
+        /* string history_lineage = 17; */
+        if (message.historyLineage !== "")
+            writer.tag(17, WireType.LengthDelimited).string(message.historyLineage);
+        /* int64 history_after_entry_id = 18; */
+        if (message.historyAfterEntryId !== "0")
+            writer.tag(18, WireType.Varint).int64(message.historyAfterEntryId);
+        /* string client_workflow_id = 19; */
+        if (message.clientWorkflowId !== "")
+            writer.tag(19, WireType.LengthDelimited).string(message.clientWorkflowId);
+        /* google.protobuf.Duration claim_term = 20; */
+        if (message.claimTerm)
+            Duration.internalBinaryWrite(message.claimTerm, writer.tag(20, WireType.LengthDelimited).fork(), options).join();
+        /* bool checkpoint_commands_accepted = 21; */
+        if (message.checkpointCommandsAccepted !== false)
+            writer.tag(21, WireType.Varint).bool(message.checkpointCommandsAccepted);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2148,7 +2479,9 @@ class PollTaskExecutionResponse$Type extends MessageType<PollTaskExecutionRespon
             { no: 12, name: "schedule_to_start_timeout", kind: "message", T: () => Duration },
             { no: 13, name: "start_to_close_timeout", kind: "message", T: () => Duration },
             { no: 14, name: "heartbeat_timeout", kind: "message", T: () => Duration },
-            { no: 15, name: "retry_policy", kind: "message", T: () => RetryPolicy }
+            { no: 15, name: "retry_policy", kind: "message", T: () => RetryPolicy },
+            { no: 16, name: "client_workflow_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 17, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
         ]);
     }
     override create(value?: PartialMessage<PollTaskExecutionResponse>): PollTaskExecutionResponse {
@@ -2163,6 +2496,8 @@ class PollTaskExecutionResponse$Type extends MessageType<PollTaskExecutionRespon
         message.input = new Uint8Array(0);
         message.headers = {};
         message.attempt = 0;
+        message.clientWorkflowId = "";
+        message.priority = 0;
         if (value !== undefined)
             reflectionMergePartial<PollTaskExecutionResponse>(this, message, value!);
         return message;
@@ -2216,6 +2551,12 @@ class PollTaskExecutionResponse$Type extends MessageType<PollTaskExecutionRespon
                     break;
                 case /* orcher.v1.RetryPolicy retry_policy */ 15:
                     message.retryPolicy = RetryPolicy.internalBinaryRead(reader, reader.uint32(), options, message.retryPolicy);
+                    break;
+                case /* string client_workflow_id */ 16:
+                    message.clientWorkflowId = reader.string();
+                    break;
+                case /* uint32 priority */ 17:
+                    message.priority = reader.uint32();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2290,6 +2631,12 @@ class PollTaskExecutionResponse$Type extends MessageType<PollTaskExecutionRespon
         /* orcher.v1.RetryPolicy retry_policy = 15; */
         if (message.retryPolicy)
             RetryPolicy.internalBinaryWrite(message.retryPolicy, writer.tag(15, WireType.LengthDelimited).fork(), options).join();
+        /* string client_workflow_id = 16; */
+        if (message.clientWorkflowId !== "")
+            writer.tag(16, WireType.LengthDelimited).string(message.clientWorkflowId);
+        /* uint32 priority = 17; */
+        if (message.priority !== 0)
+            writer.tag(17, WireType.Varint).uint32(message.priority);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2990,6 +3337,289 @@ class TaskHeartbeatAnswer$Type extends MessageType<TaskHeartbeatAnswer> {
  */
 export const TaskHeartbeatAnswer = new TaskHeartbeatAnswer$Type();
 // @generated message type with reflection information, may provide speed optimized methods
+class CheckpointWorkflowExecutionRequest$Type extends MessageType<CheckpointWorkflowExecutionRequest> {
+    constructor() {
+        super("orcher.v1.CheckpointWorkflowExecutionRequest", [
+            { no: 1, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "worker_instance_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "checkpoints", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => ActivationCheckpoint }
+        ]);
+    }
+    override create(value?: PartialMessage<CheckpointWorkflowExecutionRequest>): CheckpointWorkflowExecutionRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.namespace = "";
+        message.identity = "";
+        message.workerInstanceId = "";
+        message.checkpoints = [];
+        if (value !== undefined)
+            reflectionMergePartial<CheckpointWorkflowExecutionRequest>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: CheckpointWorkflowExecutionRequest): CheckpointWorkflowExecutionRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string namespace */ 1:
+                    message.namespace = reader.string();
+                    break;
+                case /* string identity */ 2:
+                    message.identity = reader.string();
+                    break;
+                case /* string worker_instance_id */ 3:
+                    message.workerInstanceId = reader.string();
+                    break;
+                case /* repeated orcher.v1.ActivationCheckpoint checkpoints */ 4:
+                    message.checkpoints.push(ActivationCheckpoint.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: CheckpointWorkflowExecutionRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string namespace = 1; */
+        if (message.namespace !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.namespace);
+        /* string identity = 2; */
+        if (message.identity !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.identity);
+        /* string worker_instance_id = 3; */
+        if (message.workerInstanceId !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.workerInstanceId);
+        /* repeated orcher.v1.ActivationCheckpoint checkpoints = 4; */
+        for (let i = 0; i < message.checkpoints.length; i++)
+            ActivationCheckpoint.internalBinaryWrite(message.checkpoints[i], writer.tag(4, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.CheckpointWorkflowExecutionRequest
+ */
+export const CheckpointWorkflowExecutionRequest = new CheckpointWorkflowExecutionRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ActivationCheckpoint$Type extends MessageType<ActivationCheckpoint> {
+    constructor() {
+        super("orcher.v1.ActivationCheckpoint", [
+            { no: 1, name: "workflow_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "stream_entry_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "commands", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Command }
+        ]);
+    }
+    override create(value?: PartialMessage<ActivationCheckpoint>): ActivationCheckpoint {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.workflowId = "";
+        message.executionId = "";
+        message.streamEntryId = "";
+        message.commands = [];
+        if (value !== undefined)
+            reflectionMergePartial<ActivationCheckpoint>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ActivationCheckpoint): ActivationCheckpoint {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string workflow_id */ 1:
+                    message.workflowId = reader.string();
+                    break;
+                case /* string execution_id */ 2:
+                    message.executionId = reader.string();
+                    break;
+                case /* string stream_entry_id */ 3:
+                    message.streamEntryId = reader.string();
+                    break;
+                case /* repeated orcher.v1.Command commands */ 4:
+                    message.commands.push(Command.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ActivationCheckpoint, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string workflow_id = 1; */
+        if (message.workflowId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.workflowId);
+        /* string execution_id = 2; */
+        if (message.executionId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.executionId);
+        /* string stream_entry_id = 3; */
+        if (message.streamEntryId !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.streamEntryId);
+        /* repeated orcher.v1.Command commands = 4; */
+        for (let i = 0; i < message.commands.length; i++)
+            Command.internalBinaryWrite(message.commands[i], writer.tag(4, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.ActivationCheckpoint
+ */
+export const ActivationCheckpoint = new ActivationCheckpoint$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class CheckpointWorkflowExecutionResponse$Type extends MessageType<CheckpointWorkflowExecutionResponse> {
+    constructor() {
+        super("orcher.v1.CheckpointWorkflowExecutionResponse", [
+            { no: 1, name: "answers", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => ActivationCheckpointAnswer }
+        ]);
+    }
+    override create(value?: PartialMessage<CheckpointWorkflowExecutionResponse>): CheckpointWorkflowExecutionResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.answers = [];
+        if (value !== undefined)
+            reflectionMergePartial<CheckpointWorkflowExecutionResponse>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: CheckpointWorkflowExecutionResponse): CheckpointWorkflowExecutionResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated orcher.v1.ActivationCheckpointAnswer answers */ 1:
+                    message.answers.push(ActivationCheckpointAnswer.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: CheckpointWorkflowExecutionResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated orcher.v1.ActivationCheckpointAnswer answers = 1; */
+        for (let i = 0; i < message.answers.length; i++)
+            ActivationCheckpointAnswer.internalBinaryWrite(message.answers[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.CheckpointWorkflowExecutionResponse
+ */
+export const CheckpointWorkflowExecutionResponse = new CheckpointWorkflowExecutionResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ActivationCheckpointAnswer$Type extends MessageType<ActivationCheckpointAnswer> {
+    constructor() {
+        super("orcher.v1.ActivationCheckpointAnswer", [
+            { no: 1, name: "workflow_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "stream_entry_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "claim_expires_at", kind: "message", T: () => Timestamp },
+            { no: 5, name: "cancel_requested", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 6, name: "refused_code", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 7, name: "refused_message", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<ActivationCheckpointAnswer>): ActivationCheckpointAnswer {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.workflowId = "";
+        message.executionId = "";
+        message.streamEntryId = "";
+        message.cancelRequested = false;
+        message.refusedCode = 0;
+        message.refusedMessage = "";
+        if (value !== undefined)
+            reflectionMergePartial<ActivationCheckpointAnswer>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ActivationCheckpointAnswer): ActivationCheckpointAnswer {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string workflow_id */ 1:
+                    message.workflowId = reader.string();
+                    break;
+                case /* string execution_id */ 2:
+                    message.executionId = reader.string();
+                    break;
+                case /* string stream_entry_id */ 3:
+                    message.streamEntryId = reader.string();
+                    break;
+                case /* google.protobuf.Timestamp claim_expires_at */ 4:
+                    message.claimExpiresAt = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message.claimExpiresAt);
+                    break;
+                case /* bool cancel_requested */ 5:
+                    message.cancelRequested = reader.bool();
+                    break;
+                case /* int32 refused_code */ 6:
+                    message.refusedCode = reader.int32();
+                    break;
+                case /* string refused_message */ 7:
+                    message.refusedMessage = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ActivationCheckpointAnswer, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string workflow_id = 1; */
+        if (message.workflowId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.workflowId);
+        /* string execution_id = 2; */
+        if (message.executionId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.executionId);
+        /* string stream_entry_id = 3; */
+        if (message.streamEntryId !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.streamEntryId);
+        /* google.protobuf.Timestamp claim_expires_at = 4; */
+        if (message.claimExpiresAt)
+            Timestamp.internalBinaryWrite(message.claimExpiresAt, writer.tag(4, WireType.LengthDelimited).fork(), options).join();
+        /* bool cancel_requested = 5; */
+        if (message.cancelRequested !== false)
+            writer.tag(5, WireType.Varint).bool(message.cancelRequested);
+        /* int32 refused_code = 6; */
+        if (message.refusedCode !== 0)
+            writer.tag(6, WireType.Varint).int32(message.refusedCode);
+        /* string refused_message = 7; */
+        if (message.refusedMessage !== "")
+            writer.tag(7, WireType.LengthDelimited).string(message.refusedMessage);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.ActivationCheckpointAnswer
+ */
+export const ActivationCheckpointAnswer = new ActivationCheckpointAnswer$Type();
+// @generated message type with reflection information, may provide speed optimized methods
 class RespondQueryTaskRequest$Type extends MessageType<RespondQueryTaskRequest> {
     constructor() {
         super("orcher.v1.RespondQueryTaskRequest", [
@@ -3098,7 +3728,8 @@ class ReleaseWorkflowExecutionRequest$Type extends MessageType<ReleaseWorkflowEx
             { no: 2, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 5, name: "task_token", kind: "scalar", T: 12 /*ScalarType.BYTES*/ }
+            { no: 5, name: "task_token", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 6, name: "history_missing", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     override create(value?: PartialMessage<ReleaseWorkflowExecutionRequest>): ReleaseWorkflowExecutionRequest {
@@ -3108,6 +3739,7 @@ class ReleaseWorkflowExecutionRequest$Type extends MessageType<ReleaseWorkflowEx
         message.namespace = "";
         message.identity = "";
         message.taskToken = new Uint8Array(0);
+        message.historyMissing = false;
         if (value !== undefined)
             reflectionMergePartial<ReleaseWorkflowExecutionRequest>(this, message, value!);
         return message;
@@ -3131,6 +3763,9 @@ class ReleaseWorkflowExecutionRequest$Type extends MessageType<ReleaseWorkflowEx
                     break;
                 case /* bytes task_token */ 5:
                     message.taskToken = reader.bytes();
+                    break;
+                case /* bool history_missing */ 6:
+                    message.historyMissing = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -3159,6 +3794,9 @@ class ReleaseWorkflowExecutionRequest$Type extends MessageType<ReleaseWorkflowEx
         /* bytes task_token = 5; */
         if (message.taskToken.length)
             writer.tag(5, WireType.LengthDelimited).bytes(message.taskToken);
+        /* bool history_missing = 6; */
+        if (message.historyMissing !== false)
+            writer.tag(6, WireType.Varint).bool(message.historyMissing);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -3710,6 +4348,7 @@ export const ExecutionService = new ServiceType("orcher.v1.ExecutionService", [
     { name: "CancelTaskExecution", options: {}, I: CancelTaskExecutionRequest, O: CancelTaskExecutionResponse },
     { name: "RecordTaskHeartbeat", options: {}, I: RecordTaskHeartbeatRequest, O: RecordTaskHeartbeatResponse },
     { name: "RecordTaskHeartbeats", options: {}, I: RecordTaskHeartbeatsRequest, O: RecordTaskHeartbeatsResponse },
+    { name: "CheckpointWorkflowExecution", options: {}, I: CheckpointWorkflowExecutionRequest, O: CheckpointWorkflowExecutionResponse },
     { name: "RespondQueryTask", options: {}, I: RespondQueryTaskRequest, O: RespondQueryTaskResponse },
     { name: "RespondUpdateTask", options: {}, I: RespondUpdateTaskRequest, O: RespondUpdateTaskResponse },
     { name: "ReleaseWorkflowExecution", options: {}, I: ReleaseWorkflowExecutionRequest, O: ReleaseWorkflowExecutionResponse },

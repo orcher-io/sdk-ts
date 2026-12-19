@@ -51,7 +51,9 @@ export interface TaskAssignment {
      */
     run?: RunRef;
     /**
-     * The task's arguments, in parameter order.
+     * The task's argument: at most one payload, the whole value. A call
+     * carries one value; the SDK binds the function's parameters from it.
+     * Empty: no argument.
      *
      * @generated from protobuf field: repeated orcher.kernel.v1.Payload input = 5
      */

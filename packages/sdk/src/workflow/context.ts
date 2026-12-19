@@ -389,9 +389,17 @@ export class WorkflowContext {
 
   /** Resolved when a step first has to wait in this activation. */
   private suspendedSignal!: () => void;
-  private readonly suspended = new Promise<void>((resolve) => {
+  private suspended = new Promise<void>((resolve) => {
     this.suspendedSignal = resolve;
   });
+
+  /**
+   * The waits of a run the worker holds between activations ("live runs"),
+   * each resolved to look again for its outcome when a continuation brings
+   * new ones; unset for a run replayed from the start on every activation.
+   * See `holdBetweenActivations`.
+   */
+  private parked?: Array<() => void>;
 
   /**
    * Counts what the code has done this activation: every step reached,
@@ -660,7 +668,12 @@ export class WorkflowContext {
     // 2. Marks the execution as suspended, not failed
     // 3. The engine journals TaskScheduled and dispatches to the task queue
     // 4. When the task completes, the workflow resumes with the cached result
-    return this.suspend(`Waiting for task: ${taskName}`, [taskId]);
+    return this.waitFor(`Waiting for task: ${taskName}`, [taskId], taskId, () => {
+      this.observe(taskId);
+      const cached = this.state.pendingTaskResults.get(taskId);
+      throwIfTaskFailed(taskName, cached, 'Task failed');
+      return cached as O;
+    });
   }
 
   // ============================================================================
@@ -717,7 +730,7 @@ export class WorkflowContext {
     this.cancellationFor(taskId);
 
     // On replay, the journaled session creation result is a serialized SessionInfo.
-    if (this.state.pendingTaskResults.has(taskId)) {
+    const opened = () => {
       this.observe(taskId);
       const cached = this.state.pendingTaskResults.get(taskId);
       // A creation that failed (no worker had a free slot in time, say)
@@ -730,6 +743,9 @@ export class WorkflowContext {
         worker_identity: cached.worker_identity ?? '',
         state: SessionState.OPEN,
       });
+    };
+    if (this.state.pendingTaskResults.has(taskId)) {
+      return opened();
     }
 
     // No journaled result: schedule the session creation task.
@@ -753,7 +769,7 @@ export class WorkflowContext {
     this.addCommand(command);
     this.state.stepTypeMap.set(taskId, 'task');
 
-    return this.suspend(`Creating session '${sessionId}'`, [taskId]);
+    return this.waitFor(`Creating session '${sessionId}'`, [taskId], taskId, opened);
   }
 
   /**
@@ -959,7 +975,7 @@ export class WorkflowContext {
    * under `timer:{id}`. Callers consume the sequence unconditionally, before
    * this check, so IDs stay in lockstep across replays.
    */
-  private emitTimer(timerId: string, sequence: number, durationMs: number): void | Promise<never> {
+  private emitTimer(timerId: string, sequence: number, durationMs: number): void | Promise<void> {
     this.reachStep(timerId, 'timer', { durationMs });
     this.cancellationFor(`timer:${timerId}`);
     if (this.state.pendingTaskResults.has(`timer:${timerId}`)) {
@@ -973,7 +989,9 @@ export class WorkflowContext {
       durationMs,
     };
     this.addCommand(command);
-    return this.suspend(`Waiting for timer: ${timerId}`, [timerId]);
+    return this.waitFor(`Waiting for timer: ${timerId}`, [timerId], `timer:${timerId}`, () =>
+      this.observe(`timer:${timerId}`)
+    );
   }
 
   // ============================================================================
@@ -1092,7 +1110,12 @@ export class WorkflowContext {
       return cached as T;
     }
     // Not completed yet: suspend so the runtime waits for the child.
-    return this.suspend(`Waiting for child workflow: ${workflowType}`, [workflowId]);
+    return this.waitFor(
+      `Waiting for child workflow: ${workflowType}`,
+      [workflowId],
+      cacheKey,
+      () => this.resolveChildWorkflowResult<T>(workflowType, workflowId) as T
+    );
   }
 
   /**
@@ -1613,7 +1636,7 @@ export class WorkflowContext {
     }
     let taken = this.recordedPatches.has(patchId);
     if (!taken) {
-      const issued = new Set(this.valuesRun);
+      const issued = new Set([...this.valuesRun, ...this.issuedBefore]);
       for (const step of this.reachedSteps) {
         if (step.kind !== 'patch') {
           issued.add(step.id);
@@ -1643,6 +1666,12 @@ export class WorkflowContext {
 
   private recordedPatches = new Set<string>();
   private recordedSteps: string[] = [];
+  /**
+   * The steps a held run's code reached in its earlier activations, which a
+   * `patched` call counts as issued, as the kernel does: it puts those calls
+   * ahead of each continuation's answer.
+   */
+  private readonly issuedBefore = new Set<string>();
   /** The closures the code ran in this activation (not read back). */
   private readonly valuesRun = new Set<string>();
   /** Each patch id asked in this activation, with its first answer. */
@@ -1720,7 +1749,15 @@ export class WorkflowContext {
       eventName,
     } as any);
 
-    return this.suspend(`Waiting for event: ${eventName}`, [`event:${eventName}`]);
+    const reason = `Waiting for event: ${eventName}`;
+    if (this.parked === undefined) {
+      return this.suspend(reason, [`event:${eventName}`]);
+    }
+    // Held: a later continuation brings the event.
+    while (!this.eventManager.getBuffer().has(eventName)) {
+      await this.park(reason, [`event:${eventName}`]);
+    }
+    return this.takeBufferedEvent(eventName) as T;
   }
 
   /**
@@ -1791,44 +1828,53 @@ export class WorkflowContext {
     // Reached on every path, whichever of the event and the deadline wins:
     // the journal holds this timer whenever an earlier activation parked here.
     this.reachStep(timerId, 'timer', { durationMs: timeoutMs });
-    const fired = this.state.pendingTaskResults.get(`timer:${timerId}`);
-    const timerFired = this.state.pendingTaskResults.has(`timer:${timerId}`);
-    // This wait's result is the event or the deadline, whichever the journal
-    // recorded first; if neither came before a cancellation request, the request
-    // is delivered here.
-    {
-      const received: Array<number | undefined> = [];
+    // Which of the event and the deadline the journal shows first, once
+    // either has come.
+    const decide = (): { value: T | null } | undefined => {
+      const fired = this.state.pendingTaskResults.get(`timer:${timerId}`);
+      const timerFired = this.state.pendingTaskResults.has(`timer:${timerId}`);
+      // This wait's result is the event or the deadline, whichever the journal
+      // recorded first; if neither came before a cancellation request, the request
+      // is delivered here.
+      {
+        const received: Array<number | undefined> = [];
+        if (this.eventManager.getBuffer().has(eventName)) {
+          received.push(this.bufferedEventOrders.get(eventName)?.[0]);
+        }
+        if (timerFired) {
+          received.push(this.resolvedOrder.get(`timer:${timerId}`));
+        }
+        const known = received.filter((order): order is number => order !== undefined);
+        this.cancellationAt(
+          received.length > 0,
+          known.length > 0 && known.length === received.length ? Math.min(...known) : undefined
+        );
+      }
+      // A fired-timer marker without a position is treated as later than any
+      // event, so a buffered event still wins.
+      const firedAt =
+        fired && typeof fired === 'object' && typeof fired.firedAt === 'number'
+          ? (fired.firedAt as number)
+          : Number.POSITIVE_INFINITY;
+
+      // Whichever the journal shows first decides. An event that arrived after
+      // the deadline fired stays buffered for the next wait: this wait already
+      // timed out in an earlier activation, and a replay must not change that.
       if (this.eventManager.getBuffer().has(eventName)) {
-        received.push(this.bufferedEventOrders.get(eventName)?.[0]);
+        const eventAt = this.bufferedEventPositions.get(eventName)?.[0] ?? Number.NEGATIVE_INFINITY;
+        if (!timerFired || eventAt < firedAt) {
+          return { value: this.takeBufferedEvent(eventName) as T };
+        }
       }
       if (timerFired) {
-        received.push(this.resolvedOrder.get(`timer:${timerId}`));
+        this.observe(`timer:${timerId}`);
+        return { value: null };
       }
-      const known = received.filter((order): order is number => order !== undefined);
-      this.cancellationAt(
-        received.length > 0,
-        known.length > 0 && known.length === received.length ? Math.min(...known) : undefined
-      );
-    }
-    // A fired-timer marker without a position is treated as later than any
-    // event, so a buffered event still wins.
-    const firedAt =
-      fired && typeof fired === 'object' && typeof fired.firedAt === 'number'
-        ? (fired.firedAt as number)
-        : Number.POSITIVE_INFINITY;
-
-    // Whichever the journal shows first decides. An event that arrived after
-    // the deadline fired stays buffered for the next wait: this wait already
-    // timed out in an earlier activation, and a replay must not change that.
-    if (this.eventManager.getBuffer().has(eventName)) {
-      const eventAt = this.bufferedEventPositions.get(eventName)?.[0] ?? Number.NEGATIVE_INFINITY;
-      if (!timerFired || eventAt < firedAt) {
-        return this.takeBufferedEvent(eventName) as T;
-      }
-    }
-    if (timerFired) {
-      this.observe(`timer:${timerId}`);
-      return null;
+      return undefined;
+    };
+    const now = decide();
+    if (now) {
+      return now.value;
     }
 
     // Neither arrived yet: park on the event and start the deadline timer.
@@ -1853,10 +1899,18 @@ export class WorkflowContext {
     };
     this.addCommand(timerCommand);
 
-    return this.suspend(`Waiting for event (with timeout): ${eventName}`, [
-      `event:${eventName}`,
-      timerId,
-    ]);
+    const reason = `Waiting for event (with timeout): ${eventName}`;
+    if (this.parked === undefined) {
+      return this.suspend(reason, [`event:${eventName}`, timerId]);
+    }
+    // Held: a later continuation brings the event or the deadline.
+    for (;;) {
+      await this.park(reason, [`event:${eventName}`, timerId]);
+      const later = decide();
+      if (later) {
+        return later.value;
+      }
+    }
   }
 
   /**
@@ -2084,7 +2138,15 @@ export class WorkflowContext {
    * @internal Used by the executor
    */
   takeReached(): ReachedStep[] {
-    return this.reachedSteps.splice(0);
+    const taken = this.reachedSteps.splice(0);
+    if (this.parked !== undefined) {
+      for (const step of taken) {
+        if (step.kind !== 'patch') {
+          this.issuedBefore.add(step.id);
+        }
+      }
+    }
+    return taken;
   }
 
   /**
@@ -2115,6 +2177,83 @@ export class WorkflowContext {
     this.progress += 1;
     this.suspendedSignal();
     return new Promise<never>(() => {});
+  }
+
+  /**
+   * Wait for the outcome held under `key`, then hand the code what `receive`
+   * reads of it.
+   *
+   * A run replayed from the start suspends here (`suspend`) and reads the
+   * outcome back on a later activation. A run the worker holds waits instead,
+   * and moves on in the activation that brings the outcome.
+   */
+  private waitFor<R>(
+    reason: string,
+    pendingOperations: string[],
+    key: string,
+    receive: () => R
+  ): Promise<R> {
+    if (this.parked === undefined) {
+      return this.suspend(reason, pendingOperations);
+    }
+    return (async () => {
+      while (!this.state.pendingTaskResults.has(key)) {
+        await this.park(reason, pendingOperations);
+      }
+      return receive();
+    })();
+  }
+
+  /**
+   * As `suspend`, for a run the worker holds: the promise resolves when the
+   * next continuation is loaded, for the caller to look again for what it
+   * waits on, and park again if it has not come.
+   */
+  private park(reason: string, pendingOperations: string[]): Promise<void> {
+    this.suspensionRequested = true;
+    this.suspensionOps = pendingOperations;
+    this.suspensionWhy = reason;
+    this.progress += 1;
+    this.suspendedSignal();
+    return new Promise<void>((resolve) => this.parked!.push(resolve));
+  }
+
+  /**
+   * Hold this run between activations: from now on a step that has to wait
+   * parks, and the code moves on when a continuation brings its outcome
+   * (`continueActivation`), instead of being run again from the start.
+   *
+   * @internal Set by the worker before the run's first activation runs.
+   */
+  holdBetweenActivations(): void {
+    this.parked ??= [];
+  }
+
+  /** Whether the worker holds this run between activations. @internal */
+  isHeld(): boolean {
+    return this.parked !== undefined;
+  }
+
+  /**
+   * Start the run's next activation, a continuation whose outcomes are
+   * loaded: every parked wait looks again, in the order they parked, and
+   * parks again if its outcome has not come. The waits of this activation
+   * are counted afresh.
+   *
+   * @internal Used by the worker for a run it holds.
+   */
+  continueActivation(): void {
+    this.suspensionRequested = false;
+    this.suspensionOps = [];
+    this.suspensionWhy = '';
+    this.suspended = new Promise<void>((resolve) => {
+      this.suspendedSignal = resolve;
+    });
+    const parked = this.parked ?? [];
+    this.parked = [];
+    for (const wake of parked) {
+      wake();
+    }
   }
 
   /**
@@ -2254,7 +2393,9 @@ export class WorkflowContext {
    */
   recordResolvedAt(resolvedAt: Record<string, number>): void {
     for (const [key, atMs] of Object.entries(resolvedAt)) {
-      if (Number.isFinite(atMs)) {
+      // A key already held keeps when and where it was first recorded: a
+      // held run's continuation adds to what its earlier activations held.
+      if (Number.isFinite(atMs) && !this.resolvedAt.has(key)) {
         this.resolvedAt.set(key, atMs);
       }
     }
@@ -2274,7 +2415,9 @@ export class WorkflowContext {
    */
   recordResolvedOrder(resolvedOrder: Record<string, number>): void {
     for (const [key, order] of Object.entries(resolvedOrder)) {
-      if (Number.isFinite(order)) {
+      // A key already held keeps when and where it was first recorded: a
+      // held run's continuation adds to what its earlier activations held.
+      if (Number.isFinite(order) && !this.resolvedOrder.has(key)) {
         this.resolvedOrder.set(key, order);
       }
     }

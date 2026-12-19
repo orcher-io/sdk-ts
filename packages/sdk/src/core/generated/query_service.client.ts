@@ -5,6 +5,8 @@
 import type { RpcTransport } from "@protobuf-ts/runtime-rpc";
 import type { ServiceInfo } from "@protobuf-ts/runtime-rpc";
 import { QueryService } from "./query_service";
+import type { GetReplayActivationResponse } from "./query_service";
+import type { GetReplayActivationRequest } from "./query_service";
 import type { GetWorkflowExecutionStatsResponse } from "./query_service";
 import type { GetWorkflowExecutionStatsRequest } from "./query_service";
 import type { CountWorkflowsResponse } from "./query_service";
@@ -83,6 +85,15 @@ export interface IQueryServiceClient {
      * @generated from protobuf rpc: GetWorkflowExecutionStats
      */
     getWorkflowExecutionStats(input: GetWorkflowExecutionStatsRequest, options?: RpcOptions): UnaryCall<GetWorkflowExecutionStatsRequest, GetWorkflowExecutionStatsResponse>;
+    /**
+     * GetReplayActivation returns the activation a worker would be sent for a
+     * run, with its whole journal, so that the run can be replayed against
+     * workflow code without an engine. It is read-only: it claims nothing,
+     * and the run keeps going as if it had not been called.
+     *
+     * @generated from protobuf rpc: GetReplayActivation
+     */
+    getReplayActivation(input: GetReplayActivationRequest, options?: RpcOptions): UnaryCall<GetReplayActivationRequest, GetReplayActivationResponse>;
 }
 /**
  * QueryService is the API for listing, searching and inspecting workflow
@@ -171,5 +182,17 @@ export class QueryServiceClient implements IQueryServiceClient, ServiceInfo {
     getWorkflowExecutionStats(input: GetWorkflowExecutionStatsRequest, options?: RpcOptions): UnaryCall<GetWorkflowExecutionStatsRequest, GetWorkflowExecutionStatsResponse> {
         const method = this.methods[7]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<GetWorkflowExecutionStatsRequest, GetWorkflowExecutionStatsResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * GetReplayActivation returns the activation a worker would be sent for a
+     * run, with its whole journal, so that the run can be replayed against
+     * workflow code without an engine. It is read-only: it claims nothing,
+     * and the run keeps going as if it had not been called.
+     *
+     * @generated from protobuf rpc: GetReplayActivation
+     */
+    getReplayActivation(input: GetReplayActivationRequest, options?: RpcOptions): UnaryCall<GetReplayActivationRequest, GetReplayActivationResponse> {
+        const method = this.methods[8]!, opt = this._transport.mergeOptions(options);
+        return stackIntercept<GetReplayActivationRequest, GetReplayActivationResponse>("unary", this._transport, method, opt, input);
     }
 }

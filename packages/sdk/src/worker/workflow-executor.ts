@@ -25,6 +25,15 @@ const nextTurn: (fn: () => void) => void =
 const JSON_NULL = { toJSON: () => null };
 
 /**
+ * The code of a run the worker holds between activations: the promise of
+ * its handler, started by its first activation and let go on by each
+ * continuation.
+ */
+export interface HeldCode {
+  handler?: Promise<unknown>;
+}
+
+/**
  * Workflow executor configuration
  */
 export interface WorkflowExecutorOptions {
@@ -184,7 +193,8 @@ export class WorkflowExecutor {
   async executeIn(
     workflowDef: WorkflowDefinition,
     context: WorkflowContext,
-    request: Pick<ExecutionRequest, 'executionId' | 'type' | 'input' | 'metadata'>
+    request: Pick<ExecutionRequest, 'executionId' | 'type' | 'input' | 'metadata'>,
+    run?: HeldCode
   ): Promise<ExecutionResult> {
     const startTime = Date.now();
     this.stats.totalExecutions++;
@@ -202,9 +212,9 @@ export class WorkflowExecutor {
       );
       let result: any;
       if (this.options.enableTimeout) {
-        result = await this.executeWithTimeout(workflowDef, context, args, timeout);
+        result = await this.executeWithTimeout(workflowDef, context, args, timeout, run);
       } else {
-        result = await this.executeHandler(workflowDef, context, args);
+        result = await this.executeHandler(workflowDef, context, args, run);
       }
 
       this.logger.debug(
@@ -592,7 +602,8 @@ export class WorkflowExecutor {
   private async executeHandler(
     workflowDef: WorkflowDefinition,
     context: WorkflowContext,
-    args: any[]
+    args: any[],
+    run?: HeldCode
   ): Promise<any> {
     try {
       this.logger.debug(
@@ -601,7 +612,12 @@ export class WorkflowExecutor {
       // workflowDef is the handler function itself. A step that has to wait
       // never returns to the code, so the handler does not settle either: the
       // activation ends when the code has nothing left to run.
-      const handler = Promise.resolve().then(() => workflowDef(context, ...args));
+      // A run the worker holds keeps running the code its first activation
+      // started: a continuation only lets it go on.
+      const handler = run?.handler ?? Promise.resolve().then(() => workflowDef(context, ...args));
+      if (run) {
+        run.handler = handler;
+      }
       const waiting = this.untilWaiting(context);
       // Whichever loses the race settles unobserved.
       handler.catch(() => undefined);
@@ -667,11 +683,12 @@ export class WorkflowExecutor {
     workflowDef: WorkflowDefinition,
     context: WorkflowContext,
     args: any[],
-    timeout: number
+    timeout: number,
+    run?: HeldCode
   ): Promise<any> {
     const { promise, clear } = this.createTimeout(timeout, workflowDef.name);
     try {
-      return await Promise.race([this.executeHandler(workflowDef, context, args), promise]);
+      return await Promise.race([this.executeHandler(workflowDef, context, args, run), promise]);
     } finally {
       // Settled either way: the timer must not outlive the activation.
       clear();

@@ -66,6 +66,8 @@ function activationOf(
     queries: [],
     recordedPatches: [],
     recordedSteps: [],
+    continues: false,
+    resumesAfter: '0',
   };
 }
 

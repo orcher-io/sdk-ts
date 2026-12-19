@@ -293,6 +293,19 @@ export interface SetStateRequest {
      * @generated from protobuf field: string expected_version = 6
      */
     expectedVersion: string;
+    /**
+     * Optional: the operation_id of the actor operation making the write, as
+     * handed out by PollActorOperation. When set, the write is accepted only
+     * from an operation the server is running on this actor instance: one it
+     * did not admit (for example, one admitted by an engine that no longer
+     * owns the instance) is refused with ABORTED, and a shared operation's
+     * write with FAILED_PRECONDITION. Empty for a write made outside an
+     * operation, which is refused only while shared operations are running on
+     * the instance.
+     *
+     * @generated from protobuf field: string operation_id = 7
+     */
+    operationId: string;
 }
 /**
  * SetStateResponse reports the result of the write.
@@ -349,6 +362,19 @@ export interface DeleteStateRequest {
      * @generated from protobuf field: string execution_id = 4
      */
     executionId: string;
+    /**
+     * Optional: the operation_id of the actor operation making the write, as
+     * handed out by PollActorOperation. When set, the write is accepted only
+     * from an operation the server is running on this actor instance: one it
+     * did not admit (for example, one admitted by an engine that no longer
+     * owns the instance) is refused with ABORTED, and a shared operation's
+     * write with FAILED_PRECONDITION. Empty for a write made outside an
+     * operation, which is refused only while shared operations are running on
+     * the instance.
+     *
+     * @generated from protobuf field: string operation_id = 5
+     */
+    operationId: string;
 }
 /**
  * DeleteStateResponse reports the result of the delete.
@@ -1317,7 +1343,8 @@ class SetStateRequest$Type extends MessageType<SetStateRequest> {
             { no: 3, name: "state_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "value", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
             { no: 5, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 6, name: "expected_version", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 6, name: "expected_version", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 7, name: "operation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<SetStateRequest>): SetStateRequest {
@@ -1328,6 +1355,7 @@ class SetStateRequest$Type extends MessageType<SetStateRequest> {
         message.value = new Uint8Array(0);
         message.executionId = "";
         message.expectedVersion = "";
+        message.operationId = "";
         if (value !== undefined)
             reflectionMergePartial<SetStateRequest>(this, message, value!);
         return message;
@@ -1354,6 +1382,9 @@ class SetStateRequest$Type extends MessageType<SetStateRequest> {
                     break;
                 case /* string expected_version */ 6:
                     message.expectedVersion = reader.string();
+                    break;
+                case /* string operation_id */ 7:
+                    message.operationId = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1385,6 +1416,9 @@ class SetStateRequest$Type extends MessageType<SetStateRequest> {
         /* string expected_version = 6; */
         if (message.expectedVersion !== "")
             writer.tag(6, WireType.LengthDelimited).string(message.expectedVersion);
+        /* string operation_id = 7; */
+        if (message.operationId !== "")
+            writer.tag(7, WireType.LengthDelimited).string(message.operationId);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -1465,7 +1499,8 @@ class DeleteStateRequest$Type extends MessageType<DeleteStateRequest> {
             { no: 1, name: "actor_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "state_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 4, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 4, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "operation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<DeleteStateRequest>): DeleteStateRequest {
@@ -1474,6 +1509,7 @@ class DeleteStateRequest$Type extends MessageType<DeleteStateRequest> {
         message.key = "";
         message.stateKey = "";
         message.executionId = "";
+        message.operationId = "";
         if (value !== undefined)
             reflectionMergePartial<DeleteStateRequest>(this, message, value!);
         return message;
@@ -1494,6 +1530,9 @@ class DeleteStateRequest$Type extends MessageType<DeleteStateRequest> {
                     break;
                 case /* string execution_id */ 4:
                     message.executionId = reader.string();
+                    break;
+                case /* string operation_id */ 5:
+                    message.operationId = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1519,6 +1558,9 @@ class DeleteStateRequest$Type extends MessageType<DeleteStateRequest> {
         /* string execution_id = 4; */
         if (message.executionId !== "")
             writer.tag(4, WireType.LengthDelimited).string(message.executionId);
+        /* string operation_id = 5; */
+        if (message.operationId !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.operationId);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
