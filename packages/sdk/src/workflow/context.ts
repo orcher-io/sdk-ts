@@ -810,6 +810,13 @@ export class WorkflowContext {
       return cached as T;
     }
 
+    if (this.verifying) {
+      // A release check replays the code and runs nothing: a closure whose
+      // value the history does not record waits here instead, issuing
+      // nothing.
+      return this.suspend(`Closure '${stepName}' is not run when verifying a release`, []);
+    }
+
     this.valuesRun.add(stepId);
     // Run the closure and record its result for journaling. The run is held
     // until it settles: a closure beside a step that suspends (in a
@@ -1641,6 +1648,18 @@ export class WorkflowContext {
     this.recordedSteps = [...steps];
   }
 
+  /**
+   * Marks the activation a verify activation (a release check's): the code
+   * is replayed against the history and runs nothing it does not record. The
+   * worker calls it before the workflow runs.
+   *
+   * @internal
+   */
+  setVerifying(verifying: boolean): void {
+    this.verifying = verifying;
+  }
+
+  private verifying = false;
   private recordedPatches = new Set<string>();
   private recordedSteps: string[] = [];
   /** The closures the code ran in this activation (not read back). */

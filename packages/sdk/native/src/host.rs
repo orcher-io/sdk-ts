@@ -184,7 +184,11 @@ impl ConfigJson {
             .with_step_ids([
                 orcher_sdk_core::StepIdScheme::Kernel,
                 orcher_sdk_core::StepIdScheme::TypescriptV0,
-            ]);
+            ])
+            // In a release check's activation no closure the history does not
+            // record is run (`execute` in `src/workflow/context.ts`), so a
+            // worker with a release takes part in checks of it.
+            .with_verify_activations();
         if let Some(identity) = self.identity {
             config = config.with_identity(identity);
         }

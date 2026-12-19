@@ -93,6 +93,22 @@ export interface Capabilities {
      * @generated from protobuf field: bool reports_pressure = 2
      */
     reportsPressure: boolean;
+    /**
+     * The SDK keeps up to this many runs' code suspended between activations
+     * ("live runs", sdk-core docs/workflow-cache.md), so a run it holds is sent
+     * continuations (`RunActivation.continues`). 0: it holds none, and every
+     * activation is a full one.
+     *
+     * @generated from protobuf field: uint32 max_live_runs = 3
+     */
+    maxLiveRuns: number;
+    /**
+     * The SDK runs verify activations (`RunActivation.mode`): it runs nothing
+     * the history does not answer. Only then is the worker sent any.
+     *
+     * @generated from protobuf field: bool verify_activations = 4
+     */
+    verifyActivations: boolean;
 }
 /**
  * HelloAccepted is the kernel's answer to WorkerHello.
@@ -312,6 +328,33 @@ export interface RunActivation {
      * @generated from protobuf field: repeated string recorded_steps = 6
      */
     recordedSteps: string[];
+    /**
+     * A continuation: the run's code is suspended in this SDK where the
+     * previous activation of the run left it, and `resolutions` carries only
+     * the outcomes after the ones that activation carried, in the same order
+     * and numbering (`Resolution.sequence`). The answer's `commands` then
+     * carries only the calls the code made in this activation. Unset: a full
+     * activation, as before. An SDK that holds a run and is sent a full
+     * activation of it drops what it holds and runs the code from the start.
+     * Sent only to an SDK that keeps live runs (`Capabilities.max_live_runs`).
+     *
+     * @generated from protobuf field: bool continues = 7
+     */
+    continues: boolean;
+    /**
+     * On a continuation, the `sequence` of the last resolution the SDK is
+     * expected to have consumed. An SDK whose own count differs answers
+     * `PROTOCOL_ERROR_KIND_RUN_NOT_HELD` rather than continue.
+     *
+     * @generated from protobuf field: uint64 resumes_after = 8
+     */
+    resumesAfter: string;
+    /**
+     * What the activation is for. Unset: an ordinary activation.
+     *
+     * @generated from protobuf field: orcher.kernel.v1.ActivationMode mode = 9
+     */
+    mode: ActivationMode;
 }
 /**
  * Resolution is one outcome the run observes, at one point in its history.
@@ -1534,6 +1577,32 @@ export enum FailureCode {
     INVALID_COMMAND = 7
 }
 /**
+ * ActivationMode is what an activation is for.
+ *
+ * @generated from protobuf enum orcher.kernel.v1.ActivationMode
+ */
+export enum ActivationMode {
+    /**
+     * An ordinary activation: the answer's commands are applied to the run.
+     *
+     * @generated from protobuf enum value: ACTIVATION_MODE_NORMAL = 0;
+     */
+    NORMAL = 0,
+    /**
+     * A verify activation, for a release check: the code is replayed against
+     * the run's whole history, and nothing it answers is applied. The SDK runs
+     * nothing the history does not answer: a closure (`execute`) with no
+     * recorded value is not run, and the code waits there as for any call with
+     * no outcome yet. The kernel judges the answer against the history and
+     * reports a verdict to the engine. Always a full activation, never a
+     * continuation, and the SDK keeps nothing of the run after answering it.
+     * Sent only to an SDK granted `Capabilities.verify_activations`.
+     *
+     * @generated from protobuf enum value: ACTIVATION_MODE_VERIFY = 1;
+     */
+    VERIFY = 1
+}
+/**
  * End is how a step or child ended.
  *
  * @generated from protobuf enum orcher.kernel.v1.End
@@ -1622,7 +1691,17 @@ export enum ProtocolErrorKind {
      *
      * @generated from protobuf enum value: PROTOCOL_ERROR_KIND_UNSUPPORTED_VERSION = 3;
      */
-    UNSUPPORTED_VERSION = 3
+    UNSUPPORTED_VERSION = 3,
+    /**
+     * Answering a continuation: the SDK does not hold the run where the
+     * continuation says (evicted, restarted, or its count of the resolutions
+     * consumed differs from `resumes_after`). The kernel answers it with a full
+     * activation of the run at once; it is never the run's failure, and the
+     * engine does not see it.
+     *
+     * @generated from protobuf enum value: PROTOCOL_ERROR_KIND_RUN_NOT_HELD = 4;
+     */
+    RUN_NOT_HELD = 4
 }
 // @generated message type with reflection information, may provide speed optimized methods
 class WorkerHello$Type extends MessageType<WorkerHello> {
@@ -1739,13 +1818,17 @@ class Capabilities$Type extends MessageType<Capabilities> {
     constructor() {
         super("orcher.kernel.v1.Capabilities", [
             { no: 1, name: "binary_payloads", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
-            { no: 2, name: "reports_pressure", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+            { no: 2, name: "reports_pressure", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 3, name: "max_live_runs", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 4, name: "verify_activations", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     override create(value?: PartialMessage<Capabilities>): Capabilities {
         const message = globalThis.Object.create((this.messagePrototype!));
         message.binaryPayloads = false;
         message.reportsPressure = false;
+        message.maxLiveRuns = 0;
+        message.verifyActivations = false;
         if (value !== undefined)
             reflectionMergePartial<Capabilities>(this, message, value!);
         return message;
@@ -1760,6 +1843,12 @@ class Capabilities$Type extends MessageType<Capabilities> {
                     break;
                 case /* bool reports_pressure */ 2:
                     message.reportsPressure = reader.bool();
+                    break;
+                case /* uint32 max_live_runs */ 3:
+                    message.maxLiveRuns = reader.uint32();
+                    break;
+                case /* bool verify_activations */ 4:
+                    message.verifyActivations = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1779,6 +1868,12 @@ class Capabilities$Type extends MessageType<Capabilities> {
         /* bool reports_pressure = 2; */
         if (message.reportsPressure !== false)
             writer.tag(2, WireType.Varint).bool(message.reportsPressure);
+        /* uint32 max_live_runs = 3; */
+        if (message.maxLiveRuns !== 0)
+            writer.tag(3, WireType.Varint).uint32(message.maxLiveRuns);
+        /* bool verify_activations = 4; */
+        if (message.verifyActivations !== false)
+            writer.tag(4, WireType.Varint).bool(message.verifyActivations);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2158,7 +2253,10 @@ class RunActivation$Type extends MessageType<RunActivation> {
             { no: 3, name: "resolutions", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Resolution },
             { no: 4, name: "queries", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => QueryAsked },
             { no: 5, name: "recorded_patches", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ },
-            { no: 6, name: "recorded_steps", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ }
+            { no: 6, name: "recorded_steps", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ },
+            { no: 7, name: "continues", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 8, name: "resumes_after", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 9, name: "mode", kind: "enum", T: () => ["orcher.kernel.v1.ActivationMode", ActivationMode, "ACTIVATION_MODE_"] }
         ]);
     }
     override create(value?: PartialMessage<RunActivation>): RunActivation {
@@ -2168,6 +2266,9 @@ class RunActivation$Type extends MessageType<RunActivation> {
         message.queries = [];
         message.recordedPatches = [];
         message.recordedSteps = [];
+        message.continues = false;
+        message.resumesAfter = "0";
+        message.mode = 0;
         if (value !== undefined)
             reflectionMergePartial<RunActivation>(this, message, value!);
         return message;
@@ -2194,6 +2295,15 @@ class RunActivation$Type extends MessageType<RunActivation> {
                     break;
                 case /* repeated string recorded_steps */ 6:
                     message.recordedSteps.push(reader.string());
+                    break;
+                case /* bool continues */ 7:
+                    message.continues = reader.bool();
+                    break;
+                case /* uint64 resumes_after */ 8:
+                    message.resumesAfter = reader.uint64().toString();
+                    break;
+                case /* orcher.kernel.v1.ActivationMode mode */ 9:
+                    message.mode = reader.int32();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2225,6 +2335,15 @@ class RunActivation$Type extends MessageType<RunActivation> {
         /* repeated string recorded_steps = 6; */
         for (let i = 0; i < message.recordedSteps.length; i++)
             writer.tag(6, WireType.LengthDelimited).string(message.recordedSteps[i]);
+        /* bool continues = 7; */
+        if (message.continues !== false)
+            writer.tag(7, WireType.Varint).bool(message.continues);
+        /* uint64 resumes_after = 8; */
+        if (message.resumesAfter !== "0")
+            writer.tag(8, WireType.Varint).uint64(message.resumesAfter);
+        /* orcher.kernel.v1.ActivationMode mode = 9; */
+        if (message.mode !== 0)
+            writer.tag(9, WireType.Varint).int32(message.mode);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

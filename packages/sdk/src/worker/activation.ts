@@ -44,6 +44,7 @@ import {
   FailureCode,
   Outcome,
   OrphanPolicy,
+  ActivationMode,
   Patch,
   Payload,
   ProtocolError,
@@ -200,6 +201,8 @@ export function loadActivation(activation: RunActivation, namespace: string): Lo
   // What places a `patched` call: the markers the history holds and every
   // step it records, sent whole on every activation.
   context.setHistoryMarks(activation.recordedPatches ?? [], activation.recordedSteps ?? []);
+  // A release check's: the code replays its history and runs nothing more.
+  context.setVerifying(activation.mode === ActivationMode.VERIFY);
 
   // When each outcome was recorded, and where it comes in the order the run
   // observes its outcomes, keyed as the context holds it: the first outcome
