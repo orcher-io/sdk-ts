@@ -139,36 +139,16 @@ export interface Payload {
     };
 }
 /**
- * Payloads is an ordered list of payloads, typically the arguments of a
- * workflow or task.
+ * Payloads is an ordered list of payloads.
  *
- * Each argument is serialized as its own Payload.
- *
- * # Example Usage
- *
- * ## Function with Multiple Arguments
- * ```text
- * async fn process_order(order_id: String, amount: f64, customer: Customer) -> Result<Receipt>
- * ```
- *
- * is called with:
- * ```text
- * Payloads {
- *   payloads: [
- *     Payload { /* order_id serialized *\/ },
- *     Payload { /* amount serialized *\/ },
- *     Payload { /* customer serialized *\/ }
- *   ]
- * }
- * ```
+ * It is not how a call's argument travels: a call carries one value, as at
+ * most one Payload, and the SDK binds the function's parameters from it.
  *
  * @generated from protobuf message orcher.v1.Payloads
  */
 export interface Payloads {
     /**
-     * The arguments or return values, in parameter order: payloads[0] is the
-     * first argument, payloads[1] the second, and so on. Empty for a function
-     * that takes no arguments.
+     * The payloads, in order.
      *
      * @generated from protobuf field: repeated orcher.v1.Payload payloads = 1
      */
@@ -921,6 +901,19 @@ export interface UpdateCompletedEventAttributes {
      */
     failure?: Failure; // Failure details (if failed/rejected)
 }
+/**
+ * PatchRecordedEventAttributes records that the run reached a `patched`
+ * call on code that has the patch, so the call answers true on every replay.
+ * Not a step: it moves no step's position.
+ *
+ * @generated from protobuf message orcher.v1.PatchRecordedEventAttributes
+ */
+export interface PatchRecordedEventAttributes {
+    /**
+     * @generated from protobuf field: string patch_id = 1
+     */
+    patchId: string;
+}
 // ============================================================================
 // Child Workflow Execution Event Attributes
 // ============================================================================
@@ -1411,6 +1404,12 @@ export interface JournalEntry {
          */
         updateCompleted: UpdateCompletedEventAttributes;
     } | {
+        oneofKind: "patchRecorded";
+        /**
+         * @generated from protobuf field: orcher.v1.PatchRecordedEventAttributes patch_recorded = 100
+         */
+        patchRecorded: PatchRecordedEventAttributes;
+    } | {
         oneofKind: undefined;
     };
 }
@@ -1458,6 +1457,14 @@ export interface ScheduleTaskCommandAttributes {
     headers: {
         [key: string]: Uint8Array;
     };
+    /**
+     * Dispatch priority among the queue's waiting tasks; higher first. 0, the
+     * default, is the lowest. An engine that does not order by priority
+     * ignores it.
+     *
+     * @generated from protobuf field: uint32 priority = 10
+     */
+    priority: number;
 }
 /**
  * StartTimerCommandAttributes for starting a timer.
@@ -1744,6 +1751,20 @@ export interface RecordStepResultCommandAttributes {
     executionAttempt: number; // Attempt number for this step
 }
 /**
+ * RecordPatchCommandAttributes records a patch marker: the run took the new
+ * path of `patched(patch_id)`. The engine journals it as a PATCH_RECORDED
+ * entry, in the same completion as the activation's other commands, and
+ * indexes the run under the label `orcher.patch.<patch_id>`.
+ *
+ * @generated from protobuf message orcher.v1.RecordPatchCommandAttributes
+ */
+export interface RecordPatchCommandAttributes {
+    /**
+     * @generated from protobuf field: string patch_id = 1
+     */
+    patchId: string;
+}
+/**
  * UpsertLabelsCommandAttributes for updating labels on a running workflow.
  *
  * @generated from protobuf message orcher.v1.UpsertLabelsCommandAttributes
@@ -1864,6 +1885,12 @@ export interface Command {
          * @generated from protobuf field: orcher.v1.UpsertLabelsCommandAttributes upsert_labels = 24
          */
         upsertLabels: UpsertLabelsCommandAttributes;
+    } | {
+        oneofKind: "recordPatch";
+        /**
+         * @generated from protobuf field: orcher.v1.RecordPatchCommandAttributes record_patch = 25
+         */
+        recordPatch: RecordPatchCommandAttributes;
     } | {
         oneofKind: undefined;
     };
@@ -2178,7 +2205,13 @@ export enum EntryType {
     /**
      * @generated from protobuf enum value: ENTRY_TYPE_UPDATE_COMPLETED = 91;
      */
-    UPDATE_COMPLETED = 91
+    UPDATE_COMPLETED = 91,
+    /**
+     * Patch markers.
+     *
+     * @generated from protobuf enum value: ENTRY_TYPE_PATCH_RECORDED = 100;
+     */
+    PATCH_RECORDED = 100
 }
 /**
  * TimeoutType identifies which timeout a workflow hit.
@@ -2282,7 +2315,11 @@ export enum CommandType {
     /**
      * @generated from protobuf enum value: COMMAND_TYPE_UPSERT_LABELS = 15;
      */
-    UPSERT_LABELS = 15
+    UPSERT_LABELS = 15,
+    /**
+     * @generated from protobuf enum value: COMMAND_TYPE_RECORD_PATCH = 16;
+     */
+    RECORD_PATCH = 16
 }
 /**
  * WorkflowIdReusePolicy decides whether a start may use a workflow_id that
@@ -2351,6 +2388,47 @@ export enum OrphanPolicy {
      * @generated from protobuf enum value: ORPHAN_POLICY_ABANDON = 3;
      */
     ABANDON = 3
+}
+/**
+ * StepIdScheme is how a run's step ids are derived from the order of its
+ * durable calls. A run is bound to one at its first activation and never
+ * changes after; a reset copies it. Values are only ever added: a change to
+ * a scheme is a new value, never an edit to what an existing one means.
+ * The same values as orcher.kernel.v1.StepIdScheme.
+ *
+ * @generated from protobuf enum orcher.v1.StepIdScheme
+ */
+export enum StepIdScheme {
+    /**
+     * Not bound: a run no worker reporting its schemes has activated yet.
+     *
+     * @generated from protobuf enum value: STEP_ID_SCHEME_UNSPECIFIED = 0;
+     */
+    UNSPECIFIED = 0,
+    /**
+     * The kernel's scheme: the kernel assigns every id.
+     *
+     * @generated from protobuf enum value: STEP_ID_SCHEME_KERNEL = 1;
+     */
+    KERNEL = 1,
+    /**
+     * The Rust SDK's ids before the kernel assigned them. Frozen.
+     *
+     * @generated from protobuf enum value: STEP_ID_SCHEME_RUST_V0 = 2;
+     */
+    RUST_V0 = 2,
+    /**
+     * The Python SDK's ids before the kernel assigned them. Frozen.
+     *
+     * @generated from protobuf enum value: STEP_ID_SCHEME_PYTHON_V0 = 3;
+     */
+    PYTHON_V0 = 3,
+    /**
+     * The TypeScript SDK's ids before the kernel assigned them. Frozen.
+     *
+     * @generated from protobuf enum value: STEP_ID_SCHEME_TYPESCRIPT_V0 = 4;
+     */
+    TYPESCRIPT_V0 = 4
 }
 // @generated message type with reflection information, may provide speed optimized methods
 class WorkflowExecution$Type extends MessageType<WorkflowExecution> {
@@ -4714,6 +4792,53 @@ class UpdateCompletedEventAttributes$Type extends MessageType<UpdateCompletedEve
  */
 export const UpdateCompletedEventAttributes = new UpdateCompletedEventAttributes$Type();
 // @generated message type with reflection information, may provide speed optimized methods
+class PatchRecordedEventAttributes$Type extends MessageType<PatchRecordedEventAttributes> {
+    constructor() {
+        super("orcher.v1.PatchRecordedEventAttributes", [
+            { no: 1, name: "patch_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<PatchRecordedEventAttributes>): PatchRecordedEventAttributes {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.patchId = "";
+        if (value !== undefined)
+            reflectionMergePartial<PatchRecordedEventAttributes>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: PatchRecordedEventAttributes): PatchRecordedEventAttributes {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string patch_id */ 1:
+                    message.patchId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: PatchRecordedEventAttributes, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string patch_id = 1; */
+        if (message.patchId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.patchId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.PatchRecordedEventAttributes
+ */
+export const PatchRecordedEventAttributes = new PatchRecordedEventAttributes$Type();
+// @generated message type with reflection information, may provide speed optimized methods
 class ChildWorkflowExecutionStartedEventAttributes$Type extends MessageType<ChildWorkflowExecutionStartedEventAttributes> {
     constructor() {
         super("orcher.v1.ChildWorkflowExecutionStartedEventAttributes", [
@@ -5284,7 +5409,8 @@ class JournalEntry$Type extends MessageType<JournalEntry> {
             { no: 75, name: "child_workflow_execution_terminated", kind: "message", oneof: "attributes", T: () => ChildWorkflowExecutionTerminatedEventAttributes },
             { no: 80, name: "step_completed", kind: "message", oneof: "attributes", T: () => StepCompletedEventAttributes },
             { no: 90, name: "update_accepted", kind: "message", oneof: "attributes", T: () => UpdateAcceptedEventAttributes },
-            { no: 91, name: "update_completed", kind: "message", oneof: "attributes", T: () => UpdateCompletedEventAttributes }
+            { no: 91, name: "update_completed", kind: "message", oneof: "attributes", T: () => UpdateCompletedEventAttributes },
+            { no: 100, name: "patch_recorded", kind: "message", oneof: "attributes", T: () => PatchRecordedEventAttributes }
         ]);
     }
     override create(value?: PartialMessage<JournalEntry>): JournalEntry {
@@ -5516,6 +5642,12 @@ class JournalEntry$Type extends MessageType<JournalEntry> {
                         updateCompleted: UpdateCompletedEventAttributes.internalBinaryRead(reader, reader.uint32(), options, (message.attributes as any).updateCompleted)
                     };
                     break;
+                case /* orcher.v1.PatchRecordedEventAttributes patch_recorded */ 100:
+                    message.attributes = {
+                        oneofKind: "patchRecorded",
+                        patchRecorded: PatchRecordedEventAttributes.internalBinaryRead(reader, reader.uint32(), options, (message.attributes as any).patchRecorded)
+                    };
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -5642,6 +5774,9 @@ class JournalEntry$Type extends MessageType<JournalEntry> {
         /* orcher.v1.UpdateCompletedEventAttributes update_completed = 91; */
         if (message.attributes.oneofKind === "updateCompleted")
             UpdateCompletedEventAttributes.internalBinaryWrite(message.attributes.updateCompleted, writer.tag(91, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.v1.PatchRecordedEventAttributes patch_recorded = 100; */
+        if (message.attributes.oneofKind === "patchRecorded")
+            PatchRecordedEventAttributes.internalBinaryWrite(message.attributes.patchRecorded, writer.tag(100, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -5664,7 +5799,8 @@ class ScheduleTaskCommandAttributes$Type extends MessageType<ScheduleTaskCommand
             { no: 6, name: "start_to_close_timeout", kind: "message", T: () => Duration },
             { no: 7, name: "heartbeat_timeout", kind: "message", T: () => Duration },
             { no: 8, name: "retry_policy", kind: "message", T: () => RetryPolicy },
-            { no: 9, name: "headers", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 12 /*ScalarType.BYTES*/ } }
+            { no: 9, name: "headers", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 12 /*ScalarType.BYTES*/ } },
+            { no: 10, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
         ]);
     }
     override create(value?: PartialMessage<ScheduleTaskCommandAttributes>): ScheduleTaskCommandAttributes {
@@ -5674,6 +5810,7 @@ class ScheduleTaskCommandAttributes$Type extends MessageType<ScheduleTaskCommand
         message.taskQueue = "";
         message.input = new Uint8Array(0);
         message.headers = {};
+        message.priority = 0;
         if (value !== undefined)
             reflectionMergePartial<ScheduleTaskCommandAttributes>(this, message, value!);
         return message;
@@ -5709,6 +5846,9 @@ class ScheduleTaskCommandAttributes$Type extends MessageType<ScheduleTaskCommand
                     break;
                 case /* map<string, bytes> headers */ 9:
                     this.binaryReadMap9(message.headers, reader, options);
+                    break;
+                case /* uint32 priority */ 10:
+                    message.priority = reader.uint32();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -5765,6 +5905,9 @@ class ScheduleTaskCommandAttributes$Type extends MessageType<ScheduleTaskCommand
         /* map<string, bytes> headers = 9; */
         for (let k of globalThis.Object.keys(message.headers))
             writer.tag(9, WireType.LengthDelimited).fork().tag(1, WireType.LengthDelimited).string(k).tag(2, WireType.LengthDelimited).bytes(message.headers[k]).join();
+        /* uint32 priority = 10; */
+        if (message.priority !== 0)
+            writer.tag(10, WireType.Varint).uint32(message.priority);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -6712,6 +6855,53 @@ class RecordStepResultCommandAttributes$Type extends MessageType<RecordStepResul
  */
 export const RecordStepResultCommandAttributes = new RecordStepResultCommandAttributes$Type();
 // @generated message type with reflection information, may provide speed optimized methods
+class RecordPatchCommandAttributes$Type extends MessageType<RecordPatchCommandAttributes> {
+    constructor() {
+        super("orcher.v1.RecordPatchCommandAttributes", [
+            { no: 1, name: "patch_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<RecordPatchCommandAttributes>): RecordPatchCommandAttributes {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.patchId = "";
+        if (value !== undefined)
+            reflectionMergePartial<RecordPatchCommandAttributes>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RecordPatchCommandAttributes): RecordPatchCommandAttributes {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string patch_id */ 1:
+                    message.patchId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: RecordPatchCommandAttributes, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string patch_id = 1; */
+        if (message.patchId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.patchId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.RecordPatchCommandAttributes
+ */
+export const RecordPatchCommandAttributes = new RecordPatchCommandAttributes$Type();
+// @generated message type with reflection information, may provide speed optimized methods
 class UpsertLabelsCommandAttributes$Type extends MessageType<UpsertLabelsCommandAttributes> {
     constructor() {
         super("orcher.v1.UpsertLabelsCommandAttributes", [
@@ -6793,7 +6983,8 @@ class Command$Type extends MessageType<Command> {
             { no: 21, name: "request_cancellation", kind: "message", oneof: "attributes", T: () => RequestCancellationCommandAttributes },
             { no: 22, name: "query_child_workflow", kind: "message", oneof: "attributes", T: () => QueryChildWorkflowCommandAttributes },
             { no: 23, name: "record_step_result", kind: "message", oneof: "attributes", T: () => RecordStepResultCommandAttributes },
-            { no: 24, name: "upsert_labels", kind: "message", oneof: "attributes", T: () => UpsertLabelsCommandAttributes }
+            { no: 24, name: "upsert_labels", kind: "message", oneof: "attributes", T: () => UpsertLabelsCommandAttributes },
+            { no: 25, name: "record_patch", kind: "message", oneof: "attributes", T: () => RecordPatchCommandAttributes }
         ]);
     }
     override create(value?: PartialMessage<Command>): Command {
@@ -6902,6 +7093,12 @@ class Command$Type extends MessageType<Command> {
                         upsertLabels: UpsertLabelsCommandAttributes.internalBinaryRead(reader, reader.uint32(), options, (message.attributes as any).upsertLabels)
                     };
                     break;
+                case /* orcher.v1.RecordPatchCommandAttributes record_patch */ 25:
+                    message.attributes = {
+                        oneofKind: "recordPatch",
+                        recordPatch: RecordPatchCommandAttributes.internalBinaryRead(reader, reader.uint32(), options, (message.attributes as any).recordPatch)
+                    };
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -6962,6 +7159,9 @@ class Command$Type extends MessageType<Command> {
         /* orcher.v1.UpsertLabelsCommandAttributes upsert_labels = 24; */
         if (message.attributes.oneofKind === "upsertLabels")
             UpsertLabelsCommandAttributes.internalBinaryWrite(message.attributes.upsertLabels, writer.tag(24, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.v1.RecordPatchCommandAttributes record_patch = 25; */
+        if (message.attributes.oneofKind === "recordPatch")
+            RecordPatchCommandAttributes.internalBinaryWrite(message.attributes.recordPatch, writer.tag(25, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

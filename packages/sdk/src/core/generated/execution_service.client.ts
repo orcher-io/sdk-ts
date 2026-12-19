@@ -13,6 +13,8 @@ import type { RespondUpdateTaskResponse } from "./execution_service";
 import type { RespondUpdateTaskRequest } from "./execution_service";
 import type { RespondQueryTaskResponse } from "./execution_service";
 import type { RespondQueryTaskRequest } from "./execution_service";
+import type { CheckpointWorkflowExecutionResponse } from "./execution_service";
+import type { CheckpointWorkflowExecutionRequest } from "./execution_service";
 import type { RecordTaskHeartbeatsResponse } from "./execution_service";
 import type { RecordTaskHeartbeatsRequest } from "./execution_service";
 import type { RecordTaskHeartbeatResponse } from "./execution_service";
@@ -130,6 +132,23 @@ export interface IExecutionServiceClient {
      * @generated from protobuf rpc: RecordTaskHeartbeats
      */
     recordTaskHeartbeats(input: RecordTaskHeartbeatsRequest, options?: RpcOptions): UnaryCall<RecordTaskHeartbeatsRequest, RecordTaskHeartbeatsResponse>;
+    /**
+     * CheckpointWorkflowExecution tells the server that workflow activations
+     * this service holds are still running, and renews the claim of each, so an
+     * activation that runs longer than its claim term is not handed to another
+     * poll while it runs. A service holding an activation sends it about every
+     * third of the activation's claim_term (see PollWorkflowExecutionResponse),
+     * for all the activations it holds in one call, and the server answers each.
+     * One activation's checkpoint being refused does not refuse the others.
+     *
+     * A renewal never applies the activation: its completion is still the only
+     * thing that does. A service that stops sending checkpoints, because it
+     * died or lost the server, loses each claim when its term runs out, as it
+     * would have without them.
+     *
+     * @generated from protobuf rpc: CheckpointWorkflowExecution
+     */
+    checkpointWorkflowExecution(input: CheckpointWorkflowExecutionRequest, options?: RpcOptions): UnaryCall<CheckpointWorkflowExecutionRequest, CheckpointWorkflowExecutionResponse>;
     /**
      * RespondQueryTask responds to a workflow query.
      *
@@ -308,12 +327,32 @@ export class ExecutionServiceClient implements IExecutionServiceClient, ServiceI
         return stackIntercept<RecordTaskHeartbeatsRequest, RecordTaskHeartbeatsResponse>("unary", this._transport, method, opt, input);
     }
     /**
+     * CheckpointWorkflowExecution tells the server that workflow activations
+     * this service holds are still running, and renews the claim of each, so an
+     * activation that runs longer than its claim term is not handed to another
+     * poll while it runs. A service holding an activation sends it about every
+     * third of the activation's claim_term (see PollWorkflowExecutionResponse),
+     * for all the activations it holds in one call, and the server answers each.
+     * One activation's checkpoint being refused does not refuse the others.
+     *
+     * A renewal never applies the activation: its completion is still the only
+     * thing that does. A service that stops sending checkpoints, because it
+     * died or lost the server, loses each claim when its term runs out, as it
+     * would have without them.
+     *
+     * @generated from protobuf rpc: CheckpointWorkflowExecution
+     */
+    checkpointWorkflowExecution(input: CheckpointWorkflowExecutionRequest, options?: RpcOptions): UnaryCall<CheckpointWorkflowExecutionRequest, CheckpointWorkflowExecutionResponse> {
+        const method = this.methods[11]!, opt = this._transport.mergeOptions(options);
+        return stackIntercept<CheckpointWorkflowExecutionRequest, CheckpointWorkflowExecutionResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
      * RespondQueryTask responds to a workflow query.
      *
      * @generated from protobuf rpc: RespondQueryTask
      */
     respondQueryTask(input: RespondQueryTaskRequest, options?: RpcOptions): UnaryCall<RespondQueryTaskRequest, RespondQueryTaskResponse> {
-        const method = this.methods[11]!, opt = this._transport.mergeOptions(options);
+        const method = this.methods[12]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<RespondQueryTaskRequest, RespondQueryTaskResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -322,7 +361,7 @@ export class ExecutionServiceClient implements IExecutionServiceClient, ServiceI
      * @generated from protobuf rpc: RespondUpdateTask
      */
     respondUpdateTask(input: RespondUpdateTaskRequest, options?: RpcOptions): UnaryCall<RespondUpdateTaskRequest, RespondUpdateTaskResponse> {
-        const method = this.methods[12]!, opt = this._transport.mergeOptions(options);
+        const method = this.methods[13]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<RespondUpdateTaskRequest, RespondUpdateTaskResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -341,7 +380,7 @@ export class ExecutionServiceClient implements IExecutionServiceClient, ServiceI
      * @generated from protobuf rpc: ReleaseWorkflowExecution
      */
     releaseWorkflowExecution(input: ReleaseWorkflowExecutionRequest, options?: RpcOptions): UnaryCall<ReleaseWorkflowExecutionRequest, ReleaseWorkflowExecutionResponse> {
-        const method = this.methods[13]!, opt = this._transport.mergeOptions(options);
+        const method = this.methods[14]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<ReleaseWorkflowExecutionRequest, ReleaseWorkflowExecutionResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -362,7 +401,7 @@ export class ExecutionServiceClient implements IExecutionServiceClient, ServiceI
      * @generated from protobuf rpc: ShutdownWorker
      */
     shutdownWorker(input: ShutdownWorkerRequest, options?: RpcOptions): UnaryCall<ShutdownWorkerRequest, ShutdownWorkerResponse> {
-        const method = this.methods[14]!, opt = this._transport.mergeOptions(options);
+        const method = this.methods[15]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<ShutdownWorkerRequest, ShutdownWorkerResponse>("unary", this._transport, method, opt, input);
     }
 }

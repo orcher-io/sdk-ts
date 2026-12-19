@@ -19,6 +19,7 @@ import type { WorkflowContext } from '../../../workflow/context';
 import {
   End,
   FailureCode,
+  ProtocolErrorKind,
   type Command,
   type Outcome,
   type Resolution,
@@ -27,6 +28,20 @@ import {
 } from '../../../core/generated/kernel';
 
 const silent: Logger = { debug() {}, info() {}, warn() {}, error() {} };
+
+/** Whether two resolutions say the same, payload bytes included. */
+function sameResolution(a: Resolution | undefined, b: Resolution): boolean {
+  const plain = (_key: string, value: unknown) =>
+    value instanceof Uint8Array ? Array.from(value) : value;
+  return a !== undefined && JSON.stringify(a, plain) === JSON.stringify(b, plain);
+}
+
+/**
+ * How many runs the workers these tests build hold between activations:
+ * every test that drives a run through this engine runs with live runs on
+ * as well, as `ORCHER_TEST_LIVE_RUNS=16 npx jest`.
+ */
+export const TEST_LIVE_RUNS = Number(process.env['ORCHER_TEST_LIVE_RUNS'] ?? 0);
 
 /** Where the fake engine's clock starts: 2020-09-13, nowhere near the wall
  * clock, so a reading taken from the wall clock cannot pass for it. */
@@ -158,6 +173,83 @@ export class FakeEngine {
       resumesAfter: '0',
       mode: 0,
     };
+  }
+
+  /**
+   * As sdk-core keeps them for a run the worker holds (live runs): the calls
+   * of the run's earlier activations, and the last outcome its code was
+   * given; unset while the worker holds no run.
+   */
+  private heldCalls?: Command[];
+  private heldLast?: Resolution;
+  /** Whether each activation went out as a continuation the worker took. */
+  readonly continued: boolean[] = [];
+
+  /**
+   * The worker's answer to `full`, sent as sdk-core sends it: as a
+   * continuation of the run the worker holds, if it holds it, with the calls
+   * of earlier activations put ahead of the answer. `live` says whether the
+   * worker holds runs at all.
+   */
+  async answer(worker: Worker, full: RunActivation, live: boolean): Promise<RunActivationResult> {
+    let earlier = this.heldCalls;
+    const last = this.heldLast;
+    // sdk-core resumes only after an outcome still where it was: one
+    // journaled earlier than the code's last moves it, and the run is sent
+    // whole.
+    if (
+      last === undefined ||
+      !sameResolution(
+        full.resolutions.find((r) => r.sequence === last.sequence),
+        last
+      )
+    ) {
+      earlier = undefined;
+    }
+    let answer: RunActivationResult;
+    if (earlier !== undefined && last !== undefined) {
+      answer = await worker.runActivation({
+        ...full,
+        resolutions: full.resolutions.filter((r) => Number(r.sequence) > Number(last.sequence)),
+        continues: true,
+        resumesAfter: last.sequence,
+      });
+      const notHeld =
+        answer.outcome.oneofKind === 'protocolError' &&
+        answer.outcome.protocolError.kind === ProtocolErrorKind.RUN_NOT_HELD;
+      this.continued.push(!notHeld);
+      if (notHeld) {
+        earlier = undefined;
+        answer = await worker.runActivation(full);
+      }
+    } else {
+      this.continued.push(false);
+      answer = await worker.runActivation(full);
+    }
+    const outcome = answer.outcome;
+    if (earlier !== undefined) {
+      if (outcome.oneofKind === 'commands') {
+        outcome.commands.commands = [...earlier, ...outcome.commands.commands];
+      } else if (answer.callsBeforeFailure) {
+        answer.callsBeforeFailure.commands = [...earlier, ...answer.callsBeforeFailure.commands];
+      }
+    }
+    // What sdk-core keeps of the run, from the answer it was sent.
+    const ends = ['completeRun', 'failRun', 'endCancelled', 'restartFresh'];
+    if (
+      live &&
+      outcome.oneofKind === 'commands' &&
+      !outcome.commands.commands.some((c) => ends.includes(c.what.oneofKind ?? ''))
+    ) {
+      this.heldCalls = outcome.commands.commands.map((c) => ({ ...c, satisfied: true }));
+      this.heldLast = full.resolutions.reduce((a, b) =>
+        Number(b.sequence) > Number(a.sequence) ? b : a
+      );
+    } else {
+      this.heldCalls = undefined;
+      this.heldLast = undefined;
+    }
+    return answer;
   }
 
   /** Journal and resolve what an activation issued. A task's result is its
@@ -304,7 +396,10 @@ export interface Answered {
 }
 
 /** A worker running `run` as the workflow `under_test`. */
-export function workerFor(run: (ctx: WorkflowContext, input: any) => Promise<unknown>): Worker {
+export function workerFor(
+  run: (ctx: WorkflowContext, input: any) => Promise<unknown>,
+  maxLiveRuns: number = TEST_LIVE_RUNS
+): Worker {
   const workflow = async (ctx: WorkflowContext, input: any) => run(ctx, input);
   Object.defineProperty(workflow, 'name', { value: 'under_test' });
   return new Worker({
@@ -314,15 +409,19 @@ export function workerFor(run: (ctx: WorkflowContext, input: any) => Promise<unk
     workflows: [workflow],
     tasks: [],
     logger: silent,
+    maxLiveRuns,
   });
 }
 
 /** Run one activation of `run` against the journal as it is, and return
  * its answer, unchecked. */
-export function activation(run: (ctx: WorkflowContext, input: any) => Promise<unknown>) {
-  const worker = workerFor(run);
+export function activation(
+  run: (ctx: WorkflowContext, input: any) => Promise<unknown>,
+  maxLiveRuns: number = TEST_LIVE_RUNS
+) {
+  const worker = workerFor(run, maxLiveRuns);
   return async (engine: FakeEngine): Promise<Answered> => {
-    const answer = await worker.runActivation(engine.activation());
+    const answer = await engine.answer(worker, engine.activation(), maxLiveRuns > 0);
     const outcome = answer.outcome;
     const commands = outcome.oneofKind === 'commands' ? outcome.commands.commands : [];
     return {
@@ -340,8 +439,11 @@ export function activation(run: (ctx: WorkflowContext, input: any) => Promise<un
   };
 }
 
-export function runner(run: (ctx: WorkflowContext, input: any) => Promise<unknown>) {
-  const activate = activation(run);
+export function runner(
+  run: (ctx: WorkflowContext, input: any) => Promise<unknown>,
+  maxLiveRuns: number = TEST_LIVE_RUNS
+) {
+  const activate = activation(run, maxLiveRuns);
   return async (engine: FakeEngine): Promise<Command[]> => {
     const result = await activate(engine);
     if (!result.successful) {

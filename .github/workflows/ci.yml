@@ -76,6 +76,13 @@ jobs:
         run: npm run type-check:tests --workspace packages/sdk
       - name: Test
         run: npm test --workspace packages/sdk
+      # Every test that drives a run through the fake engine again, with the
+      # worker holding runs between activations: what the engine is sent must
+      # not change.
+      - name: Test with live runs
+        run: npm test --workspace packages/sdk
+        env:
+          ORCHER_TEST_LIVE_RUNS: '16'
       # Packs @orcher/sdk as it is published (with its optionalDependencies on
       # the platform packages) and this machine's platform package, installs both
       # tarballs into a new project and imports both entry points from

@@ -51,7 +51,10 @@ import { WorkflowExecutor } from './workflow-executor';
 import type { ReachedStep } from '../workflow/context';
 import {
   answerActivation,
+  continueActivation,
+  lastSequence,
   loadActivation,
+  RunNotHeld,
   protocolError,
   type AskedQuery,
   type AskedUpdate,
@@ -59,7 +62,14 @@ import {
   type HandlerUpdateResponse,
   type LoadedActivation,
 } from './activation';
-import { FailureCode, RunActivation, RunActivationResult } from '../core/generated/kernel';
+import {
+  ActivationMode,
+  FailureCode,
+  ProtocolErrorKind,
+  RunActivation,
+  RunActivationResult,
+} from '../core/generated/kernel';
+import { LiveRuns, resolveMaxLiveRuns, type HeldRun } from './live-runs';
 import {
   ActorOperation as HostActorOperation,
   ActorResult,
@@ -101,6 +111,26 @@ const encoder = new TextEncoder();
 function resolveVersionId(explicit?: string): string | undefined {
   const value = explicit ?? process.env['ORCHER_VERSION_ID'];
   return value && value.trim() !== '' ? value : undefined;
+}
+
+/**
+ * Whether the run goes on past `answer`, so the SDK can hold its code: the
+ * answer carries the code's calls, none of which ends the run.
+ */
+function holdsOn(answer: RunActivationResult): boolean {
+  const outcome = answer.outcome;
+  if (outcome.oneofKind !== 'commands') {
+    return false;
+  }
+  return !outcome.commands.commands.some((call) => {
+    const kind = call.what.oneofKind;
+    return (
+      kind === 'completeRun' ||
+      kind === 'failRun' ||
+      kind === 'endCancelled' ||
+      kind === 'restartFresh'
+    );
+  });
 }
 
 /**
@@ -160,6 +190,7 @@ export class Worker {
       | 'encryption'
       | 'compression'
       | 'heartbeatInterval'
+      | 'maxLiveRuns'
     >
   > &
     Pick<
@@ -209,6 +240,8 @@ export class Worker {
   private readonly taskMap: Map<string, any>;
 
   private readonly workflowExecutor: WorkflowExecutor;
+  /** The runs whose code the worker holds between activations; unset when it holds none. */
+  private readonly liveRuns?: LiveRuns;
   private readonly taskExecutor: TaskExecutor;
   private readonly actorExecutor: ActorExecutor | null = null;
 
@@ -277,6 +310,15 @@ export class Worker {
       maxConcurrentActorOperations: options.maxConcurrentActorOperations ?? 100,
       actorPollerCount: options.actorPollerCount ?? 2,
     };
+    const maxLiveRuns = resolveMaxLiveRuns(options.maxLiveRuns);
+    this.liveRuns =
+      maxLiveRuns > 0
+        ? new LiveRuns(maxLiveRuns, (runId) => {
+            if (this.host !== null) {
+              getNativeModule().hostReleaseRun(this.host, runId);
+            }
+          })
+        : undefined;
 
     this.logger = this.options.logger;
     if (options.heartbeatInterval !== undefined) {
@@ -841,6 +883,7 @@ export class Worker {
       taskPollers: o.taskPollerCount,
       actorPollers: o.actorPollerCount,
       shutdownGraceMs: durationToMillis(o.shutdownGraceTime),
+      maxLiveRuns: this.liveRuns?.maxRuns ?? 0,
       sdkName: 'typescript',
       sdkVersion: SDK_VERSION,
       compression: o.compression,
@@ -1216,11 +1259,50 @@ export class Worker {
     host?: NativeHostHandle
   ): Promise<RunActivationResult> {
     const activationId = activation.activationId;
+    const runId = activation.run?.runId ?? '';
     let loaded: LoadedActivation;
+    let held: HeldRun | undefined;
     try {
-      loaded = loadActivation(activation, this.options.namespace);
+      if (activation.continues) {
+        // Only a run held where the kernel says it stopped goes on: any other
+        // is sent whole at once.
+        held = this.liveRuns?.take(runId);
+        if (held === undefined || String(held.lastSequence) !== activation.resumesAfter) {
+          throw new RunNotHeld(
+            held === undefined
+              ? 'the worker does not hold the run'
+              : `the run's code was given outcomes through ${held.lastSequence}, not ` +
+                  `${activation.resumesAfter}`
+          );
+        }
+        loaded = continueActivation(activation, held.context);
+        held.lastSequence = Math.max(held.lastSequence, lastSequence(activation));
+      } else {
+        // A release check's activation replays the run under the code being
+        // checked, which need not be the code running it: it neither takes
+        // nor leaves the run's held code.
+        const verify = activation.mode === ActivationMode.VERIFY;
+        // A run sent whole runs from the start: what was held of it is dropped.
+        if (!verify) {
+          this.liveRuns?.take(runId);
+        }
+        loaded = loadActivation(activation, this.options.namespace);
+        if (this.liveRuns !== undefined && !verify) {
+          loaded.context.holdBetweenActivations();
+          held = {
+            runId,
+            context: loaded.context,
+            code: {},
+            lastSequence: lastSequence(activation),
+          };
+        }
+      }
     } catch (error) {
-      return protocolError(activationId, error instanceof Error ? error.message : String(error));
+      return protocolError(
+        activationId,
+        error instanceof Error ? error.message : String(error),
+        error instanceof RunNotHeld ? ProtocolErrorKind.RUN_NOT_HELD : undefined
+      );
     }
     if (host !== undefined) {
       loaded.context.onStepFinished((ctx) => this.handOverCalls(host, activationId, ctx));
@@ -1240,22 +1322,37 @@ export class Worker {
     await this.workflowSemaphore.acquire();
     this.stats.workflowsInProgress++;
     try {
-      const result = await this.workflowExecutor.executeIn(workflowDef, loaded.context, {
-        executionId: loaded.executionId,
-        type: loaded.workflowType,
-        input: loaded.input,
-        metadata: {
-          workflowId: loaded.context.workflowId(),
-          runId: loaded.context.runId(),
-          attempt: loaded.context.attempt(),
-          namespace: loaded.context.namespace(),
-          taskQueue: loaded.context.taskQueue(),
+      if (activation.continues) {
+        // The code goes on from where it waited, with the outcomes loaded.
+        loaded.context.continueActivation();
+      }
+      const result = await this.workflowExecutor.executeIn(
+        workflowDef,
+        loaded.context,
+        {
+          executionId: loaded.executionId,
+          type: loaded.workflowType,
+          input: loaded.input,
+          metadata: {
+            workflowId: loaded.context.workflowId(),
+            runId: loaded.context.runId(),
+            attempt: loaded.context.attempt(),
+            namespace: loaded.context.namespace(),
+            taskQueue: loaded.context.taskQueue(),
+          },
         },
-      });
+        held?.code
+      );
       this.stats.workflowsExecuted++;
       const queries = this.answerQueries(loaded.queries, result.context);
       const updates = await this.answerUpdates(loaded.updates, result.context);
-      return answerActivation(activationId, result, queries, updates);
+      const answer = answerActivation(activationId, result, queries, updates);
+      // Held on while its code waits on a step and the answer goes on with
+      // the run; a run that ended, failed, or could not be answered is not.
+      if (held !== undefined && (result as any).suspended === true && holdsOn(answer)) {
+        this.liveRuns?.keep(held);
+      }
+      return answer;
     } catch (error) {
       this.stats.errors++;
       this.logger.error('[KERNEL] Workflow activation error:', error);
@@ -1421,6 +1518,7 @@ export class Worker {
       const host = this.host;
       if (host) {
         await getNativeModule().hostShutdown(host);
+        this.liveRuns?.clear();
         this.finalWireMetrics = readWireMetrics(host);
         await this.settleWithin(this.pullLoops, PULL_LOOP_STOP_TIMEOUT_MS);
       }

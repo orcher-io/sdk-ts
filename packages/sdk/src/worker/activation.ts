@@ -48,6 +48,7 @@ import {
   Patch,
   Payload,
   ProtocolError,
+  ProtocolErrorKind,
   QueryAnswer,
   RecordValue,
   RestartFresh,
@@ -123,6 +124,12 @@ export interface ActivationOutcome {
 
 /** A command the kernel protocol cannot carry: the activation is answered with a protocol error. */
 export class ProtocolRefusal extends Error {}
+
+/**
+ * A continuation of a run the worker does not hold where it says: answered
+ * `RUN_NOT_HELD`, and the kernel sends the run whole at once.
+ */
+export class RunNotHeld extends ProtocolRefusal {}
 
 /**
  * Where a resolution comes in the order the run observes its outcomes: the
@@ -204,6 +211,28 @@ export function loadActivation(activation: RunActivation, namespace: string): Lo
   // A release check's: the code replays its history and runs nothing more.
   context.setVerifying(activation.mode === ActivationMode.VERIFY);
 
+  const updates = loadResolutions(context, activation.resolutions);
+
+  return {
+    context,
+    executionId: run.runId,
+    workflowType: run.workflowType,
+    input,
+    queries: activation.queries.map((query) => ({
+      queryId: query.queryId,
+      queryType: query.name,
+    })),
+    updates,
+  };
+}
+
+/**
+ * Loads `resolutions` into `context`: the outcomes its code receives, when
+ * and in what order they were recorded, the events it can take, and a
+ * request to cancel. An outcome `context` already holds keeps when and where
+ * it was first recorded. Returns the updates it delivers.
+ */
+function loadResolutions(context: WorkflowContext, resolutions: Resolution[]): AskedUpdate[] {
   // When each outcome was recorded, and where it comes in the order the run
   // observes its outcomes, keyed as the context holds it: the first outcome
   // of a key is the one the run observes.
@@ -229,10 +258,13 @@ export function loadActivation(activation: RunActivation, namespace: string): Lo
   const updates: AskedUpdate[] = [];
   let cancelOrder: number | undefined;
 
-  activation.resolutions.forEach((resolution, position) => {
+  resolutions.forEach((resolution, index) => {
     const what = resolution.what;
     const stepId = resolution.stepId;
-    const order = orderOf(position, resolution);
+    const order = orderOf(index, resolution);
+    // Its place among all the run's outcomes, from 0: on a continuation too,
+    // whose resolutions are numbered on from the ones before.
+    const position = order - 1;
     // An outcome the code waits on; an event with no name is dropped below,
     // so the code could never receive it.
     if (
@@ -362,17 +394,59 @@ export function loadActivation(activation: RunActivation, namespace: string): Lo
     context.bufferEvent(name, payload, position, atMs, order);
   }
 
+  return updates;
+}
+
+/**
+ * Loads a continuation into `context`, the context of the run the worker
+ * holds: the outcomes after the last one its code was given are added to
+ * what it holds, and the history's marks are read again, since a `patched`
+ * call places itself against every step the history records.
+ *
+ * @throws {ProtocolRefusal} for a continuation that carries what a held run
+ *   does not take (the run's start, a cancellation request, an update): where
+ *   the code learns of these is decided by running it from the start, so the
+ *   kernel sends the run whole.
+ */
+export function continueActivation(
+  activation: RunActivation,
+  context: WorkflowContext
+): LoadedActivation {
+  const run = activation.run;
+  if (!run) {
+    throw new ProtocolRefusal('the activation names no run');
+  }
+  for (const resolution of activation.resolutions) {
+    const kind = resolution.what.oneofKind;
+    if (kind === 'started' || kind === 'cancel' || kind === 'update') {
+      throw new RunNotHeld(`a continuation that carries ${kind} is run from the start`);
+    }
+  }
+  context.setHistoryMarks(activation.recordedPatches ?? [], activation.recordedSteps ?? []);
+  loadResolutions(context, activation.resolutions);
   return {
     context,
     executionId: run.runId,
     workflowType: run.workflowType,
-    input,
+    input: undefined,
     queries: activation.queries.map((query) => ({
       queryId: query.queryId,
       queryType: query.name,
     })),
-    updates,
+    updates: [],
   };
+}
+
+/**
+ * The last outcome `activation` carries, as the kernel numbers it: what a
+ * continuation of the run resumes after. 0 for one that carries none.
+ */
+export function lastSequence(activation: RunActivation): number {
+  let last = 0;
+  activation.resolutions.forEach((resolution, index) => {
+    last = Math.max(last, orderOf(index, resolution));
+  });
+  return last;
 }
 
 /**
@@ -470,10 +544,17 @@ function callsBeforeFailure(outcome: ActivationOutcome): Commands | undefined {
 }
 
 /** An activation the SDK could not process, answered as such. */
-export function protocolError(activationId: Uint8Array, message: string): RunActivationResult {
+export function protocolError(
+  activationId: Uint8Array,
+  message: string,
+  kind: ProtocolErrorKind = ProtocolErrorKind.UNSPECIFIED
+): RunActivationResult {
   return RunActivationResult.create({
     activationId,
-    outcome: { oneofKind: 'protocolError', protocolError: ProtocolError.create({ message }) },
+    outcome: {
+      oneofKind: 'protocolError',
+      protocolError: ProtocolError.create({ message, kind }),
+    },
   });
 }
 

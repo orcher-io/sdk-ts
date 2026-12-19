@@ -158,6 +158,19 @@ export class WorkerBuilder {
   }
 
   /**
+   * Set how many runs' workflow code the worker keeps suspended between
+   * activations, so each activation of a run it holds costs only what is new
+   * (see `WorkerOptions.maxLiveRuns`).
+   *
+   * @param count - Runs held at most; 0 holds none
+   * @returns Builder instance for chaining
+   */
+  maxLiveRuns(count: number): this {
+    this.options.maxLiveRuns = count;
+    return this;
+  }
+
+  /**
    * Set how long shutdown waits for in-flight work before forcing it
    *
    * @param timeout - Grace time, as a `Duration` or a number of milliseconds

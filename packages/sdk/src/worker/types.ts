@@ -255,6 +255,21 @@ export interface WorkerOptions {
    * @default 2
    */
   actorPollerCount?: number;
+
+  /**
+   * How many runs' workflow code the worker keeps suspended between
+   * activations ("live runs").
+   *
+   * A run the worker holds is sent only its new outcomes, and its code goes
+   * on from where it waited instead of running again from the start: an
+   * activation then costs what is new, not the whole history. Each held run
+   * keeps its code's state in memory; the least recently activated is
+   * dropped over the limit, and runs from the start on its next activation.
+   * Defaults to `ORCHER_MAX_LIVE_RUNS`, or 0, which holds none.
+   *
+   * @default 0
+   */
+  maxLiveRuns?: number;
 }
 
 /**

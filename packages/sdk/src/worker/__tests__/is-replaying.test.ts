@@ -17,7 +17,7 @@ jest.mock('../../core/native', () => ({
 }));
 
 describe('isReplaying', () => {
-  it('reports each point as new exactly once', async () => {
+  const readingsOf = async (maxLiveRuns: number) => {
     const readings: Array<[string, boolean]> = [];
     const activate = runner(async (ctx) => {
       readings.push(['start', ctx.isReplaying()]);
@@ -28,9 +28,15 @@ describe('isReplaying', () => {
       await ctx.execute('closure_c', async () => 1);
       readings.push(['after closure', ctx.isReplaying()]);
       return true;
-    });
+    }, maxLiveRuns);
 
     await runToCompletion(activate, new FakeEngine());
+    return readings;
+  };
+
+  it('reports each point as new exactly once', async () => {
+    // Replayed from the start on every activation.
+    const readings = await readingsOf(0);
 
     // Activation 1 starts the run; 2 delivers the task's result; 3 the timer's.
     expect(readings).toEqual([
@@ -39,6 +45,15 @@ describe('isReplaying', () => {
       ['after task', false],
       ['start', true],
       ['after task', true],
+      ['after timer', false],
+      ['after closure', false],
+    ]);
+  });
+
+  it('reads false throughout a run the worker holds, which never replays', async () => {
+    expect(await readingsOf(16)).toEqual([
+      ['start', false],
+      ['after task', false],
       ['after timer', false],
       ['after closure', false],
     ]);
