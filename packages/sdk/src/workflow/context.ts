@@ -806,6 +806,10 @@ export class WorkflowContext {
       };
       this.addCommand(command);
       this.state.stepTypeMap.set(stepId, 'closure');
+      // Its result goes to the engine with the activation's answer, and
+      // ahead of it now, where the engine records it at once, so a crash
+      // later in the activation does not run the closure again.
+      this.stepFinished?.(this);
       return result;
     })();
     this.runningClosures.add(run);
@@ -830,6 +834,20 @@ export class WorkflowContext {
 
   /** Closures started in this activation that have not settled yet. */
   private readonly runningClosures = new Set<Promise<unknown>>();
+
+  /** Told when a closure finishes, to hand its result over at once. */
+  private stepFinished?: (ctx: WorkflowContext) => void;
+
+  /**
+   * Have `hook` told whenever a closure finishes, with this context: the
+   * worker hands the calls made so far to the worker host then, so the
+   * engine records the closure's result before the activation ends.
+   *
+   * @internal Set by the worker.
+   */
+  onStepFinished(hook: (ctx: WorkflowContext) => void): void {
+    this.stepFinished = hook;
+  }
 
   // ============================================================================
   // Timers
@@ -1971,6 +1989,15 @@ export class WorkflowContext {
   }
 
   /**
+   * The steps the code has reached so far, left in place.
+   *
+   * @internal
+   */
+  reachedSoFar(): ReachedStep[] {
+    return [...this.reachedSteps];
+  }
+
+  /**
    * Wait for a step that is not done: its outcome arrives with a later
    * activation, which runs the workflow's code again from the start.
    *
@@ -2070,8 +2097,19 @@ export class WorkflowContext {
    * @internal
    */
   takeCommands(): WorkflowCommand[] {
-    const commands = this.state.commands;
+    const commands = this.commandsSoFar();
     this.state.commands = [];
+    return commands;
+  }
+
+  /**
+   * The activation's commands so far, in the order `takeCommands` takes them,
+   * left in place.
+   *
+   * @internal
+   */
+  commandsSoFar(): WorkflowCommand[] {
+    const commands = this.state.commands;
     // Closure results first, in the order the closures finished: the other
     // commands include any terminal command, which must come last, and a
     // closure can finish after the workflow issued one.

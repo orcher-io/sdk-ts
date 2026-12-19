@@ -95,6 +95,10 @@ fn main(mut cx: ModuleContext) -> NeonResult<()> {
     cx.export_function("hostStart", host::host_start)?;
     cx.export_function("hostNextActivation", host::host_next_activation)?;
     cx.export_function("hostCompleteActivation", host::host_complete_activation)?;
+    cx.export_function(
+        "hostCheckpointActivation",
+        host::host_checkpoint_activation,
+    )?;
     cx.export_function("hostNextTask", host::host_next_task)?;
     cx.export_function("hostHeartbeat", host::host_heartbeat)?;
     cx.export_function("hostTaskCancelled", host::host_task_cancelled)?;
