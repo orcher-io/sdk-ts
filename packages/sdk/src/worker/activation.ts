@@ -44,6 +44,7 @@ import {
   FailureCode,
   Outcome,
   OrphanPolicy,
+  Patch,
   Payload,
   ProtocolError,
   QueryAnswer,
@@ -196,6 +197,9 @@ export function loadActivation(activation: RunActivation, namespace: string): Lo
     }
     context.bindKernelScheme(started.historyLineage, started.randomSeed);
   }
+  // What places a `patched` call: the markers the history holds and every
+  // step it records, sent whole on every activation.
+  context.setHistoryMarks(activation.recordedPatches ?? [], activation.recordedSteps ?? []);
 
   // When each outcome was recorded, and where it comes in the order the run
   // observes its outcomes, keyed as the context holds it: the first outcome
@@ -473,7 +477,8 @@ export function protocolError(activationId: Uint8Array, message: string): RunAct
 /**
  * Every durable call, in issue order: the new commands as issued, with the
  * steps answered from history (reached, but not issued) marked satisfied in
- * their place among them.
+ * their place among them, and each `patched` answer in its place. What was
+ * reached before a command that ends the run goes ahead of it.
  */
 export function kernelCommands(issued: any[], reached: ReachedStep[]): Command[] {
   const stepKey = (kind: string, id: string) => `${kind}\u0000${id}`;
@@ -505,12 +510,22 @@ export function kernelCommands(issued: any[], reached: ReachedStep[]): Command[]
       // The steps reached before this one that were not issued were answered
       // from history.
       satisfiedUpTo(step);
+    } else if (ENDS_RUN.has(command.type)) {
+      satisfiedUpTo();
     }
     out.push(kernelCommand(command));
   }
   satisfiedUpTo();
   return out;
 }
+
+/** The commands that end the run. */
+const ENDS_RUN: ReadonlySet<WorkflowCommandType> = new Set([
+  WorkflowCommandType.COMPLETE_WORKFLOW,
+  WorkflowCommandType.FAIL_WORKFLOW,
+  WorkflowCommandType.CANCEL_WORKFLOW,
+  WorkflowCommandType.RESTART_FRESH,
+]);
 
 /** The step a command issues, if it issues one. */
 function stepOf(command: any): ReachedStep | undefined {
@@ -543,6 +558,22 @@ function kernelSequence(kind: string, stepId: string): number {
  */
 function satisfied(step: ReachedStep): Command {
   switch (step.kind) {
+    case 'patch':
+      // Not a step: the answer goes as it was given, for sdk-core to hold to
+      // the patch rule, and records a marker when it is the first to take
+      // the new path.
+      return call(step.sequence ?? 0, '', {
+        oneofKind: 'patch',
+        patch: Patch.create({ patchId: step.id, taken: step.taken ?? false }),
+      });
+    case 'value':
+      // A value read back: its id, no outcome.
+      return call(
+        kernelSequence('value', step.id),
+        step.id,
+        { oneofKind: 'recordValue', recordValue: RecordValue.create() },
+        true
+      );
     case 'task':
       return call(
         kernelSequence('task', step.id),

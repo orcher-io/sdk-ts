@@ -57,6 +57,8 @@ const activation: RunActivation = {
     },
   ],
   queries: [],
+  recordedPatches: [],
+  recordedSteps: [],
 };
 
 function worker(): Worker {

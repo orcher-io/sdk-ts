@@ -294,6 +294,24 @@ export interface RunActivation {
      * @generated from protobuf field: repeated orcher.kernel.v1.QueryAsked queries = 4
      */
     queries: QueryAsked[];
+    /**
+     * Every patch id the run's history holds a marker for: `patched` answers
+     * true for these. Sent in full on every activation.
+     *
+     * @generated from protobuf field: repeated string recorded_patches = 5
+     */
+    recordedPatches: string[];
+    /**
+     * Every step the run's history records, settled or still open, by the key
+     * the run's outcomes name it by (`Resolution.step_id`): a task's or a
+     * timer's step id, a child's workflow id. Sent in full on every
+     * activation. A `patched` call made while the code has not yet issued
+     * every one of these is inside recorded history, and answers false unless
+     * the patch is in `recorded_patches`.
+     *
+     * @generated from protobuf field: repeated string recorded_steps = 6
+     */
+    recordedSteps: string[];
 }
 /**
  * Resolution is one outcome the run observes, at one point in its history.
@@ -399,7 +417,9 @@ export interface Resolution {
  */
 export interface RunStarted {
     /**
-     * The workflow's arguments, in parameter order.
+     * The workflow's argument: at most one payload, the whole value. A call
+     * carries one value; the SDK binds the function's parameters from it.
+     * Empty: no argument.
      *
      * @generated from protobuf field: repeated orcher.kernel.v1.Payload input = 1
      */
@@ -565,7 +585,9 @@ export interface UpdateArrived {
      */
     name: string;
     /**
-     * The update's arguments, in parameter order.
+     * The update's argument: at most one payload, the whole value. A call
+     * carries one value; the SDK binds the handler's parameters from it.
+     * Empty: no argument.
      *
      * @generated from protobuf field: repeated orcher.kernel.v1.Payload args = 3
      */
@@ -654,7 +676,9 @@ export interface QueryAsked {
      */
     name: string;
     /**
-     * The query's arguments, in parameter order.
+     * The query's argument: at most one payload, the whole value. A call
+     * carries one value; the SDK binds the handler's parameters from it.
+     * Empty: no argument.
      *
      * @generated from protobuf field: repeated orcher.kernel.v1.Payload args = 3
      */
@@ -866,6 +890,12 @@ export interface Command {
          */
         upsertLabels: UpsertLabels;
     } | {
+        oneofKind: "patch";
+        /**
+         * @generated from protobuf field: orcher.kernel.v1.Patch patch = 23
+         */
+        patch: Patch;
+    } | {
         oneofKind: undefined;
     };
 }
@@ -888,7 +918,9 @@ export interface RunTask {
      */
     taskQueue: string;
     /**
-     * The task's arguments, in parameter order.
+     * The task's argument: at most one payload, the whole value. A call
+     * carries one value; the SDK binds the function's parameters from it.
+     * Empty: no argument.
      *
      * @generated from protobuf field: repeated orcher.kernel.v1.Payload input = 3
      */
@@ -996,7 +1028,9 @@ export interface StartChild {
      */
     namespace: string;
     /**
-     * The child's arguments, in parameter order.
+     * The child's argument: at most one payload, the whole value. A call
+     * carries one value; the SDK binds the workflow's parameters from it.
+     * Empty: no argument.
      *
      * @generated from protobuf field: repeated orcher.kernel.v1.Payload input = 5
      */
@@ -1175,7 +1209,9 @@ export interface RestartFresh {
      */
     taskQueue: string;
     /**
-     * The new run's arguments, in parameter order.
+     * The new run's argument: at most one payload, the whole value. A call
+     * carries one value; the SDK binds the workflow's parameters from it.
+     * Empty: no argument.
      *
      * @generated from protobuf field: repeated orcher.kernel.v1.Payload input = 3
      */
@@ -1194,6 +1230,32 @@ export interface RestartFresh {
      * @generated from protobuf field: orcher.kernel.v1.RetryPolicy retry_policy = 5
      */
     retryPolicy?: RetryPolicy;
+}
+/**
+ * Patch is the answer the code got from `patched(patch_id)`, where it asked.
+ * It is not a step: it takes no step id and no number of the call
+ * sequence, so its `seq` is the next step's number, and adding or removing a
+ * `patched` call never shifts a later step's id. The kernel checks the
+ * answer against `RunActivation.recorded_patches` and `recorded_steps`, and
+ * sends a new marker to the engine for an unsatisfied Patch that was taken.
+ * A satisfied Patch (answered from history, or answered false) records
+ * nothing. Each id is answered once per activation; asking again repeats it.
+ *
+ * @generated from protobuf message orcher.kernel.v1.Patch
+ */
+export interface Patch {
+    /**
+     * The patch's id, unique per workflow type.
+     *
+     * @generated from protobuf field: string patch_id = 1
+     */
+    patchId: string;
+    /**
+     * What `patched` returned: true for the new code path.
+     *
+     * @generated from protobuf field: bool taken = 2
+     */
+    taken: boolean;
 }
 /**
  * UpsertLabels sets labels on the run for search. Compared on its kind only.
@@ -2094,7 +2156,9 @@ class RunActivation$Type extends MessageType<RunActivation> {
             { no: 1, name: "activation_id", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
             { no: 2, name: "run", kind: "message", T: () => RunRef },
             { no: 3, name: "resolutions", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Resolution },
-            { no: 4, name: "queries", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => QueryAsked }
+            { no: 4, name: "queries", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => QueryAsked },
+            { no: 5, name: "recorded_patches", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "recorded_steps", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<RunActivation>): RunActivation {
@@ -2102,6 +2166,8 @@ class RunActivation$Type extends MessageType<RunActivation> {
         message.activationId = new Uint8Array(0);
         message.resolutions = [];
         message.queries = [];
+        message.recordedPatches = [];
+        message.recordedSteps = [];
         if (value !== undefined)
             reflectionMergePartial<RunActivation>(this, message, value!);
         return message;
@@ -2122,6 +2188,12 @@ class RunActivation$Type extends MessageType<RunActivation> {
                     break;
                 case /* repeated orcher.kernel.v1.QueryAsked queries */ 4:
                     message.queries.push(QueryAsked.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* repeated string recorded_patches */ 5:
+                    message.recordedPatches.push(reader.string());
+                    break;
+                case /* repeated string recorded_steps */ 6:
+                    message.recordedSteps.push(reader.string());
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2147,6 +2219,12 @@ class RunActivation$Type extends MessageType<RunActivation> {
         /* repeated orcher.kernel.v1.QueryAsked queries = 4; */
         for (let i = 0; i < message.queries.length; i++)
             QueryAsked.internalBinaryWrite(message.queries[i], writer.tag(4, WireType.LengthDelimited).fork(), options).join();
+        /* repeated string recorded_patches = 5; */
+        for (let i = 0; i < message.recordedPatches.length; i++)
+            writer.tag(5, WireType.LengthDelimited).string(message.recordedPatches[i]);
+        /* repeated string recorded_steps = 6; */
+        for (let i = 0; i < message.recordedSteps.length; i++)
+            writer.tag(6, WireType.LengthDelimited).string(message.recordedSteps[i]);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -3115,7 +3193,8 @@ class Command$Type extends MessageType<Command> {
             { no: 19, name: "fail_run", kind: "message", oneof: "what", T: () => FailRun },
             { no: 20, name: "end_cancelled", kind: "message", oneof: "what", T: () => EndCancelled },
             { no: 21, name: "restart_fresh", kind: "message", oneof: "what", T: () => RestartFresh },
-            { no: 22, name: "upsert_labels", kind: "message", oneof: "what", T: () => UpsertLabels }
+            { no: 22, name: "upsert_labels", kind: "message", oneof: "what", T: () => UpsertLabels },
+            { no: 23, name: "patch", kind: "message", oneof: "what", T: () => Patch }
         ]);
     }
     override create(value?: PartialMessage<Command>): Command {
@@ -3220,6 +3299,12 @@ class Command$Type extends MessageType<Command> {
                         upsertLabels: UpsertLabels.internalBinaryRead(reader, reader.uint32(), options, (message.what as any).upsertLabels)
                     };
                     break;
+                case /* orcher.kernel.v1.Patch patch */ 23:
+                    message.what = {
+                        oneofKind: "patch",
+                        patch: Patch.internalBinaryRead(reader, reader.uint32(), options, (message.what as any).patch)
+                    };
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -3280,6 +3365,9 @@ class Command$Type extends MessageType<Command> {
         /* orcher.kernel.v1.UpsertLabels upsert_labels = 22; */
         if (message.what.oneofKind === "upsertLabels")
             UpsertLabels.internalBinaryWrite(message.what.upsertLabels, writer.tag(22, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.kernel.v1.Patch patch = 23; */
+        if (message.what.oneofKind === "patch")
+            Patch.internalBinaryWrite(message.what.patch, writer.tag(23, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -4116,6 +4204,61 @@ class RestartFresh$Type extends MessageType<RestartFresh> {
  * @generated MessageType for protobuf message orcher.kernel.v1.RestartFresh
  */
 export const RestartFresh = new RestartFresh$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class Patch$Type extends MessageType<Patch> {
+    constructor() {
+        super("orcher.kernel.v1.Patch", [
+            { no: 1, name: "patch_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "taken", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<Patch>): Patch {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.patchId = "";
+        message.taken = false;
+        if (value !== undefined)
+            reflectionMergePartial<Patch>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: Patch): Patch {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string patch_id */ 1:
+                    message.patchId = reader.string();
+                    break;
+                case /* bool taken */ 2:
+                    message.taken = reader.bool();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: Patch, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string patch_id = 1; */
+        if (message.patchId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.patchId);
+        /* bool taken = 2; */
+        if (message.taken !== false)
+            writer.tag(2, WireType.Varint).bool(message.taken);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.kernel.v1.Patch
+ */
+export const Patch = new Patch$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class UpsertLabels$Type extends MessageType<UpsertLabels> {
     constructor() {

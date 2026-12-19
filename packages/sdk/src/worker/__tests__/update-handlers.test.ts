@@ -92,6 +92,8 @@ describe('@Update handlers', () => {
         },
       ],
       queries: [],
+      recordedPatches: [],
+      recordedSteps: [],
     });
 
     expect(received).toEqual([{ workflowId: 'wf-1', input: { city: 'Oslo' } }]);

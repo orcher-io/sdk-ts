@@ -73,9 +73,11 @@ export enum WorkflowCommandType {
 
 /**
  * The kind of a step the code reached: a task (sessions included), a timer
- * (an event wait's deadline included) or a child workflow.
+ * (an event wait's deadline included) or a child workflow. Also `value`, a
+ * closure's value read back from history, and `patch`, a `patched` answer by
+ * its patch id: not a step, but kept in its place among them.
  */
-export type StepKind = 'task' | 'timer' | 'child';
+export type StepKind = 'task' | 'timer' | 'child' | 'value' | 'patch';
 
 /**
  * A step the code reached, by its id: a task's id, a timer's id or a child's
@@ -93,6 +95,10 @@ export interface ReachedStep {
   workType?: string;
   /** What the code called for there, for a timer: its length. */
   durationMs?: number;
+  /** For a `patched` answer: the answer the code got. */
+  taken?: boolean;
+  /** For a `patched` answer: the number the next step takes. */
+  sequence?: number;
 }
 
 /**
@@ -796,11 +802,15 @@ export class WorkflowContext {
     // waited for: the clock stays where the first run had it.
     if (this.state.pendingTaskResults.has(stepId)) {
       this.received(stepId);
+      // Sent in its place, satisfied, so a later `patched` call is placed
+      // after it.
+      this.reachStep(stepId, 'value');
       const cached = this.state.pendingTaskResults.get(stepId);
       throwIfTaskFailed(stepName, cached, 'Step failed');
       return cached as T;
     }
 
+    this.valuesRun.add(stepId);
     // Run the closure and record its result for journaling. The run is held
     // until it settles: a closure beside a step that suspends (in a
     // `Promise.all`, say) is still running when the workflow suspends, and the
@@ -1563,12 +1573,89 @@ export class WorkflowContext {
   }
 
   /**
+   * Whether this run takes the new path of a change guarded by `patchId`.
+   *
+   * Wrap a change in `if (ctx.patched('id')) { new } else { old }` and runs
+   * already in flight keep replaying the path they took, while new work takes
+   * the new one:
+   *
+   * - A run whose history already passed this point on code without the
+   *   patch (history records steps the code has not reached yet) gets
+   *   `false` and replays the old path.
+   * - A run that reaches this point with no recorded step ahead of it (a new
+   *   run, or one that has replayed all its history) gets `true`. The engine
+   *   records a marker for the patch with the run's next steps and labels the
+   *   run `orcher.patch.<id>`, so it answers `true` here from then on.
+   * - Asked again in the same activation, an id gets its first answer.
+   *
+   * The answer depends only on the run's history and where the code asks. It
+   * takes no number from the step counter, so adding a `patched` call never
+   * shifts the ids of later steps. Once no run without the label is left,
+   * drop the old branch.
+   *
+   * @example
+   * ```typescript
+   * if (ctx.patched('fraud-check')) {
+   *   await ctx.executeTask(checkFraud, order);
+   * }
+   * await ctx.executeTask(charge, order);
+   * ```
+   *
+   * @throws Error when `patchId` is empty
+   */
+  patched(patchId: string): boolean {
+    if (!patchId) {
+      throw new Error('patched() requires a patch id');
+    }
+    const first = this.patchAnswers.get(patchId);
+    if (first !== undefined) {
+      return first;
+    }
+    let taken = this.recordedPatches.has(patchId);
+    if (!taken) {
+      const issued = new Set(this.valuesRun);
+      for (const step of this.reachedSteps) {
+        if (step.kind !== 'patch') {
+          issued.add(step.id);
+        }
+      }
+      taken = this.recordedSteps.every((step) => issued.has(step));
+    }
+    this.patchAnswers.set(patchId, taken);
+    // Sent in its place among the steps: sdk-core holds the answer to the
+    // steps issued before it.
+    this.progress += 1;
+    this.reachedSteps.push({ id: patchId, kind: 'patch', taken, sequence: this.state.sequence });
+    return taken;
+  }
+
+  /**
+   * The patch markers the run's history holds and every step it records, by
+   * the key its outcome is named by. The worker calls it before the workflow
+   * runs.
+   *
+   * @internal
+   */
+  setHistoryMarks(patches: readonly string[], steps: readonly string[]): void {
+    this.recordedPatches = new Set(patches);
+    this.recordedSteps = [...steps];
+  }
+
+  private recordedPatches = new Set<string>();
+  private recordedSteps: string[] = [];
+  /** The closures the code ran in this activation (not read back). */
+  private readonly valuesRun = new Set<string>();
+  /** Each patch id asked in this activation, with its first answer. */
+  private readonly patchAnswers = new Map<string, boolean>();
+
+  /**
    * The workflow's version string, a metadata label only.
    *
    * It is a plain identifier for metrics and inventory, not a replay-safety
    * mechanism: the engine does not gate or route replay by version. To change
-   * workflow logic safely, run the new code under a new workflow name
-   * (side by side) or reset the execution. Do not branch on this value.
+   * workflow logic safely, guard the change with `patched`, run the new code
+   * under a new workflow name (side by side) or reset the execution. Do not
+   * branch on this value.
    *
    * @returns Workflow version string
    */
