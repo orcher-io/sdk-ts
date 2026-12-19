@@ -12,6 +12,7 @@ import { WireType } from "@protobuf-ts/runtime";
 import type { PartialMessage } from "@protobuf-ts/runtime";
 import { reflectionMergePartial } from "@protobuf-ts/runtime";
 import { MessageType } from "@protobuf-ts/runtime";
+import { PollWorkflowExecutionResponse } from "./execution_service";
 import { RetryPolicy } from "./types";
 import { Duration } from "./google/protobuf/duration";
 import { JournalEntry } from "./types";
@@ -943,6 +944,48 @@ export interface SearchWorkflowsSortField {
      * @generated from protobuf field: orcher.v1.SearchWorkflowsSortOrder order = 2
      */
     order: SearchWorkflowsSortOrder;
+}
+/**
+ * GetReplayActivationRequest names the run to replay.
+ *
+ * @generated from protobuf message orcher.v1.GetReplayActivationRequest
+ */
+export interface GetReplayActivationRequest {
+    /**
+     * Namespace.
+     *
+     * @generated from protobuf field: string namespace = 1
+     */
+    namespace: string;
+    /**
+     * Workflow ID.
+     *
+     * @generated from protobuf field: string workflow_id = 2
+     */
+    workflowId: string;
+    /**
+     * Optional: Specific execution ID. If omitted, the current execution is used.
+     *
+     * @generated from protobuf field: string execution_id = 3
+     */
+    executionId: string;
+}
+/**
+ * GetReplayActivationResponse carries the run's activation.
+ *
+ * @generated from protobuf message orcher.v1.GetReplayActivationResponse
+ */
+export interface GetReplayActivationResponse {
+    /**
+     * The activation, as a poll would carry it, with these differences: the
+     * journal is always whole (history_after_entry_id is 0), it carries no
+     * queries or updates, and it names no claim (stream_entry_id is empty and
+     * claim_term unset), so it cannot be completed. Encoded as it is, it is a
+     * recorded activation that the kernel's replay tools take.
+     *
+     * @generated from protobuf field: orcher.v1.PollWorkflowExecutionResponse activation = 1
+     */
+    activation?: PollWorkflowExecutionResponse;
 }
 /**
  * ListWorkflowsSortOrder is the sort order of ListWorkflows results.
@@ -2904,6 +2947,115 @@ class SearchWorkflowsSortField$Type extends MessageType<SearchWorkflowsSortField
  * @generated MessageType for protobuf message orcher.v1.SearchWorkflowsSortField
  */
 export const SearchWorkflowsSortField = new SearchWorkflowsSortField$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class GetReplayActivationRequest$Type extends MessageType<GetReplayActivationRequest> {
+    constructor() {
+        super("orcher.v1.GetReplayActivationRequest", [
+            { no: 1, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "workflow_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<GetReplayActivationRequest>): GetReplayActivationRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.namespace = "";
+        message.workflowId = "";
+        message.executionId = "";
+        if (value !== undefined)
+            reflectionMergePartial<GetReplayActivationRequest>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: GetReplayActivationRequest): GetReplayActivationRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string namespace */ 1:
+                    message.namespace = reader.string();
+                    break;
+                case /* string workflow_id */ 2:
+                    message.workflowId = reader.string();
+                    break;
+                case /* string execution_id */ 3:
+                    message.executionId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: GetReplayActivationRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string namespace = 1; */
+        if (message.namespace !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.namespace);
+        /* string workflow_id = 2; */
+        if (message.workflowId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.workflowId);
+        /* string execution_id = 3; */
+        if (message.executionId !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.executionId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.GetReplayActivationRequest
+ */
+export const GetReplayActivationRequest = new GetReplayActivationRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class GetReplayActivationResponse$Type extends MessageType<GetReplayActivationResponse> {
+    constructor() {
+        super("orcher.v1.GetReplayActivationResponse", [
+            { no: 1, name: "activation", kind: "message", T: () => PollWorkflowExecutionResponse }
+        ]);
+    }
+    override create(value?: PartialMessage<GetReplayActivationResponse>): GetReplayActivationResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        if (value !== undefined)
+            reflectionMergePartial<GetReplayActivationResponse>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: GetReplayActivationResponse): GetReplayActivationResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* orcher.v1.PollWorkflowExecutionResponse activation */ 1:
+                    message.activation = PollWorkflowExecutionResponse.internalBinaryRead(reader, reader.uint32(), options, message.activation);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: GetReplayActivationResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* orcher.v1.PollWorkflowExecutionResponse activation = 1; */
+        if (message.activation)
+            PollWorkflowExecutionResponse.internalBinaryWrite(message.activation, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.GetReplayActivationResponse
+ */
+export const GetReplayActivationResponse = new GetReplayActivationResponse$Type();
 /**
  * @generated ServiceType for protobuf service orcher.v1.QueryService
  */
@@ -2915,5 +3067,6 @@ export const QueryService = new ServiceType("orcher.v1.QueryService", [
     { name: "GetTaskExecutions", options: {}, I: GetTaskExecutionsRequest, O: GetTaskExecutionsResponse },
     { name: "DescribeWorkflowExecution", options: {}, I: DescribeWorkflowExecutionRequest, O: DescribeWorkflowExecutionResponse },
     { name: "CountWorkflows", options: {}, I: CountWorkflowsRequest, O: CountWorkflowsResponse },
-    { name: "GetWorkflowExecutionStats", options: {}, I: GetWorkflowExecutionStatsRequest, O: GetWorkflowExecutionStatsResponse }
+    { name: "GetWorkflowExecutionStats", options: {}, I: GetWorkflowExecutionStatsRequest, O: GetWorkflowExecutionStatsResponse },
+    { name: "GetReplayActivation", options: {}, I: GetReplayActivationRequest, O: GetReplayActivationResponse }
 ]);

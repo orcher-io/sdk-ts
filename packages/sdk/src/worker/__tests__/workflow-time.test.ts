@@ -30,7 +30,9 @@ describe('workflow time', () => {
       const afterClosure = read('after closure', ctx.time.now().getTime());
       const elapsed = read('elapsed', ctx.time.elapsedSecs());
       return [started, afterTask, afterTimer, afterClosure, elapsed, ctx.time.startTimeMs()];
-    });
+      // Replayed from the start on every activation, so each reading is taken
+      // again by each replay.
+    }, 0);
     const engine = new FakeEngine();
 
     const { output } = await runToCompletion(activate, engine);
@@ -62,6 +64,30 @@ describe('workflow time', () => {
     // wall clock has moved on and the workflow's clock has not.
     await new Promise((resolve) => setTimeout(resolve, 1_100));
     expect(completion(await activate(engine))).toEqual(expected);
+  });
+
+  it("reads the journal's times in a run the worker holds", async () => {
+    const activate = runner(async (ctx) => {
+      const started = ctx.time.now().getTime();
+      await ctx.executeTask(taskRef('step_a'), 1);
+      const afterTask = ctx.time.now().getTime();
+      await ctx.sleep(Duration.fromSeconds(60));
+      const afterTimer = ctx.time.now().getTime();
+      await ctx.execute('closure_c', async () => 1);
+      return [started, afterTask, afterTimer, ctx.time.now().getTime()];
+    }, 16);
+    const engine = new FakeEngine();
+
+    const { output } = await runToCompletion(activate, engine);
+
+    expect(output).toEqual([
+      engine.entryMs(0),
+      engine.entryMs(2),
+      engine.entryMs(4),
+      engine.entryMs(4),
+    ]);
+    // Every activation after the first went out as a continuation.
+    expect(engine.continued).toEqual([false, true, true]);
   });
 
   it('moves to the time an event was journaled when the workflow takes it', async () => {
