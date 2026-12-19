@@ -397,12 +397,20 @@ export class WorkflowError extends OrchestrationError {
    * workflow's code. See {@link isWorkflowSuspension}.
    */
   static suspended(reason: string, pendingOperations: string[]): WorkflowError {
-    return new WorkflowError(
-      `Workflow suspended: ${reason}`,
-      ErrorCode.WORKFLOW_SUSPENDED,
-      { reason, pendingOperations },
-      ErrorSeverity.INFO
-    );
+    // One is made for nearly every activation and its stack is never shown, so
+    // skip capturing one: that is most of what constructing an error costs.
+    const limit = Error.stackTraceLimit;
+    Error.stackTraceLimit = 0;
+    try {
+      return new WorkflowError(
+        `Workflow suspended: ${reason}`,
+        ErrorCode.WORKFLOW_SUSPENDED,
+        { reason, pendingOperations },
+        ErrorSeverity.INFO
+      );
+    } finally {
+      Error.stackTraceLimit = limit;
+    }
   }
 }
 

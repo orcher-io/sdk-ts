@@ -805,8 +805,14 @@ export class Worker {
    * Create default console logger
    */
   private createDefaultLogger(): Logger {
+    // Debug lines come per activation and per task; written to the console
+    // they cost more CPU than the work itself, so they are on only with
+    // ORCHER_DEBUG set.
+    const debug = process.env['ORCHER_DEBUG']
+      ? (message: string, ...args: any[]) => console.debug(`[Service] ${message}`, ...args)
+      : () => {};
     return {
-      debug: (message: string, ...args: any[]) => console.debug(`[Service] ${message}`, ...args),
+      debug,
       info: (message: string, ...args: any[]) => console.info(`[Service] ${message}`, ...args),
       warn: (message: string, ...args: any[]) => console.warn(`[Service] ${message}`, ...args),
       error: (message: string, ...args: any[]) => console.error(`[Service] ${message}`, ...args),

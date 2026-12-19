@@ -597,7 +597,7 @@ describe('TaskExecutor', () => {
   });
 
   describe('Logging', () => {
-    it('should log task execution start', async () => {
+    it('should log task execution start at debug level', async () => {
       const executor = new TaskExecutor({ logger });
 
       const task: TaskDefinition = async () => ({});
@@ -608,12 +608,12 @@ describe('TaskExecutor', () => {
         createExecutionRequest({ type: 'logTask', executionId: 'log-123' })
       );
 
-      expect(logger.info).toHaveBeenCalledWith(
+      expect(logger.debug).toHaveBeenCalledWith(
         expect.stringContaining('Executing task: logTask (log-123)')
       );
     });
 
-    it('should log task completion', async () => {
+    it('should log task completion at debug level', async () => {
       const executor = new TaskExecutor({ logger });
 
       const task: TaskDefinition = async () => ({});
@@ -624,7 +624,7 @@ describe('TaskExecutor', () => {
         createExecutionRequest({ type: 'logTask', executionId: 'log-123' })
       );
 
-      expect(logger.info).toHaveBeenCalledWith(
+      expect(logger.debug).toHaveBeenCalledWith(
         expect.stringContaining('Task completed: logTask (log-123)')
       );
     });

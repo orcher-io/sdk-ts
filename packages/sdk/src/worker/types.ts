@@ -168,7 +168,8 @@ export interface WorkerOptions {
   /**
    * Logger for worker output.
    *
-   * If not provided, the worker logs to the console.
+   * If not provided, the worker logs to the console, leaving out debug
+   * lines unless the `ORCHER_DEBUG` environment variable is set.
    */
   logger?: Logger;
 

@@ -219,7 +219,7 @@ export class TaskExecutor {
     const startTime = Date.now();
     this.stats.totalExecutions++;
 
-    this.logger.info(`Executing task: ${request.type} (${request.executionId})`);
+    this.logger.debug(`Executing task: ${request.type} (${request.executionId})`);
 
     const cancellationToken = new CancellationToken();
     let heartbeatTimer: NodeJS.Timeout | null = null;
@@ -269,7 +269,7 @@ export class TaskExecutor {
       this.updateDurationStats(duration);
       this.stats.successfulExecutions++;
 
-      this.logger.info(`Task completed: ${request.type} (${request.executionId}) in ${duration}ms`);
+      this.logger.debug(`Task completed: ${request.type} (${request.executionId}) in ${duration}ms`);
 
       return {
         executionId: request.executionId,

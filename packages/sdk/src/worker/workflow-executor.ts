@@ -168,7 +168,7 @@ export class WorkflowExecutor {
     request: ExecutionRequest
   ): Promise<ExecutionResult> {
     // Created outside the run so a suspended workflow's commands can be read from it.
-    this.logger.info(`[WF-EXEC] Creating context for ${request.executionId}`);
+    this.logger.debug(`[WF-EXEC] Creating context for ${request.executionId}`);
     const context = this.createContext(request);
     return this.executeIn(workflowDef, context, request);
   }
@@ -189,15 +189,15 @@ export class WorkflowExecutor {
     const startTime = Date.now();
     this.stats.totalExecutions++;
 
-    this.logger.info(`[WF-EXEC] Starting execution: ${request.type} (${request.executionId})`);
+    this.logger.debug(`[WF-EXEC] Starting execution: ${request.type} (${request.executionId})`);
 
-    this.logger.info(`[WF-EXEC] Deserializing input for ${request.executionId}`);
+    this.logger.debug(`[WF-EXEC] Deserializing input for ${request.executionId}`);
     const args = this.deserializeInput(request.input);
 
     try {
       const timeout = request.metadata.timeout ?? this.options.defaultTimeout;
 
-      this.logger.info(
+      this.logger.debug(
         `[WF-EXEC] About to call workflow handler for ${request.executionId}, enableTimeout=${this.options.enableTimeout}`
       );
       let result: any;
@@ -207,7 +207,7 @@ export class WorkflowExecutor {
         result = await this.executeHandler(workflowDef, context, args);
       }
 
-      this.logger.info(
+      this.logger.debug(
         `[WF-EXEC] Workflow handler returned for ${request.executionId}, result type: ${typeof result}`
       );
 
@@ -233,7 +233,7 @@ export class WorkflowExecutor {
       const stepCommands = context.takeCommands();
       const reached = context.takeReached();
       const reachedSteps = reached.map((step) => step.id);
-      this.logger.info(
+      this.logger.debug(
         `[WF-EXEC] Extracted ${stepCommands.length} step commands from context for ${request.executionId}`
       );
 
@@ -241,7 +241,7 @@ export class WorkflowExecutor {
         this.logger.debug(`[WF-EXEC] Step command: type=${cmd.type}, sequence=${cmd.sequence}`);
         if (cmd.type === WorkflowCommandType.SCHEDULE_TASK) {
           const scheduleCmd = cmd as any;
-          this.logger.info(
+          this.logger.debug(
             `[WF-EXEC] ScheduleTask command: taskId=${scheduleCmd.taskId}, taskType=${scheduleCmd.taskType}, sequence=${scheduleCmd.sequence}`
           );
         }
@@ -253,7 +253,7 @@ export class WorkflowExecutor {
       this.updateDurationStats(duration);
       this.stats.successfulExecutions++;
 
-      this.logger.info(
+      this.logger.debug(
         `Workflow completed: ${request.type} (${request.executionId}) in ${duration}ms`
       );
 
@@ -295,7 +295,7 @@ export class WorkflowExecutor {
         stepCommands.push(completeWorkflowCommand);
       }
 
-      this.logger.info(`[WF-EXEC] About to return ExecutionResult for ${request.executionId}`);
+      this.logger.debug(`[WF-EXEC] About to return ExecutionResult for ${request.executionId}`);
       const executionResult = {
         executionId: request.executionId,
         success: true,
@@ -307,7 +307,7 @@ export class WorkflowExecutor {
         context, // Exposed for query and update handler dispatch
       };
 
-      this.logger.info(
+      this.logger.debug(
         `[WF-EXEC] Returning ExecutionResult with ${stepCommands.length} commands (including CompleteWorkflow) for ${request.executionId}`
       );
       return executionResult;
@@ -331,7 +331,7 @@ export class WorkflowExecutor {
         (error as any).code === ErrorCode.WORKFLOW_CANCELED &&
         context.isCancelRequested();
       if (toldAndNotCaught && !context.wasSuspensionRequested()) {
-        this.logger.info(
+        this.logger.debug(
           `[WF-EXEC] Workflow ended as cancelled: ${request.type} (${request.executionId})`
         );
         await context.closuresSettled();
@@ -363,7 +363,7 @@ export class WorkflowExecutor {
               `the run waits for it and the error is not reported.`
           );
         }
-        this.logger.info(
+        this.logger.debug(
           `[WF-EXEC] Workflow suspended: ${request.type} (${request.executionId}) - ${
             error instanceof Error ? error.message : String(error)
           }`
@@ -376,17 +376,17 @@ export class WorkflowExecutor {
         const stepCommands = context.takeCommands();
         const reached = context.takeReached();
         const reachedSteps = reached.map((step) => step.id);
-        this.logger.info(
+        this.logger.debug(
           `[WF-EXEC] Extracted ${stepCommands.length} commands for suspended workflow ${request.executionId}`
         );
 
         for (const cmd of stepCommands) {
-          this.logger.info(
+          this.logger.debug(
             `[WF-EXEC] Suspension command: type=${cmd.type}, sequence=${cmd.sequence}`
           );
           if (cmd.type === WorkflowCommandType.SCHEDULE_TASK) {
             const scheduleCmd = cmd as any;
-            this.logger.info(
+            this.logger.debug(
               `[WF-EXEC] ScheduleTask command: taskId=${scheduleCmd.taskId}, taskType=${scheduleCmd.taskType}, sequence=${scheduleCmd.sequence}`
             );
           }
@@ -407,7 +407,7 @@ export class WorkflowExecutor {
           context, // Exposed for query and update handler dispatch
         };
 
-        this.logger.info(
+        this.logger.debug(
           `[WF-EXEC] Returning suspended ExecutionResult with ${stepCommands.length} commands for ${request.executionId}`
         );
         return suspendedResult;
@@ -424,7 +424,7 @@ export class WorkflowExecutor {
         error
       );
 
-      this.logger.info(
+      this.logger.debug(
         `[WF-EXEC] About to return failure ExecutionResult for ${request.executionId}`
       );
       // None of the commands issued before the failure is sent; they go with
@@ -442,7 +442,7 @@ export class WorkflowExecutor {
         context, // Exposed for query and update handler dispatch
       };
 
-      this.logger.info(`[WF-EXEC] Returning failure ExecutionResult for ${request.executionId}`);
+      this.logger.debug(`[WF-EXEC] Returning failure ExecutionResult for ${request.executionId}`);
       return failureResult;
     }
   }
@@ -522,7 +522,7 @@ export class WorkflowExecutor {
     // Cached step results let the replaying workflow reuse recorded task and closure
     // results instead of running them again. Failed steps are not injected.
     if (request.cachedStepResults && request.cachedStepResults.length > 0) {
-      this.logger.info(
+      this.logger.debug(
         `Injecting ${request.cachedStepResults.length} cached step results for replay`
       );
 
@@ -540,7 +540,7 @@ export class WorkflowExecutor {
 
     // Buffered events from HandleEvent journal jobs replay the signals the workflow received.
     if (request.bufferedEvents && request.bufferedEvents.length > 0) {
-      this.logger.info(`Injecting ${request.bufferedEvents.length} buffered event(s) for replay`);
+      this.logger.debug(`Injecting ${request.bufferedEvents.length} buffered event(s) for replay`);
       for (const { eventName, payload, position, atMs } of request.bufferedEvents) {
         context.bufferEvent(eventName, payload, position, atMs);
         this.logger.debug(`Buffered event: ${eventName}`);
@@ -595,7 +595,7 @@ export class WorkflowExecutor {
     args: any[]
   ): Promise<any> {
     try {
-      this.logger.info(
+      this.logger.debug(
         `[WF-EXEC] executeHandler: Calling workflowDef function, workflowType=${context.workflowType()}`
       );
       // workflowDef is the handler function itself. A step that has to wait
@@ -607,7 +607,7 @@ export class WorkflowExecutor {
       handler.catch(() => undefined);
       waiting.catch(() => undefined);
       const result = await Promise.race([handler, waiting]);
-      this.logger.info(
+      this.logger.debug(
         `[WF-EXEC] executeHandler: workflowDef returned, result type: ${typeof result}`
       );
       return result;
@@ -619,7 +619,7 @@ export class WorkflowExecutor {
       // A WorkflowError is re-thrown unwrapped, because it is a control-flow
       // signal that execute() must recognize.
       if (error instanceof WorkflowError) {
-        this.logger.info(
+        this.logger.debug(
           `[WF-EXEC] executeHandler: WorkflowError thrown, re-throwing: ${error.message}`
         );
         throw error;
