@@ -64,6 +64,8 @@ function activationOf(
       ...resolutions,
     ],
     queries: [],
+    recordedPatches: [],
+    recordedSteps: [],
   };
 }
 

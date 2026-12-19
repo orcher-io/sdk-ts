@@ -152,6 +152,8 @@ export class FakeEngine {
       },
       resolutions,
       queries: [],
+      recordedPatches: [],
+      recordedSteps: [],
     };
   }
 

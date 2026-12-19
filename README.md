@@ -412,6 +412,31 @@ export class Invoice {
 </details>
 
 <details>
+<summary><b>Changing a workflow</b>: runs in flight keep their path</summary>
+
+<br />
+
+Guard a change with `ctx.patched('id')`. Runs that already passed that point on the
+old code replay the old path; new runs, and runs that reach the point for the first
+time, take the new one, and the engine labels them `orcher.patch.<id>`:
+
+```typescript
+@Workflow({ name: 'checkout' })
+export class Checkout {
+  async run(ctx: WorkflowContext, order: string): Promise<string> {
+    if (ctx.patched('fraud-check')) {
+      await ctx.executeTask(checkFraud, order);
+    }
+    return ctx.executeTask(charge, order);
+  }
+}
+```
+
+Once no run without the label is left, drop the old branch.
+
+</details>
+
+<details>
 <summary><b>Testing</b>: run workflows in memory</summary>
 
 <br />

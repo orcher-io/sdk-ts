@@ -65,6 +65,8 @@ function activationOf(workflowType: string, resolutions: Resolution[]): RunActiv
       ...resolutions,
     ],
     queries: [],
+    recordedPatches: [],
+    recordedSteps: [],
   };
 }
 
