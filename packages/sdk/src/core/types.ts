@@ -633,10 +633,6 @@ export interface NativeModule {
    */
   clientCall(client: NativeClientHandle, call: Uint8Array): Promise<Uint8Array>;
 
-
-
-
-
   /**
    * Close client connection
    */
@@ -759,20 +755,11 @@ export interface NativeModule {
    */
   hostWireMetrics(host: NativeHostHandle): string;
 
-
   // Workflow handle operations
 
-
-
-
-
-
-
-
-
-
   // The kernel protocol, for replaying recorded activations without an
-  // engine (contract/replay-check.ts). The worker does not use these.
+  // engine (contract/replay-check.ts, replayHistories). The worker does not
+  // use these.
 
   /**
    * A recorded activation (an encoded `orcher.v1.PollWorkflowExecutionResponse`)
@@ -785,6 +772,20 @@ export interface NativeModule {
    * result the workflow driver checks and sends. Throws on a protocol error.
    */
   kernelExecutionResult?(runId: string, result: Buffer): string;
+
+  /**
+   * An encoded `orcher.kernel.v1.RunActivationResult`, checked against the
+   * history the recorded activation carried: each way the code no longer
+   * replays it, described. Empty when it replays. Throws for bytes that are
+   * not the messages.
+   */
+  kernelCheck?(pollResponse: Buffer, result: Buffer): string[];
+
+  /**
+   * Whether a recorded activation carries its run's whole journal, and so is
+   * a history a replay can start from.
+   */
+  kernelCarriesWholeJournal?(pollResponse: Buffer): boolean;
 }
 
 /**

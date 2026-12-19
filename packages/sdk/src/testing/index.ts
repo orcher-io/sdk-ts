@@ -131,6 +131,8 @@
 // ============================================================================
 
 export { TestWorkflowEnvironment, createTestWorkflowEnvironment } from './environment';
+export { replayHistories, ReplayReport, ReplayOutcome } from './replay';
+export type { ReplayedRun, ReplayOptions } from './replay';
 export type { TestableWorkflow } from './environment';
 
 // ============================================================================
