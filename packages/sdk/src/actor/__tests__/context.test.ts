@@ -177,7 +177,8 @@ describe('ActorState', () => {
         'key-123',
         'key',
         expect.any(Uint8Array),
-        'exec-001'
+        'exec-001',
+        ''
       );
     });
 
@@ -217,7 +218,8 @@ describe('ActorState', () => {
         'TestActor',
         'key-123',
         'myKey',
-        'exec-001'
+        'exec-001',
+        ''
       );
       expect(result).toBe(true);
     });
@@ -344,6 +346,42 @@ describe('ActorContext', () => {
   // =========================================================================
 
   describe('State Integration', () => {
+    it('names the operation making each state write', async () => {
+      // The engine owning the instance refuses a write from an operation it
+      // is no longer running there, as when the instance moved to another
+      // engine while the operation ran.
+      const ctx = new ActorContext(
+        createExecution({
+          actorName: 'MyActor',
+          key: 'key-1',
+          executionId: 'exec-1',
+          operationId: 'engine-a.op-1',
+        }),
+        mockClient
+      );
+      (mockClient.setState as jest.Mock).mockResolvedValue({ success: true });
+      (mockClient.deleteState as jest.Mock).mockResolvedValue({ existed: true });
+
+      await ctx.state.set('count', 1);
+      await ctx.state.delete('count');
+
+      expect(mockClient.setState).toHaveBeenCalledWith(
+        'MyActor',
+        'key-1',
+        'count',
+        expect.any(Uint8Array),
+        'exec-1',
+        'engine-a.op-1'
+      );
+      expect(mockClient.deleteState).toHaveBeenCalledWith(
+        'MyActor',
+        'key-1',
+        'count',
+        'exec-1',
+        'engine-a.op-1'
+      );
+    });
+
     it('should delegate state operations to ActorState', async () => {
       const execution = createExecution({
         actorName: 'MyActor',
