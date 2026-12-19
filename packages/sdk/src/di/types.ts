@@ -91,6 +91,8 @@ export interface TaskMetadata {
   timeout?: number;
   /** Heartbeat timeout declared on `@Task({ heartbeatTimeout })` or `task({ heartbeatTimeout })`, in milliseconds. */
   heartbeatTimeout?: number;
+  /** Priority declared on `@Task({ priority })` or `task({ priority })`. */
+  priority?: number;
   retryPolicy?: RetryPolicy;
 }
 
@@ -167,6 +169,14 @@ export interface TaskReference<TInput = any, TOutput = any> {
    */
   heartbeatTimeout?: number;
 
+  /**
+   * Priority declared on `@Task({ priority })` or `task({ priority })`.
+   *
+   * Carried on the reference for the same reason as `timeout`. A per-call
+   * `priority` passed to `executeTask` takes precedence.
+   */
+  priority?: number;
+
   /** Phantom field for type inference; not set at runtime */
   readonly _inputType?: TInput;
 
@@ -199,6 +209,12 @@ export interface TaskDefinition<TInput = any, TOutput = any> {
    * passed to `ctx.executeTask()` overrides it for that call.
    */
   heartbeatTimeout?: number;
+  /**
+   * Dispatch priority among the queue's waiting tasks; higher starts first.
+   * A whole number from 0 to 2^32 - 1; omitted, 0. A retry keeps it. A
+   * `priority` passed to `ctx.executeTask()` overrides it for that call.
+   */
+  priority?: number;
   retryPolicy?: RetryPolicy;
 }
 
@@ -367,6 +383,12 @@ export interface TaskOptions {
    * passed to `ctx.executeTask()` overrides it for that call.
    */
   heartbeatTimeout?: number;
+  /**
+   * Dispatch priority among the queue's waiting tasks; higher starts first.
+   * A whole number from 0 to 2^32 - 1; omitted, 0. A retry keeps it. A
+   * `priority` passed to `ctx.executeTask()` overrides it for that call.
+   */
+  priority?: number;
   retryPolicy?: RetryPolicy;
 }
 

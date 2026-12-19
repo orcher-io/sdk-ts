@@ -71,7 +71,8 @@
           "queue_timeout": null,
           "heartbeat_timeout": null,
           "retry_policy": null,
-          "headers": []
+          "headers": [],
+          "priority": 0
         }
       }
     ],
@@ -373,7 +374,8 @@
           "queue_timeout": null,
           "heartbeat_timeout": null,
           "retry_policy": null,
-          "headers": []
+          "headers": [],
+          "priority": 0
         }
       }
     ],
@@ -538,7 +540,8 @@
           "queue_timeout": null,
           "heartbeat_timeout": null,
           "retry_policy": null,
-          "headers": []
+          "headers": [],
+          "priority": 0
         }
       }
     ],
@@ -699,7 +702,8 @@
           "queue_timeout": null,
           "heartbeat_timeout": null,
           "retry_policy": null,
-          "headers": []
+          "headers": [],
+          "priority": 0
         }
       }
     ],
@@ -961,7 +965,8 @@
               "CardDeclined"
             ]
           },
-          "headers": []
+          "headers": [],
+          "priority": 0
         }
       }
     ],
@@ -1150,7 +1155,8 @@
             "backoff_coefficient": 2,
             "non_retryable_errors": []
           },
-          "headers": []
+          "headers": [],
+          "priority": 0
         }
       }
     ],
@@ -1346,7 +1352,8 @@
             "backoff_coefficient": 2,
             "non_retryable_errors": []
           },
-          "headers": []
+          "headers": [],
+          "priority": 0
         }
       }
     ],
@@ -1585,7 +1592,8 @@
             "backoff_coefficient": 2,
             "non_retryable_errors": []
           },
-          "headers": []
+          "headers": [],
+          "priority": 0
         }
       }
     ],
@@ -1754,7 +1762,8 @@
             "backoff_coefficient": 2,
             "non_retryable_errors": []
           },
-          "headers": []
+          "headers": [],
+          "priority": 0
         }
       }
     ],
@@ -1859,7 +1868,8 @@
             "backoff_coefficient": 2,
             "non_retryable_errors": []
           },
-          "headers": []
+          "headers": [],
+          "priority": 0
         }
       }
     ],
@@ -2014,7 +2024,8 @@
             "backoff_coefficient": 2,
             "non_retryable_errors": []
           },
-          "headers": []
+          "headers": [],
+          "priority": 0
         }
       }
     ],
@@ -2468,7 +2479,8 @@
             "nanos": 0
           },
           "retry_policy": null,
-          "headers": []
+          "headers": [],
+          "priority": 0
         }
       }
     ],
@@ -3309,7 +3321,8 @@
             "backoff_coefficient": 2,
             "non_retryable_errors": []
           },
-          "headers": []
+          "headers": [],
+          "priority": 0
         }
       }
     ],
@@ -3858,7 +3871,8 @@
               "CardDeclined"
             ]
           },
-          "headers": []
+          "headers": [],
+          "priority": 0
         }
       }
     ],

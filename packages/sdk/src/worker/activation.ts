@@ -604,6 +604,7 @@ function kernelCommand(command: any): Command {
               ? duration(command.queueTimeoutMs)
               : undefined,
           retryPolicy: policy ? retryPolicy(policy) : undefined,
+          priority: typeof command.priority === 'number' ? command.priority : 0,
         }),
       });
     }
