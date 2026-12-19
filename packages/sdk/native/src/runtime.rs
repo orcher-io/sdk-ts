@@ -30,9 +30,11 @@
 //! ```
 
 use neon::prelude::*;
-use neon::types::JsPromise;
+use neon::types::{Deferred, JsPromise};
 use once_cell::sync::Lazy;
+use std::future::Future;
 use std::sync::Arc;
+use std::task::{Context as TaskCx, Poll, Waker};
 use tokio::runtime::Runtime as TokioRuntime;
 
 /// The process-wide Tokio runtime.
@@ -90,38 +92,76 @@ impl Runtime {
         future: F,
     ) -> JsResult<'a, JsPromise>
     where
-        F: std::future::Future<Output = Result<T, E>> + Send + 'static,
+        F: Future<Output = Result<T, E>> + Send + 'static,
         T: IntoJs + Send + 'static,
         E: Into<String> + Send + 'static,
     {
         let (deferred, promise) = cx.promise();
         let channel = cx.channel();
-        let runtime = self.runtime.clone();
-
-        runtime.spawn(async move {
+        self.runtime.spawn(async move {
             let result = future.await;
-
             channel.send(move |mut cx| {
-                let channel = cx.channel();
-                match result {
-                    Ok(value) => {
-                        deferred.settle_with(&channel, move |mut cx| value.into_js(&mut cx));
-                    }
-                    Err(error) => {
-                        let error_message: String = error.into();
-                        deferred.settle_with(
-                            &channel,
-                            move |mut cx: TaskContext| -> NeonResult<Handle<JsValue>> {
-                                cx.throw_error(&error_message)
-                            },
-                        );
-                    }
-                }
+                settle(&mut cx, deferred, result);
                 Ok(())
             });
         });
-
         Ok(promise)
+    }
+
+    /// Like [`execute`](Self::execute), but settles the promise at once when
+    /// the future is already done.
+    ///
+    /// For the worker host's calls: an answer or an outcome is a send on a
+    /// channel with room, and under load the next piece of work is usually
+    /// already waiting, so most are done on their first poll. Handing those to
+    /// the runtime costs a task on it and a wakeup of the JavaScript thread
+    /// each. The future is polled once here, inside the runtime, and spawned
+    /// only when it has to wait.
+    pub fn execute_now_or_later<'a, F, T, E>(
+        &self,
+        cx: &mut FunctionContext<'a>,
+        future: F,
+    ) -> JsResult<'a, JsPromise>
+    where
+        F: Future<Output = Result<T, E>> + Send + 'static,
+        T: IntoJs + Send + 'static,
+        E: Into<String> + Send + 'static,
+    {
+        let mut future = Box::pin(future);
+        let first = {
+            let _runtime = self.runtime.enter();
+            future.as_mut().poll(&mut TaskCx::from_waker(Waker::noop()))
+        };
+        match first {
+            Poll::Ready(result) => {
+                let (deferred, promise) = cx.promise();
+                settle(cx, deferred, result);
+                Ok(promise)
+            }
+            Poll::Pending => self.execute(cx, future),
+        }
+    }
+}
+
+/// Settles `deferred` with a future's result: `Ok` resolves it with the value
+/// converted by `IntoJs` (or rejects it with what the conversion threw), and
+/// `Err` rejects it with an `Error` whose message is the error string.
+fn settle<'a, C, T, E>(cx: &mut C, deferred: Deferred, result: Result<T, E>)
+where
+    C: Context<'a>,
+    T: IntoJs,
+    E: Into<String>,
+{
+    let settled = match result {
+        Ok(value) => cx.try_catch(|cx| value.into_js(cx)),
+        Err(error) => {
+            let message: String = error.into();
+            cx.try_catch(|cx| cx.throw_error::<_, Handle<JsValue>>(message))
+        }
+    };
+    match settled {
+        Ok(value) => deferred.resolve(cx, value),
+        Err(error) => deferred.reject(cx, error),
     }
 }
 

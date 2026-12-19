@@ -294,8 +294,9 @@ pub fn host_start(mut cx: FunctionContext) -> JsResult<JsPromise> {
 /// worker has stopped and handed over every activation it took.
 pub fn host_next_activation(mut cx: FunctionContext) -> JsResult<JsPromise> {
     let host = encoded_arg(&mut cx, 0)?;
-    Runtime::global()
-        .execute::<_, _, String>(&mut cx, async move { Ok(host.next_activation().await) })
+    Runtime::global().execute_now_or_later::<_, _, String>(&mut cx, async move {
+        Ok(host.next_activation().await)
+    })
 }
 
 /// `hostCompleteActivation(host, result: Uint8Array): Promise<void>`
@@ -304,7 +305,7 @@ pub fn host_next_activation(mut cx: FunctionContext) -> JsResult<JsPromise> {
 pub fn host_complete_activation(mut cx: FunctionContext) -> JsResult<JsPromise> {
     let host = encoded_arg(&mut cx, 0)?;
     let bytes = bytes_arg(&mut cx, 1)?;
-    Runtime::global().execute::<_, _, String>(&mut cx, async move {
+    Runtime::global().execute_now_or_later::<_, _, String>(&mut cx, async move {
         host.complete_activation(&bytes)
             .await
             .map_err(|e| refused(e, "the activation's answer was not taken"))
@@ -333,7 +334,8 @@ pub fn host_checkpoint_activation(mut cx: FunctionContext) -> JsResult<JsUndefin
 /// stopped and handed over every task it took.
 pub fn host_next_task(mut cx: FunctionContext) -> JsResult<JsPromise> {
     let host = encoded_arg(&mut cx, 0)?;
-    Runtime::global().execute::<_, _, String>(&mut cx, async move { Ok(host.next_task().await) })
+    Runtime::global()
+        .execute_now_or_later::<_, _, String>(&mut cx, async move { Ok(host.next_task().await) })
 }
 
 /// `hostHeartbeat(host, heartbeat: Uint8Array): Buffer`
@@ -358,7 +360,7 @@ pub fn host_heartbeat(mut cx: FunctionContext) -> JsResult<JsBuffer> {
 pub fn host_task_cancelled(mut cx: FunctionContext) -> JsResult<JsPromise> {
     let host = encoded_arg(&mut cx, 0)?;
     let token = bytes_arg(&mut cx, 1)?;
-    Runtime::global().execute::<_, _, String>(&mut cx, async move {
+    Runtime::global().execute_now_or_later::<_, _, String>(&mut cx, async move {
         Ok(host.task_cancelled(&token).await)
     })
 }
@@ -369,7 +371,7 @@ pub fn host_task_cancelled(mut cx: FunctionContext) -> JsResult<JsPromise> {
 pub fn host_complete_task(mut cx: FunctionContext) -> JsResult<JsPromise> {
     let host = encoded_arg(&mut cx, 0)?;
     let bytes = bytes_arg(&mut cx, 1)?;
-    Runtime::global().execute::<_, _, String>(&mut cx, async move {
+    Runtime::global().execute_now_or_later::<_, _, String>(&mut cx, async move {
         host.complete_task(&bytes)
             .await
             .map_err(|e| refused(e, "the task's outcome was not taken"))
@@ -382,7 +384,7 @@ pub fn host_complete_task(mut cx: FunctionContext) -> JsResult<JsPromise> {
 /// worker has stopped.
 pub fn host_next_actor_operation(mut cx: FunctionContext) -> JsResult<JsPromise> {
     let host = encoded_arg(&mut cx, 0)?;
-    Runtime::global().execute::<_, _, String>(&mut cx, async move {
+    Runtime::global().execute_now_or_later::<_, _, String>(&mut cx, async move {
         Ok(host.next_actor_operation().await)
     })
 }
@@ -393,7 +395,7 @@ pub fn host_next_actor_operation(mut cx: FunctionContext) -> JsResult<JsPromise>
 pub fn host_complete_actor_operation(mut cx: FunctionContext) -> JsResult<JsPromise> {
     let host = encoded_arg(&mut cx, 0)?;
     let bytes = bytes_arg(&mut cx, 1)?;
-    Runtime::global().execute::<_, _, String>(&mut cx, async move {
+    Runtime::global().execute_now_or_later::<_, _, String>(&mut cx, async move {
         host.complete_actor_operation(&bytes)
             .await
             .map_err(|e| refused(e, "the actor operation's result was not taken"))
