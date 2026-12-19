@@ -68,6 +68,7 @@ function activationOf(
     recordedSteps: [],
     continues: false,
     resumesAfter: '0',
+    mode: 0,
   };
 }
 

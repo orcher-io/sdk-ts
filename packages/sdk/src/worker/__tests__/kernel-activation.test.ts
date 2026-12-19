@@ -69,6 +69,7 @@ function activationOf(workflowType: string, resolutions: Resolution[]): RunActiv
     recordedSteps: [],
     continues: false,
     resumesAfter: '0',
+    mode: 0,
   };
 }
 

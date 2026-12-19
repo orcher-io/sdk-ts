@@ -96,6 +96,7 @@ describe('@Update handlers', () => {
       recordedSteps: [],
       continues: false,
       resumesAfter: '0',
+      mode: 0,
     });
 
     expect(received).toEqual([{ workflowId: 'wf-1', input: { city: 'Oslo' } }]);
