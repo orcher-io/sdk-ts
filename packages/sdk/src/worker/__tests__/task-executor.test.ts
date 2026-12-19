@@ -191,6 +191,65 @@ describe('TaskExecutor', () => {
   });
 
   describe('DI Container Integration', () => {
+    // A stand-in container: these tests are about what the executor logs, not
+    // about resolution, which the skipped test below covers.
+    const registerDiTask = (handlerClass: any, resolve: () => unknown) => {
+      globalRegistry.registerTask('diTask', {
+        handlerClass,
+        methodName: 'run',
+        options: { name: 'diTask' },
+      });
+      return { resolve } as unknown as OrcherContainer;
+    };
+    const taskDef: TaskDefinition = async () => ({});
+    const diFailureLogged = () =>
+      (logger.error as jest.Mock).mock.calls.some(([message]) =>
+        String(message).includes('from DI container')
+      );
+
+    it('logs an error the task throws as a task failure, not a DI failure', async () => {
+      class Handlers {
+        async run() {
+          throw new Error('boom');
+        }
+      }
+      const executor = new TaskExecutor({
+        logger,
+        container: registerDiTask(Handlers, () => new Handlers()),
+      });
+
+      const result = await executor.execute(
+        taskDef,
+        createExecutionRequest({ type: 'diTask', executionId: 'di-1' })
+      );
+
+      expect(result.success).toBe(false);
+      expect(diFailureLogged()).toBe(false);
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining('Task failed: diTask (di-1)'),
+        expect.anything()
+      );
+    });
+
+    it('logs a handler the container cannot resolve as a DI failure', async () => {
+      class Handlers {
+        async run() {
+          return 1;
+        }
+      }
+      const executor = new TaskExecutor({
+        logger,
+        container: registerDiTask(Handlers, () => {
+          throw new Error('no provider');
+        }),
+      });
+
+      const result = await executor.execute(taskDef, createExecutionRequest({ type: 'diTask' }));
+
+      expect(result.success).toBe(false);
+      expect(diFailureLogged()).toBe(true);
+    });
+
     // Skipped: resolving these handlers through OrcherContainer fails in this
     // setup with "Class constructor cannot be invoked without 'new'".
     it.skip('should resolve task handler from DI container', async () => {

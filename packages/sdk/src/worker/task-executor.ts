@@ -423,16 +423,16 @@ export class TaskExecutor {
           `Resolving task handler from DI container: ${handlerClass.name}.${methodName}`
         );
 
+        // Only resolving the handler is the container's failure; an error the
+        // task's own code throws is the task's, and is logged as its failure.
+        let handlerInstance: any;
+        let method: unknown;
         try {
-          const handlerInstance = this.container.resolve(handlerClass);
-
-          const method = (handlerInstance as any)[methodName];
+          handlerInstance = this.container.resolve(handlerClass);
+          method = handlerInstance[methodName];
           if (typeof method !== 'function') {
             throw new Error(`Method ${methodName} not found on ${handlerClass.name}`);
           }
-
-          const result = await method.call(handlerInstance, context, ...args);
-          return result;
         } catch (error) {
           this.logger.error(
             `Failed to resolve task handler ${handlerClass.name} from DI container:`,
@@ -440,6 +440,8 @@ export class TaskExecutor {
           );
           throw error;
         }
+
+        return await (method as (...a: any[]) => any).call(handlerInstance, context, ...args);
       } else {
         // A task that is not registered with @Task() is a plain function and is called
         // directly.
