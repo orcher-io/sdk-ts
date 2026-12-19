@@ -119,6 +119,8 @@ fn main(mut cx: ModuleContext) -> NeonResult<()> {
     // engine (contract/replay-check.ts).
     cx.export_function("kernelResolve", kernel::kernel_resolve)?;
     cx.export_function("kernelExecutionResult", kernel::kernel_execution_result)?;
+    cx.export_function("kernelCheck", kernel::kernel_check)?;
+    cx.export_function("kernelCarriesWholeJournal", kernel::kernel_carries_whole_journal)?;
 
     tracing::info!("ORCHER Core Native module loaded successfully");
 

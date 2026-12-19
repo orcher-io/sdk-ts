@@ -5,9 +5,14 @@
 //!   `RunActivation` the host hands TypeScript.
 //! - `kernelExecutionResult`: TypeScript's `RunActivationResult`, as the
 //!   result the workflow driver checks and sends.
+//! - `kernelCheck`: TypeScript's `RunActivationResult`, checked against the
+//!   history the recorded activation carried.
+//! - `kernelCarriesWholeJournal`: whether a recorded activation is a history
+//!   a replay can start from.
 //!
 //! `contract/replay-check.ts` uses them to replay a recorded corpus against
-//! committed expected results. Messages cross as their protobuf encoding;
+//! committed expected results, and `replayHistories` (`@orcher/sdk/testing`)
+//! to replay exported runs against changed workflow code. Messages cross as their protobuf encoding;
 //! results as JSON.
 
 use neon::prelude::*;
@@ -42,6 +47,43 @@ pub fn kernel_execution_result(mut cx: FunctionContext) -> JsResult<JsString> {
     };
     match serde_json::to_string(&result) {
         Ok(json) => Ok(cx.string(json)),
+        Err(e) => cx.throw_error(e.to_string()),
+    }
+}
+
+/// `kernelCheck(pollResponse: Buffer, result: Buffer): string[]`
+///
+/// The answer to a recorded activation (an encoded
+/// `orcher.kernel.v1.RunActivationResult`) checked against the history the
+/// activation carried, with the checks a worker runs before it sends
+/// anything: each way the code no longer replays that history, described.
+/// Empty when it replays. Throws for bytes that are not the messages, or an
+/// answer the worker would refuse to send.
+pub fn kernel_check(mut cx: FunctionContext) -> JsResult<JsArray> {
+    let recorded = cx.argument::<JsBuffer>(0)?.as_slice(&cx).to_vec();
+    let answer = cx.argument::<JsBuffer>(1)?.as_slice(&cx).to_vec();
+    let violations = match encoded::check_recorded(&recorded, &answer) {
+        Ok(violations) => violations,
+        Err(e) => return cx.throw_error(e.to_string()),
+    };
+    let out = cx.empty_array();
+    for (i, violation) in violations.iter().enumerate() {
+        let text = cx.string(violation.to_string());
+        out.set(&mut cx, i as u32, text)?;
+    }
+    Ok(out)
+}
+
+/// `kernelCarriesWholeJournal(pollResponse: Buffer): boolean`
+///
+/// Whether a recorded activation carries its run's whole journal, rather
+/// than only the entries after those its worker held: only a whole one is a
+/// history a replay can start from. Throws for bytes that are not a recorded
+/// activation.
+pub fn kernel_carries_whole_journal(mut cx: FunctionContext) -> JsResult<JsBoolean> {
+    let recorded = cx.argument::<JsBuffer>(0)?.as_slice(&cx).to_vec();
+    match encoded::carries_whole_journal(&recorded) {
+        Ok(whole) => Ok(cx.boolean(whole)),
         Err(e) => cx.throw_error(e.to_string()),
     }
 }
