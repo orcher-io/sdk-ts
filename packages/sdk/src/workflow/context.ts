@@ -21,6 +21,7 @@ import { EventManager, EventHelpers, type SendEventCommand } from './events';
 import { QueryManager, QueryHandler, QueryOptions, QueryHelpers } from './query';
 import { ChildWorkflowHandle, ChildWorkflowFailedError } from './child-handle';
 import type { TaskReference } from '../di/types';
+import { checkPriority } from '../di/priority';
 import { Duration, ParentClosePolicy } from './types';
 import type { RetryPolicy, ChildWorkflowOptions, RestartFreshOptions } from './types';
 import { WorkflowError, TASK_FAILED_SENTINEL_KEY } from '../errors';
@@ -120,6 +121,10 @@ export interface TaskExecuteOptions {
    * Omitted means it waits as long as it needs to. `timeout` covers only the
    * run itself, so the queue wait is limited separately by this option. */
   queueTimeout?: DurationInput;
+  /** Dispatch priority among the queue's waiting tasks; higher starts first.
+   * Omitted, the priority declared on `task({ priority })` or
+   * `@Task({ priority })` applies; with neither, 0. */
+  priority?: number;
 }
 
 /**
@@ -139,6 +144,8 @@ export interface ScheduleTaskCommand extends WorkflowCommand {
   /** How long the task may wait in its queue before a worker starts it, in
    * milliseconds. Omitted means no queue limit. */
   queueTimeoutMs?: number;
+  /** Dispatch priority; higher starts first. Omitted means 0. */
+  priority?: number;
   retryPolicy?: RetryPolicy;
 }
 
@@ -619,6 +626,11 @@ export class WorkflowContext {
     }
     if (options?.queueTimeout !== undefined) {
       command.queueTimeoutMs = durationToMillis(options.queueTimeout);
+    }
+    // Priority takes the same precedence as the timeouts, then 0.
+    const priority = checkPriority(options?.priority ?? taskRef.priority);
+    if (priority !== undefined) {
+      command.priority = priority;
     }
 
     // Send the task's declared retry policy to the engine. Tasks that declare none use the

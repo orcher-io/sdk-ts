@@ -8,6 +8,7 @@
  */
 
 import { GlobalRegistry } from '../di/registry';
+import { checkPriority } from '../di/priority';
 import type {
   TaskDefinition,
   TaskMetadata,
@@ -64,7 +65,7 @@ import type {
 export function task<TInput, TOutput>(
   definition: TaskDefinition<TInput, TOutput>
 ): TaskReference<TInput, TOutput> {
-  const { name, execute, timeout, heartbeatTimeout, retryPolicy } = definition;
+  const { name, execute, timeout, heartbeatTimeout, priority, retryPolicy } = definition;
 
   if (!name || typeof name !== 'string' || name.trim().length === 0) {
     throw new Error('task() requires a non-empty name');
@@ -102,6 +103,7 @@ export function task<TInput, TOutput>(
     methodName,
     timeout,
     heartbeatTimeout,
+    priority: checkPriority(priority),
     retryPolicy,
   };
   registry.registerTask(name, taskMetadata);
@@ -118,6 +120,7 @@ export function task<TInput, TOutput>(
     // Read by `executeTask` from the reference too; without it a declared
     // heartbeat timeout was accepted and the task ran unsupervised.
     heartbeatTimeout: taskMetadata.heartbeatTimeout,
+    priority: taskMetadata.priority,
   };
 
   return ref;

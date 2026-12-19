@@ -14,6 +14,7 @@ import 'reflect-metadata';
 import { GlobalRegistry } from '../registry';
 import type { TaskOptions, TaskMetadata, TaskReference, Type } from '../types';
 import { DecoratorError } from '../errors';
+import { checkPriority } from '../priority';
 
 /**
  * Marks a method as a task and registers it with the global registry.
@@ -26,8 +27,8 @@ import { DecoratorError } from '../errors';
  * reference by method name, while the runtime static lives under the task name, so the typed
  * key would point at nothing. The method name is the task name.
  *
- * @param options - Task options: `name`, `timeout` and `heartbeatTimeout` in milliseconds, and
- *   `retryPolicy`.
+ * @param options - Task options: `name`, `timeout` and `heartbeatTimeout` in milliseconds,
+ *   `priority`, and `retryPolicy`.
  * @returns A method decorator.
  * @throws DecoratorError if applied to a symbol-named property or a non-method, or if the
  *   class already has a static property with the task name.
@@ -137,6 +138,7 @@ export function Task(options: TaskOptions = {}): MethodDecorator {
       methodName,
       timeout: options.timeout,
       heartbeatTimeout: options.heartbeatTimeout,
+      priority: checkPriority(options.priority),
       retryPolicy: options.retryPolicy,
     };
 
@@ -158,6 +160,7 @@ export function Task(options: TaskOptions = {}): MethodDecorator {
       // `executeTask` receives.
       timeout: options.timeout,
       heartbeatTimeout: options.heartbeatTimeout,
+      priority: metadata.priority,
     };
 
     Object.defineProperty(handlerClass, staticPropertyName, {
