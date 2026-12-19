@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.5.25](https://github.com/orcher-io/sdk-ts/compare/v0.5.24...v0.5.25) (2026-12-19)
+
+
+### Features
+
+* guard a change to a workflow with ctx.patched(id) ([#117](https://github.com/orcher-io/sdk-ts/issues/117)) ([72dd71c](https://github.com/orcher-io/sdk-ts/commit/72dd71ca54a374f7e752bf6ee893034fea03ee64))
+* let a task call, task() or @Task() set its dispatch priority ([#116](https://github.com/orcher-io/sdk-ts/issues/116)) ([df0b305](https://github.com/orcher-io/sdk-ts/commit/df0b305f8b0608a19c4dca7ff8493549ef9241e7))
+* name the operation making an actor state write ([#110](https://github.com/orcher-io/sdk-ts/issues/110)) ([1000a3e](https://github.com/orcher-io/sdk-ts/commit/1000a3e3c76309f9c3fcb34d2dbd7e5f5049b7cf))
+* record each ctx.execute closure's result as soon as it finishes ([#113](https://github.com/orcher-io/sdk-ts/issues/113)) ([636a382](https://github.com/orcher-io/sdk-ts/commit/636a38247144a1bc84f88f9d5ee5695794fba435))
+* replayHistories checks workflow code against recorded runs ([#115](https://github.com/orcher-io/sdk-ts/issues/115)) ([0b2e24e](https://github.com/orcher-io/sdk-ts/commit/0b2e24ea87e5e6f7b0b0e6616bae31d787682295))
+* **worker:** live runs: hold a workflow's code between activations ([#119](https://github.com/orcher-io/sdk-ts/issues/119)) ([5d267d5](https://github.com/orcher-io/sdk-ts/commit/5d267d5df35ab09a438785d5271c91f2bda1b6f6))
+
+
+### Bug Fixes
+
+* **worker:** log a task's own error as its failure, not as a DI failure ([#121](https://github.com/orcher-io/sdk-ts/issues/121)) ([e44c521](https://github.com/orcher-io/sdk-ts/commit/e44c521869bdbfb6aacb5d8d6905bb1c1a64baff))
+
+
+### Performance
+
+* **worker:** cut per-step logging and promise round trips ([#118](https://github.com/orcher-io/sdk-ts/issues/118)) ([5920268](https://github.com/orcher-io/sdk-ts/commit/59202683dfa7e0b1927d4bd1f849ccc2a11233a1))
+
 ## [0.5.24](https://github.com/orcher-io/sdk-ts/compare/v0.5.23...v0.5.24) (2026-12-11)
 
 
