@@ -170,6 +170,7 @@ export { isDirectBindingsMode } from './core/native';
 
 export type {
   WorkerOptions,
+  PressureLimits,
   WorkerStats,
   WireMetrics,
   MethodStats,

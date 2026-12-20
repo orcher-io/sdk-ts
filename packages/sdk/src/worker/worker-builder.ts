@@ -8,7 +8,7 @@
 
 import type { DurationInput } from '../workflow/types';
 import { Worker } from './worker';
-import type { WorkerOptions } from './types';
+import type { PressureLimits, WorkerOptions } from './types';
 import { autoDiscover, type AutoDiscoverOptions, type AutoDiscoverResult } from './auto-discover';
 
 /**
@@ -167,6 +167,19 @@ export class WorkerBuilder {
    */
   maxLiveRuns(count: number): this {
     this.options.maxLiveRuns = count;
+    return this;
+  }
+
+  /**
+   * Stop claiming new work while the worker is over one of these limits:
+   * the event loop's delay, the process's memory or its share of the
+   * machine's CPU (see `WorkerOptions.pressureLimits`).
+   *
+   * @param limits - The limits; one left out is never reached
+   * @returns Builder instance for chaining
+   */
+  pressureLimits(limits: PressureLimits): this {
+    this.options.pressureLimits = limits;
     return this;
   }
 

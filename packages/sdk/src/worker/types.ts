@@ -6,6 +6,9 @@
 
 import type { DurationInput } from '../workflow/types';
 import type { ReachedStep } from '../workflow/context';
+import type { PressureLimits } from '../core/types';
+
+export type { PressureLimits };
 
 /**
  * A workflow registration accepted by `WorkerOptions.workflows`.
@@ -272,6 +275,17 @@ export interface WorkerOptions {
    * @default 0
    */
   maxLiveRuns?: number;
+
+  /**
+   * The limits over which the worker stops claiming new work: how late the
+   * event loop runs, the process's memory and its share of the machine's
+   * CPU. sdk-core samples the process; the worker measures its event loop
+   * every second and reports it. Work in hand goes on, and claiming resumes
+   * once every signal is back under 80% of its limit.
+   *
+   * @default no limit
+   */
+  pressureLimits?: PressureLimits;
 }
 
 /**

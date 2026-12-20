@@ -36,6 +36,20 @@ export interface NativeHostHandle {
 export type NativeServiceHandle = NativeHostHandle;
 
 /**
+ * The limits over which a worker stops claiming new work. Work in hand goes
+ * on, and claiming resumes once every signal is back under 80% of its
+ * limit. A limit left out is never reached.
+ */
+export interface PressureLimits {
+  /** How late the event loop may run, in milliseconds. The worker measures it every second. */
+  maxLoopDelayMs?: number;
+  /** How much memory the process may hold, in bytes. */
+  maxMemoryBytes?: number;
+  /** How much of the machine's CPU the process may use, from 0 to 1. */
+  maxCpu?: number;
+}
+
+/**
  * A worker's configuration as `hostStart` reads it. Every option left out
  * keeps the worker host's default.
  */
@@ -63,6 +77,8 @@ export interface HostConfig {
   shutdownGraceMs?: number;
   /** How many runs' code the worker holds between activations; 0, none. */
   maxLiveRuns?: number;
+  /** The limits over which the worker claims no new work. */
+  pressureLimits?: PressureLimits;
   sdkName?: string;
   sdkVersion?: string;
   /** `gzip`, to compress every payload. */
@@ -674,6 +690,12 @@ export interface NativeModule {
    * one.
    */
   hostReleaseRun(host: NativeHostHandle, runId: string): void;
+
+  /**
+   * How loaded the event loop is, an encoded `Pressure`: with a loop delay
+   * limit set, the worker claims no new work while a report is over it.
+   */
+  hostReportPressure(host: NativeHostHandle, pressure: Uint8Array): void;
 
   /** The next task, an encoded `TaskAssignment`. */
   hostNextTask(host: NativeHostHandle): Promise<Uint8Array | null>;

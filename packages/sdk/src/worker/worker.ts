@@ -70,6 +70,7 @@ import {
   RunActivationResult,
 } from '../core/generated/kernel';
 import { LiveRuns, resolveMaxLiveRuns, type HeldRun } from './live-runs';
+import { REPORT_EVERY_MS, checkedPressureLimits, reportPressure } from './pressure';
 import {
   ActorOperation as HostActorOperation,
   ActorResult,
@@ -191,11 +192,18 @@ export class Worker {
       | 'compression'
       | 'heartbeatInterval'
       | 'maxLiveRuns'
+      | 'pressureLimits'
     >
   > &
     Pick<
       WorkerOptions,
-      'versionId' | 'binaryChecksum' | 'organizationId' | 'apiKey' | 'tls' | 'compression'
+      | 'versionId'
+      | 'binaryChecksum'
+      | 'organizationId'
+      | 'apiKey'
+      | 'tls'
+      | 'compression'
+      | 'pressureLimits'
     > & {
       workflows: WorkflowDefinition[];
       tasks: TaskDefinition[];
@@ -209,6 +217,8 @@ export class Worker {
   private client: Client | null = null;
   /** The running worker host, from `run()` until `shutdown()`. */
   private host: NativeHostHandle | null = null;
+  /** Stops reporting the event loop's pressure to the host, while it does. */
+  private stopPressureReports: (() => void) | null = null;
   /** The host's measurements as it stopped, kept for `wireMetrics()`. */
   private finalWireMetrics: WireMetrics | null = null;
   /** The loops pulling work from the host; they end once it has stopped. */
@@ -307,6 +317,7 @@ export class Worker {
       tls: tlsForUrl(options.serverUrl, options.tls),
       compression: checkedCompression(options.compression, invalidOption),
       encryption: PayloadEncryption.from(options.encryption, invalidOption),
+      pressureLimits: checkedPressureLimits(options.pressureLimits, invalidOption),
       maxConcurrentActorOperations: options.maxConcurrentActorOperations ?? 100,
       actorPollerCount: options.actorPollerCount ?? 2,
     };
@@ -564,6 +575,15 @@ export class Worker {
         JSON.stringify(this.hostRegistrations())
       );
       this.host = host;
+      // The event loop's own signal, when sdk-core is to stop claiming work
+      // by it: the process's CPU and memory it samples itself.
+      if (this.options.pressureLimits?.maxLoopDelayMs !== undefined) {
+        this.stopPressureReports = reportPressure(
+          (pressure) => getNativeModule().hostReportPressure(host, pressure),
+          REPORT_EVERY_MS,
+          (error) => this.logger.warn("Could not report the event loop's pressure", error)
+        );
+      }
       this.startPullLoops(host);
 
       this.state = WorkerState.RUNNING;
@@ -877,6 +897,7 @@ export class Worker {
       actorPollers: o.actorPollerCount,
       shutdownGraceMs: durationToMillis(o.shutdownGraceTime),
       maxLiveRuns: this.liveRuns?.maxRuns ?? 0,
+      pressureLimits: o.pressureLimits,
       sdkName: 'typescript',
       sdkVersion: SDK_VERSION,
       compression: o.compression,
@@ -1517,6 +1538,8 @@ export class Worker {
       // Drains: the host stops claiming, gives running work its grace, hands
       // back the activations still unanswered, and deregisters. Every pull
       // then resolves null, which ends the pull loops.
+      this.stopPressureReports?.();
+      this.stopPressureReports = null;
       const host = this.host;
       if (host) {
         await getNativeModule().hostShutdown(host);
