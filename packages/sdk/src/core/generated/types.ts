@@ -1896,6 +1896,122 @@ export interface Command {
     };
 }
 // ============================================================================
+// Release checks
+// ============================================================================
+
+/**
+ * ReplayVerdict is what replaying a run's history on a release's code found:
+ * whether that code can take the run over.
+ *
+ * @generated from protobuf message orcher.v1.ReplayVerdict
+ */
+export interface ReplayVerdict {
+    /**
+     * @generated from protobuf oneof: outcome
+     */
+    outcome: {
+        oneofKind: "replays";
+        /**
+         * The code replays the whole history.
+         *
+         * @generated from protobuf field: orcher.v1.ReplayClean replays = 1
+         */
+        replays: ReplayClean;
+    } | {
+        oneofKind: "diverged";
+        /**
+         * The code disagrees with the history: the run cannot move to this
+         * release.
+         *
+         * @generated from protobuf field: orcher.v1.ReplayDiverged diverged = 2
+         */
+        diverged: ReplayDiverged;
+    } | {
+        oneofKind: "failed";
+        /**
+         * The replay could not be judged: the code failed or could not be run
+         * inside the recorded history (for example, the release does not
+         * register the run's workflow type). The run cannot move on this verdict.
+         *
+         * @generated from protobuf field: orcher.v1.ReplayFailed failed = 3
+         */
+        failed: ReplayFailed;
+    } | {
+        oneofKind: undefined;
+    };
+}
+/**
+ * ReplayClean is a replay that agrees with the whole history.
+ *
+ * @generated from protobuf message orcher.v1.ReplayClean
+ */
+export interface ReplayClean {
+    /**
+     * The patch ids whose `patched` call answered false for this run: it moves
+     * and keeps their old branches.
+     *
+     * @generated from protobuf field: repeated string old_branch_patches = 1
+     */
+    oldBranchPatches: string[];
+}
+/**
+ * ReplayDiverged is the first call where the code disagrees with history,
+ * as the kernel reports a determinism violation.
+ *
+ * @generated from protobuf message orcher.v1.ReplayDiverged
+ */
+export interface ReplayDiverged {
+    /**
+     * What differs, as the kernel names it: for example "task type", "timer
+     * duration", "order of steps" or "steps reached"; "non-determinism" when
+     * the SDK reported the disagreement itself.
+     *
+     * @generated from protobuf field: string kind = 1
+     */
+    kind: string;
+    /**
+     * The step the disagreement is at, when it is at one.
+     *
+     * @generated from protobuf field: string step_id = 2
+     */
+    stepId: string;
+    /**
+     * The journal entry the disagreement was found at; 0 when not known.
+     *
+     * @generated from protobuf field: int64 entry_id = 3
+     */
+    entryId: string;
+    /**
+     * Human-readable description.
+     *
+     * @generated from protobuf field: string description = 4
+     */
+    description: string;
+    /**
+     * What history recorded and what the code issued, where they apply.
+     *
+     * @generated from protobuf field: string expected = 5
+     */
+    expected: string;
+    /**
+     * @generated from protobuf field: string actual = 6
+     */
+    actual: string;
+}
+/**
+ * ReplayFailed is a replay that could not be judged.
+ *
+ * @generated from protobuf message orcher.v1.ReplayFailed
+ */
+export interface ReplayFailed {
+    /**
+     * Why, for a person to read.
+     *
+     * @generated from protobuf field: string message = 1
+     */
+    message: string;
+}
+// ============================================================================
 // Workflow Status
 // ============================================================================
 
@@ -7172,3 +7288,254 @@ class Command$Type extends MessageType<Command> {
  * @generated MessageType for protobuf message orcher.v1.Command
  */
 export const Command = new Command$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ReplayVerdict$Type extends MessageType<ReplayVerdict> {
+    constructor() {
+        super("orcher.v1.ReplayVerdict", [
+            { no: 1, name: "replays", kind: "message", oneof: "outcome", T: () => ReplayClean },
+            { no: 2, name: "diverged", kind: "message", oneof: "outcome", T: () => ReplayDiverged },
+            { no: 3, name: "failed", kind: "message", oneof: "outcome", T: () => ReplayFailed }
+        ]);
+    }
+    override create(value?: PartialMessage<ReplayVerdict>): ReplayVerdict {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.outcome = { oneofKind: undefined };
+        if (value !== undefined)
+            reflectionMergePartial<ReplayVerdict>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ReplayVerdict): ReplayVerdict {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* orcher.v1.ReplayClean replays */ 1:
+                    message.outcome = {
+                        oneofKind: "replays",
+                        replays: ReplayClean.internalBinaryRead(reader, reader.uint32(), options, (message.outcome as any).replays)
+                    };
+                    break;
+                case /* orcher.v1.ReplayDiverged diverged */ 2:
+                    message.outcome = {
+                        oneofKind: "diverged",
+                        diverged: ReplayDiverged.internalBinaryRead(reader, reader.uint32(), options, (message.outcome as any).diverged)
+                    };
+                    break;
+                case /* orcher.v1.ReplayFailed failed */ 3:
+                    message.outcome = {
+                        oneofKind: "failed",
+                        failed: ReplayFailed.internalBinaryRead(reader, reader.uint32(), options, (message.outcome as any).failed)
+                    };
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ReplayVerdict, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* orcher.v1.ReplayClean replays = 1; */
+        if (message.outcome.oneofKind === "replays")
+            ReplayClean.internalBinaryWrite(message.outcome.replays, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.v1.ReplayDiverged diverged = 2; */
+        if (message.outcome.oneofKind === "diverged")
+            ReplayDiverged.internalBinaryWrite(message.outcome.diverged, writer.tag(2, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.v1.ReplayFailed failed = 3; */
+        if (message.outcome.oneofKind === "failed")
+            ReplayFailed.internalBinaryWrite(message.outcome.failed, writer.tag(3, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.ReplayVerdict
+ */
+export const ReplayVerdict = new ReplayVerdict$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ReplayClean$Type extends MessageType<ReplayClean> {
+    constructor() {
+        super("orcher.v1.ReplayClean", [
+            { no: 1, name: "old_branch_patches", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<ReplayClean>): ReplayClean {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.oldBranchPatches = [];
+        if (value !== undefined)
+            reflectionMergePartial<ReplayClean>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ReplayClean): ReplayClean {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated string old_branch_patches */ 1:
+                    message.oldBranchPatches.push(reader.string());
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ReplayClean, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated string old_branch_patches = 1; */
+        for (let i = 0; i < message.oldBranchPatches.length; i++)
+            writer.tag(1, WireType.LengthDelimited).string(message.oldBranchPatches[i]);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.ReplayClean
+ */
+export const ReplayClean = new ReplayClean$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ReplayDiverged$Type extends MessageType<ReplayDiverged> {
+    constructor() {
+        super("orcher.v1.ReplayDiverged", [
+            { no: 1, name: "kind", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "step_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "entry_id", kind: "scalar", T: 3 /*ScalarType.INT64*/ },
+            { no: 4, name: "description", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "expected", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "actual", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<ReplayDiverged>): ReplayDiverged {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.kind = "";
+        message.stepId = "";
+        message.entryId = "0";
+        message.description = "";
+        message.expected = "";
+        message.actual = "";
+        if (value !== undefined)
+            reflectionMergePartial<ReplayDiverged>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ReplayDiverged): ReplayDiverged {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string kind */ 1:
+                    message.kind = reader.string();
+                    break;
+                case /* string step_id */ 2:
+                    message.stepId = reader.string();
+                    break;
+                case /* int64 entry_id */ 3:
+                    message.entryId = reader.int64().toString();
+                    break;
+                case /* string description */ 4:
+                    message.description = reader.string();
+                    break;
+                case /* string expected */ 5:
+                    message.expected = reader.string();
+                    break;
+                case /* string actual */ 6:
+                    message.actual = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ReplayDiverged, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string kind = 1; */
+        if (message.kind !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.kind);
+        /* string step_id = 2; */
+        if (message.stepId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.stepId);
+        /* int64 entry_id = 3; */
+        if (message.entryId !== "0")
+            writer.tag(3, WireType.Varint).int64(message.entryId);
+        /* string description = 4; */
+        if (message.description !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.description);
+        /* string expected = 5; */
+        if (message.expected !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.expected);
+        /* string actual = 6; */
+        if (message.actual !== "")
+            writer.tag(6, WireType.LengthDelimited).string(message.actual);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.ReplayDiverged
+ */
+export const ReplayDiverged = new ReplayDiverged$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ReplayFailed$Type extends MessageType<ReplayFailed> {
+    constructor() {
+        super("orcher.v1.ReplayFailed", [
+            { no: 1, name: "message", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<ReplayFailed>): ReplayFailed {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.message = "";
+        if (value !== undefined)
+            reflectionMergePartial<ReplayFailed>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ReplayFailed): ReplayFailed {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string message */ 1:
+                    message.message = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ReplayFailed, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string message = 1; */
+        if (message.message !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.message);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.ReplayFailed
+ */
+export const ReplayFailed = new ReplayFailed$Type();

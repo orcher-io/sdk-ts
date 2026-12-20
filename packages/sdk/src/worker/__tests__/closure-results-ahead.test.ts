@@ -62,6 +62,8 @@ const activation: RunActivation = {
   continues: false,
   resumesAfter: '0',
   mode: 0,
+  hold: false,
+  releaseRuns: [],
 };
 
 function worker(): Worker {

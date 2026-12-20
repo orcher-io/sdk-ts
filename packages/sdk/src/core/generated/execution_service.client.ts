@@ -5,6 +5,8 @@
 import type { RpcTransport } from "@protobuf-ts/runtime-rpc";
 import type { ServiceInfo } from "@protobuf-ts/runtime-rpc";
 import { ExecutionService } from "./execution_service";
+import type { RecordReplayVerdictResponse } from "./execution_service";
+import type { RecordReplayVerdictRequest } from "./execution_service";
 import type { ShutdownWorkerResponse } from "./execution_service";
 import type { ShutdownWorkerRequest } from "./execution_service";
 import type { ReleaseWorkflowExecutionResponse } from "./execution_service";
@@ -195,6 +197,22 @@ export interface IExecutionServiceClient {
      * @generated from protobuf rpc: ShutdownWorker
      */
     shutdownWorker(input: ShutdownWorkerRequest, options?: RpcOptions): UnaryCall<ShutdownWorkerRequest, ShutdownWorkerResponse>;
+    /**
+     * RecordReplayVerdict answers a verify activation: whether the polling
+     * worker's code replays the run's history, as its kernel judged it. The
+     * server stores the verdict against the run, the release the worker
+     * declared on its poll (version_id) and the journal length the activation
+     * carried, for the release check that asked for it. Nothing is applied to
+     * the run.
+     *
+     * Sending it again for the same token is acknowledged and changes nothing.
+     * A token the server no longer holds (its lease ran out and the run was
+     * handed to another poll, or the check was cancelled) is acknowledged and
+     * the verdict dropped.
+     *
+     * @generated from protobuf rpc: RecordReplayVerdict
+     */
+    recordReplayVerdict(input: RecordReplayVerdictRequest, options?: RpcOptions): UnaryCall<RecordReplayVerdictRequest, RecordReplayVerdictResponse>;
 }
 /**
  * ExecutionService is the API services (execution runtimes) use to poll for
@@ -403,5 +421,24 @@ export class ExecutionServiceClient implements IExecutionServiceClient, ServiceI
     shutdownWorker(input: ShutdownWorkerRequest, options?: RpcOptions): UnaryCall<ShutdownWorkerRequest, ShutdownWorkerResponse> {
         const method = this.methods[15]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<ShutdownWorkerRequest, ShutdownWorkerResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * RecordReplayVerdict answers a verify activation: whether the polling
+     * worker's code replays the run's history, as its kernel judged it. The
+     * server stores the verdict against the run, the release the worker
+     * declared on its poll (version_id) and the journal length the activation
+     * carried, for the release check that asked for it. Nothing is applied to
+     * the run.
+     *
+     * Sending it again for the same token is acknowledged and changes nothing.
+     * A token the server no longer holds (its lease ran out and the run was
+     * handed to another poll, or the check was cancelled) is acknowledged and
+     * the verdict dropped.
+     *
+     * @generated from protobuf rpc: RecordReplayVerdict
+     */
+    recordReplayVerdict(input: RecordReplayVerdictRequest, options?: RpcOptions): UnaryCall<RecordReplayVerdictRequest, RecordReplayVerdictResponse> {
+        const method = this.methods[16]!, opt = this._transport.mergeOptions(options);
+        return stackIntercept<RecordReplayVerdictRequest, RecordReplayVerdictResponse>("unary", this._transport, method, opt, input);
     }
 }

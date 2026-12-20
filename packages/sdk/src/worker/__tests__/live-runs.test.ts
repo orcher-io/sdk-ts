@@ -41,6 +41,13 @@ const workflow = async (ctx: WorkflowContext) => {
   return results;
 };
 
+const heldRun = (runId: string) => ({
+  runId,
+  context: {} as WorkflowContext,
+  code: {},
+  lastSequence: 1,
+});
+
 describe('live runs', () => {
   it('sends the engine what a full replay sends, activation by activation', async () => {
     const replayed = new FakeEngine();
@@ -199,23 +206,74 @@ describe('live runs', () => {
     expect(answers).toEqual([true]);
   });
 
-  it('drops the least recently activated run over the limit, and tells the host', () => {
-    const released: string[] = [];
-    const runs = new LiveRuns(2, (runId) => released.push(runId));
-    const held = (runId: string) => ({
-      runId,
-      context: {} as WorkflowContext,
-      code: {},
-      lastSequence: 1,
-    });
-    runs.keep(held('a'));
-    runs.keep(held('b'));
-    runs.keep(held('a'));
-    runs.keep(held('c'));
+  it('holds every run sdk-core says to, dropping none on its own', () => {
+    const runs = new LiveRuns(1);
+    runs.keep(heldRun('a'));
+    runs.keep(heldRun('b'));
 
-    expect(released).toEqual(['b']);
+    // sdk-core decides which runs are held: a cap below the active runs does
+    // not trade them away.
     expect(runs.size).toBe(2);
-    expect(runs.take('b')).toBeUndefined();
     expect(runs.take('a')?.runId).toBe('a');
+  });
+
+  it('drops the runs sdk-core releases', () => {
+    const runs = new LiveRuns(2);
+    runs.keep(heldRun('a'));
+    runs.keep(heldRun('b'));
+    runs.release(['a', 'c']);
+
+    expect(runs.size).toBe(1);
+    expect(runs.take('a')).toBeUndefined();
+    expect(runs.take('b')?.runId).toBe('b');
+  });
+
+  it('answers a continuation of a run sdk-core released RUN_NOT_HELD', async () => {
+    const worker = workerFor(async (ctx) => {
+      await ctx.executeTask(taskRef('charge'), 1);
+      return ctx.executeTask(taskRef('ship'), 2);
+    }, 16);
+    const engine = new FakeEngine();
+    const first = await worker.runActivation(engine.activation());
+    expect(first.outcome.oneofKind).toBe('commands');
+
+    // Another run's activation tells the worker to release this one.
+    const other = engine.activation();
+    await worker.runActivation({
+      ...other,
+      run: { ...other.run!, runId: 'other' },
+      releaseRuns: ['run-replay'],
+    });
+    const after = await worker.runActivation({
+      ...engine.activation(),
+      resolutions: [],
+      continues: true,
+      resumesAfter: '1',
+    });
+
+    expect(after.outcome.oneofKind === 'protocolError' && after.outcome.protocolError.kind).toBe(
+      ProtocolErrorKind.RUN_NOT_HELD
+    );
+  });
+
+  it('holds no run sdk-core does not say to hold', async () => {
+    const worker = workerFor(async (ctx) => {
+      await ctx.executeTask(taskRef('charge'), 1);
+      return ctx.executeTask(taskRef('ship'), 2);
+    }, 16);
+    const engine = new FakeEngine();
+    const first = await worker.runActivation({ ...engine.activation(), hold: false });
+    expect(first.outcome.oneofKind).toBe('commands');
+
+    const after = await worker.runActivation({
+      ...engine.activation(),
+      resolutions: [],
+      continues: true,
+      resumesAfter: '1',
+    });
+
+    expect(after.outcome.oneofKind === 'protocolError' && after.outcome.protocolError.kind).toBe(
+      ProtocolErrorKind.RUN_NOT_HELD
+    );
   });
 });

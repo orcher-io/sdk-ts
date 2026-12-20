@@ -263,8 +263,10 @@ export interface WorkerOptions {
    * A run the worker holds is sent only its new outcomes, and its code goes
    * on from where it waited instead of running again from the start: an
    * activation then costs what is new, not the whole history. Each held run
-   * keeps its code's state in memory; the least recently activated is
-   * dropped over the limit, and runs from the start on its next activation.
+   * keeps its code's state in memory. sdk-core decides which runs are held:
+   * with more runs active than the limit, the ones it holds stay held while
+   * they are active, and a held run gives its place to another only once
+   * idle for a minute. A run not held runs from the start.
    * Defaults to `ORCHER_MAX_LIVE_RUNS`, or 0, which holds none.
    *
    * @default 0

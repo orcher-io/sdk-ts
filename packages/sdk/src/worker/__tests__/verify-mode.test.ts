@@ -75,6 +75,8 @@ function loaded(steps: Record<string, unknown>, verify: boolean): WorkflowContex
     continues: false,
     resumesAfter: '0',
     mode: verify ? ActivationMode.VERIFY : ActivationMode.NORMAL,
+    hold: false,
+    releaseRuns: [],
   };
   return loadActivation(activation, 'default').context;
 }

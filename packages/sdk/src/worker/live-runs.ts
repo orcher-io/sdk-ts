@@ -7,7 +7,7 @@
  * activation grows with the run's history.
  *
  * With live runs, the worker holds the code of up to `maxLiveRuns` runs
- * where it waits. The run's next activation is a continuation carrying only
+ * where it waits, the runs sdk-core tells it to hold. The run's next activation is a continuation carrying only
  * the new outcomes: they are loaded into the run's context, every wait looks
  * again (`WorkflowContext.continueActivation`), and the code goes on from
  * where it stopped. The engine and sdk-core see what they would of a full
@@ -42,18 +42,20 @@ export interface HeldRun {
 }
 
 /**
- * The runs this worker holds, at most `maxRuns`, the least recently
- * activated dropped first. A dropped run's code is left where it waits: its
- * promises never settle, and it is collected.
+ * The runs this worker holds between activations.
+ *
+ * sdk-core decides which runs are held (`kernel_holds_live_runs`): an
+ * activation says whether to hold its run once it waits (`hold`), and names
+ * the runs to release (`releaseRuns`), whose places sdk-core gave to other
+ * runs. The worker drops no run on its own, so a cap below the number of
+ * active runs keeps the runs it holds rather than trading them away. A
+ * dropped run's code is left where it waits: its promises never settle, and
+ * it is collected.
  */
 export class LiveRuns {
   private readonly runs = new Map<string, HeldRun>();
 
-  constructor(
-    readonly maxRuns: number,
-    /** Tells sdk-core a run is no longer held, so it is next sent whole. */
-    private readonly release: (runId: string) => void
-  ) {}
+  constructor(readonly maxRuns: number) {}
 
   get size(): number {
     return this.runs.size;
@@ -66,14 +68,15 @@ export class LiveRuns {
     return run;
   }
 
-  /** Hold `run`, dropping the least recently activated run over the limit. */
+  /** Hold `run`. */
   keep(run: HeldRun): void {
-    this.runs.delete(run.runId);
     this.runs.set(run.runId, run);
-    while (this.runs.size > this.maxRuns) {
-      const oldest = this.runs.keys().next().value as string;
-      this.runs.delete(oldest);
-      this.release(oldest);
+  }
+
+  /** Drop the runs sdk-core released: their next activations come whole. */
+  release(runIds: readonly string[]): void {
+    for (const runId of runIds) {
+      this.runs.delete(runId);
     }
   }
 
