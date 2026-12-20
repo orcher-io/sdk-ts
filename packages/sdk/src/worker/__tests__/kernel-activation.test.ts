@@ -70,6 +70,8 @@ function activationOf(workflowType: string, resolutions: Resolution[]): RunActiv
     continues: false,
     resumesAfter: '0',
     mode: 0,
+    hold: false,
+    releaseRuns: [],
   };
 }
 

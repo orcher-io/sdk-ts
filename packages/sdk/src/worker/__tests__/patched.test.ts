@@ -80,6 +80,8 @@ function loaded(steps: Record<string, unknown>, patches: string[] = []): Workflo
     continues: false,
     resumesAfter: '0',
     mode: 0,
+    hold: false,
+    releaseRuns: [],
   };
   return loadActivation(activation, 'default').context;
 }
