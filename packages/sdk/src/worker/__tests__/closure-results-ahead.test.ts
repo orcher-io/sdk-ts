@@ -61,6 +61,7 @@ const activation: RunActivation = {
   recordedSteps: [],
   continues: false,
   resumesAfter: '0',
+  mode: 0,
 };
 
 function worker(): Worker {

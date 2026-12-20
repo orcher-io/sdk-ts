@@ -79,6 +79,7 @@ function loaded(steps: Record<string, unknown>, patches: string[] = []): Workflo
     recordedSteps: Object.keys(steps),
     continues: false,
     resumesAfter: '0',
+    mode: 0,
   };
   return loadActivation(activation, 'default').context;
 }

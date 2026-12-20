@@ -63,6 +63,7 @@ import {
   type LoadedActivation,
 } from './activation';
 import {
+  ActivationMode,
   FailureCode,
   ProtocolErrorKind,
   RunActivation,
@@ -1277,10 +1278,16 @@ export class Worker {
         loaded = continueActivation(activation, held.context);
         held.lastSequence = Math.max(held.lastSequence, lastSequence(activation));
       } else {
+        // A release check's activation replays the run under the code being
+        // checked, which need not be the code running it: it neither takes
+        // nor leaves the run's held code.
+        const verify = activation.mode === ActivationMode.VERIFY;
         // A run sent whole runs from the start: what was held of it is dropped.
-        this.liveRuns?.take(runId);
+        if (!verify) {
+          this.liveRuns?.take(runId);
+        }
         loaded = loadActivation(activation, this.options.namespace);
-        if (this.liveRuns !== undefined) {
+        if (this.liveRuns !== undefined && !verify) {
           loaded.context.holdBetweenActivations();
           held = {
             runId,

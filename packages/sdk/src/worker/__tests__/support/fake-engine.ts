@@ -171,6 +171,7 @@ export class FakeEngine {
       recordedSteps: [],
       continues: false,
       resumesAfter: '0',
+      mode: 0,
     };
   }
 

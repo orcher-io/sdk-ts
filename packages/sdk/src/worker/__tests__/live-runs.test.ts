@@ -6,11 +6,12 @@
 
 import { Duration } from '../../workflow/types';
 import type { WorkflowContext } from '../../workflow/context';
-import { ProtocolErrorKind, type RunActivation } from '../../core/generated/kernel';
+import { ActivationMode, ProtocolErrorKind, type RunActivation } from '../../core/generated/kernel';
 import { LiveRuns } from '../live-runs';
 import {
   FakeEngine,
   activation,
+  completion,
   runToCompletion,
   runner,
   taskRef,
@@ -70,6 +71,34 @@ describe('live runs', () => {
 
     expect(engine.continued).toEqual([false, true, true]);
     expect(done.commands.at(-1)?.what.oneofKind).toBe('completeRun');
+  });
+
+  it('leaves a held run as it was through a release check of it', async () => {
+    // A verify activation replays the run under the code being checked,
+    // which need not be the code running it: the run's held code stays, and
+    // goes on running the closures its history does not record.
+    let ran = 0;
+    const worker = workerFor(async (ctx) => {
+      const charged = await ctx.executeTask(taskRef('charge'), 1);
+      const picked = await ctx.execute('pick', async () => {
+        ran += 1;
+        return 7;
+      });
+      return [charged, picked];
+    }, 16);
+    const engine = new FakeEngine();
+    const first = await engine.answer(worker, engine.activation(), true);
+    if (first.outcome.oneofKind !== 'commands') throw new Error('no commands');
+    engine.apply(first.outcome.commands.commands);
+
+    await worker.runActivation({ ...engine.activation(), mode: ActivationMode.VERIFY });
+    expect(ran).toBe(0);
+    const done = await engine.answer(worker, engine.activation(), true);
+
+    expect(engine.continued.at(-1)).toBe(true);
+    expect(ran).toBe(1);
+    if (done.outcome.oneofKind !== 'commands') throw new Error('no commands');
+    expect((completion(done.outcome.commands.commands) as unknown[])[1]).toBe(7);
   });
 
   it('answers a continuation of a run it does not hold RUN_NOT_HELD', async () => {
