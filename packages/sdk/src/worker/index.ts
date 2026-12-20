@@ -23,6 +23,7 @@ export type { TaskExecutorOptions, TaskExecutorStats } from './task-executor';
 
 export type {
   WorkerOptions,
+  PressureLimits,
   WorkerStats,
   ShutdownOptions,
   WorkerIdentity,

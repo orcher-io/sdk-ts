@@ -27,7 +27,8 @@ use neon::types::buffer::TypedArray;
 use serde::Deserialize;
 
 use orcher_sdk_core::{
-    ActorHandler, EncodedHost, Host, HostConfig, Registrations, StateScope, TlsConfig,
+    ActorHandler, EncodedHost, Host, HostConfig, PressureLimits, Registrations, StateScope,
+    TlsConfig,
 };
 
 use crate::error_code::{tagged, tagged_as};
@@ -74,6 +75,8 @@ struct ConfigJson {
     /// How many runs' code the worker holds between activations; 0 or
     /// absent, none.
     max_live_runs: Option<usize>,
+    /// The limits over which the worker claims no new work; none, none.
+    pressure_limits: Option<PressureLimitsJson>,
     sdk_name: Option<String>,
     sdk_version: Option<String>,
     /// `gzip`, to compress every payload.
@@ -81,6 +84,31 @@ struct ConfigJson {
     /// The keys every payload is encrypted and decrypted with, as base64.
     /// Its debug output holds no key.
     encryption: Option<EncryptionJson>,
+}
+
+/// The limits over which the worker claims no new work (`worker/pressure`).
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PressureLimitsJson {
+    max_loop_delay_ms: Option<u64>,
+    max_memory_bytes: Option<u64>,
+    max_cpu: Option<f64>,
+}
+
+impl PressureLimitsJson {
+    fn into_limits(self) -> PressureLimits {
+        let mut limits = PressureLimits::new();
+        if let Some(ms) = self.max_loop_delay_ms {
+            limits = limits.with_max_loop_delay(Duration::from_millis(ms));
+        }
+        if let Some(bytes) = self.max_memory_bytes {
+            limits = limits.with_max_memory_bytes(bytes);
+        }
+        if let Some(share) = self.max_cpu {
+            limits = limits.with_max_cpu(share);
+        }
+        limits
+    }
 }
 
 /// TLS settings: the files to read, or none of them for TLS verified against
@@ -223,6 +251,11 @@ impl ConfigJson {
         if let Some(max_runs) = self.max_live_runs {
             config = config.with_live_runs(max_runs).with_kernel_held_live_runs();
         }
+        // Over any of these the worker claims no new work; the loop delay is
+        // what the worker reports (`worker/pressure`).
+        if let Some(limits) = self.pressure_limits {
+            config = config.with_pressure_limits(limits.into_limits());
+        }
         // The seal belongs to the connection, which every driver of the host
         // (workflows, tasks, actors and their state) is built from.
         let seal = SealSettings {
@@ -351,6 +384,20 @@ pub fn host_release_run(mut cx: FunctionContext) -> JsResult<JsUndefined> {
     let run_id = cx.argument::<JsString>(1)?.value(&mut cx);
     host.release_run(&run_id);
     Ok(cx.undefined())
+}
+
+/// `hostReportPressure(host, pressure: Buffer): void`
+///
+/// How loaded the event loop is, an encoded `Pressure`: with a loop delay
+/// limit set, the worker claims no new work while a report is over it. Never
+/// waits. Throws for bytes that are not one.
+pub fn host_report_pressure(mut cx: FunctionContext) -> JsResult<JsUndefined> {
+    let host = encoded_arg(&mut cx, 0)?;
+    let pressure = bytes_arg(&mut cx, 1)?;
+    match host.report_pressure(&pressure) {
+        Ok(()) => Ok(cx.undefined()),
+        Err(e) => cx.throw_error(format!("not a pressure report: {e}")),
+    }
 }
 
 /// `hostNextTask(host): Promise<Buffer | null>`
@@ -588,6 +635,7 @@ mod tests {
                 "maxSessions": 9,
                 "shutdownGraceMs": 2500,
                 "maxLiveRuns": 7,
+                "pressureLimits": { "maxLoopDelayMs": 250, "maxMemoryBytes": 1000, "maxCpu": 0.5 },
                 "sdkName": "typescript",
                 "sdkVersion": "1.2.3"
             }"#,
@@ -622,6 +670,13 @@ mod tests {
         assert_eq!(config.max_sessions, 9);
         assert_eq!(config.shutdown_grace, Duration::from_millis(2500));
         assert_eq!(config.max_live_runs, 7);
+        assert_eq!(
+            config.pressure_limits,
+            PressureLimits::new()
+                .with_max_loop_delay(Duration::from_millis(250))
+                .with_max_memory_bytes(1000)
+                .with_max_cpu(0.5)
+        );
         assert!(config.kernel_holds_live_runs);
         assert_eq!(
             (config.sdk_name.as_str(), config.sdk_version.as_str()),

@@ -36,6 +36,7 @@ export function fakeHostNative() {
     hostNextTask: jest.fn(pull),
     hostNextActorOperation: jest.fn(pull),
     hostWireMetrics: jest.fn(() => JSON.stringify(WIRE_METRICS)),
+    hostReportPressure: jest.fn((_host: unknown, _pressure: Uint8Array) => undefined),
     hostShutdown: jest.fn(async () => {
       const ended = pending;
       pending = [];
