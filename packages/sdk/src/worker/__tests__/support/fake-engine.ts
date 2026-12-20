@@ -172,6 +172,10 @@ export class FakeEngine {
       continues: false,
       resumesAfter: '0',
       mode: 0,
+      // sdk-core tells a worker with live runs to hold each run while it has
+      // a place for it, as it does here; a worker without them reads nothing.
+      hold: true,
+      releaseRuns: [],
     };
   }
 

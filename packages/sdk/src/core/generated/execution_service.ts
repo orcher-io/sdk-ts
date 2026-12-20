@@ -12,6 +12,7 @@ import { WireType } from "@protobuf-ts/runtime";
 import type { PartialMessage } from "@protobuf-ts/runtime";
 import { reflectionMergePartial } from "@protobuf-ts/runtime";
 import { MessageType } from "@protobuf-ts/runtime";
+import { ReplayVerdict } from "./types";
 import { RetryPolicy } from "./types";
 import { Failure } from "./types";
 import { Command } from "./types";
@@ -95,6 +96,17 @@ export interface PollWorkflowExecutionRequest {
      * @generated from protobuf field: bool history_cached = 11
      */
     historyCached: boolean;
+    /**
+     * This worker answers verify activations (see verify_token on the
+     * response) with RecordReplayVerdict: it replays the run's code against the
+     * history without running anything and sends the run nothing. Only a worker
+     * that declares a release (version_id) is sent them, and only for a release
+     * check of that release. False, the default and every worker from before
+     * it: it is sent no verify activations.
+     *
+     * @generated from protobuf field: bool verify_activations = 12
+     */
+    verifyActivations: boolean;
 }
 /**
  * PollWorkflowExecutionResponse contains workflow execution work.
@@ -262,6 +274,21 @@ export interface PollWorkflowExecutionResponse {
      * @generated from protobuf field: bool checkpoint_commands_accepted = 21
      */
     checkpointCommandsAccepted: boolean;
+    /**
+     * Set: this is a verify activation, sent for a release check to a poll
+     * with verify_activations. The run's code is replayed against its history
+     * and nothing is applied to the run: the worker answers only with
+     * RecordReplayVerdict, naming this token, and never with
+     * CompleteWorkflowExecution, FailWorkflowExecution or
+     * ReleaseWorkflowExecution. The activation names no claim (stream_entry_id
+     * is empty and claim_term unset), so the run's own release keeps serving it
+     * meanwhile; its journal is always whole (history_after_entry_id is 0), and
+     * it carries no queries or updates. A worker that keeps runs live between
+     * activations never keeps one it verified. Empty: an ordinary activation.
+     *
+     * @generated from protobuf field: string verify_token = 22
+     */
+    verifyToken: string;
 }
 /**
  * CompleteWorkflowExecutionRequest completes a workflow execution step.
@@ -352,6 +379,16 @@ export interface CompleteWorkflowExecutionRequest {
      * @generated from protobuf field: uint32 protocol_version = 13
      */
     protocolVersion: number;
+    /**
+     * How many of the tasks this step schedules the service can start at once,
+     * from its free task slots: the server hands back at most this many in
+     * eager_tasks, of those on the queue the run's activation came from, and
+     * leaves the rest to polls. 0 (unset), from every service before this
+     * field: none are handed back.
+     *
+     * @generated from protobuf field: uint32 eager_task_slots = 14
+     */
+    eagerTaskSlots: number;
 }
 /**
  * CompleteWorkflowExecutionResponse acknowledges completion and may hand back
@@ -1205,6 +1242,56 @@ export interface ReleaseWorkflowExecutionRequest {
 export interface ReleaseWorkflowExecutionResponse {
 }
 /**
+ * RecordReplayVerdictRequest answers a verify activation.
+ *
+ * @generated from protobuf message orcher.v1.RecordReplayVerdictRequest
+ */
+export interface RecordReplayVerdictRequest {
+    /**
+     * Namespace the worker polls.
+     *
+     * @generated from protobuf field: string namespace = 1
+     */
+    namespace: string;
+    /**
+     * Identity of the service, as it sent it on the poll.
+     *
+     * @generated from protobuf field: string identity = 2
+     */
+    identity: string;
+    /**
+     * The verify_token the activation carried, unchanged.
+     *
+     * @generated from protobuf field: string verify_token = 3
+     */
+    verifyToken: string;
+    /**
+     * The run's identifiers, as the activation carried them.
+     *
+     * @generated from protobuf field: string workflow_id = 4
+     */
+    workflowId: string;
+    /**
+     * @generated from protobuf field: string execution_id = 5
+     */
+    executionId: string;
+    /**
+     * What the replay found.
+     *
+     * @generated from protobuf field: orcher.v1.ReplayVerdict verdict = 6
+     */
+    verdict?: ReplayVerdict;
+}
+/**
+ * RecordReplayVerdictResponse acknowledges the verdict.
+ *
+ * Empty: a successful response is the acknowledgment.
+ *
+ * @generated from protobuf message orcher.v1.RecordReplayVerdictResponse
+ */
+export interface RecordReplayVerdictResponse {
+}
+/**
  * ShutdownWorkerRequest announces that a service is shutting down.
  *
  * @generated from protobuf message orcher.v1.ShutdownWorkerRequest
@@ -1471,7 +1558,8 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
             { no: 8, name: "version_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 9, name: "worker_instance_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 10, name: "supported_step_ids", kind: "enum", repeat: 1 /*RepeatType.PACKED*/, T: () => ["orcher.v1.StepIdScheme", StepIdScheme, "STEP_ID_SCHEME_"] },
-            { no: 11, name: "history_cached", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+            { no: 11, name: "history_cached", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 12, name: "verify_activations", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     override create(value?: PartialMessage<PollWorkflowExecutionRequest>): PollWorkflowExecutionRequest {
@@ -1483,6 +1571,7 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
         message.workerInstanceId = "";
         message.supportedStepIds = [];
         message.historyCached = false;
+        message.verifyActivations = false;
         if (value !== undefined)
             reflectionMergePartial<PollWorkflowExecutionRequest>(this, message, value!);
         return message;
@@ -1519,6 +1608,9 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
                     break;
                 case /* bool history_cached */ 11:
                     message.historyCached = reader.bool();
+                    break;
+                case /* bool verify_activations */ 12:
+                    message.verifyActivations = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1560,6 +1652,9 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
         /* bool history_cached = 11; */
         if (message.historyCached !== false)
             writer.tag(11, WireType.Varint).bool(message.historyCached);
+        /* bool verify_activations = 12; */
+        if (message.verifyActivations !== false)
+            writer.tag(12, WireType.Varint).bool(message.verifyActivations);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -1594,7 +1689,8 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
             { no: 18, name: "history_after_entry_id", kind: "scalar", T: 3 /*ScalarType.INT64*/ },
             { no: 19, name: "client_workflow_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 20, name: "claim_term", kind: "message", T: () => Duration },
-            { no: 21, name: "checkpoint_commands_accepted", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+            { no: 21, name: "checkpoint_commands_accepted", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 22, name: "verify_token", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<PollWorkflowExecutionResponse>): PollWorkflowExecutionResponse {
@@ -1617,6 +1713,7 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
         message.historyAfterEntryId = "0";
         message.clientWorkflowId = "";
         message.checkpointCommandsAccepted = false;
+        message.verifyToken = "";
         if (value !== undefined)
             reflectionMergePartial<PollWorkflowExecutionResponse>(this, message, value!);
         return message;
@@ -1688,6 +1785,9 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
                     break;
                 case /* bool checkpoint_commands_accepted */ 21:
                     message.checkpointCommandsAccepted = reader.bool();
+                    break;
+                case /* string verify_token */ 22:
+                    message.verifyToken = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1764,6 +1864,9 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
         /* bool checkpoint_commands_accepted = 21; */
         if (message.checkpointCommandsAccepted !== false)
             writer.tag(21, WireType.Varint).bool(message.checkpointCommandsAccepted);
+        /* string verify_token = 22; */
+        if (message.verifyToken !== "")
+            writer.tag(22, WireType.LengthDelimited).string(message.verifyToken);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -1790,7 +1893,8 @@ class CompleteWorkflowExecutionRequest$Type extends MessageType<CompleteWorkflow
             { no: 10, name: "stream_entry_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 11, name: "update_results", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => UpdateResult },
             { no: 12, name: "eager_task_capabilities", kind: "message", T: () => TaskCapabilities },
-            { no: 13, name: "protocol_version", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+            { no: 13, name: "protocol_version", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 14, name: "eager_task_slots", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
         ]);
     }
     override create(value?: PartialMessage<CompleteWorkflowExecutionRequest>): CompleteWorkflowExecutionRequest {
@@ -1807,6 +1911,7 @@ class CompleteWorkflowExecutionRequest$Type extends MessageType<CompleteWorkflow
         message.streamEntryId = "";
         message.updateResults = [];
         message.protocolVersion = 0;
+        message.eagerTaskSlots = 0;
         if (value !== undefined)
             reflectionMergePartial<CompleteWorkflowExecutionRequest>(this, message, value!);
         return message;
@@ -1854,6 +1959,9 @@ class CompleteWorkflowExecutionRequest$Type extends MessageType<CompleteWorkflow
                     break;
                 case /* uint32 protocol_version */ 13:
                     message.protocolVersion = reader.uint32();
+                    break;
+                case /* uint32 eager_task_slots */ 14:
+                    message.eagerTaskSlots = reader.uint32();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1906,6 +2014,9 @@ class CompleteWorkflowExecutionRequest$Type extends MessageType<CompleteWorkflow
         /* uint32 protocol_version = 13; */
         if (message.protocolVersion !== 0)
             writer.tag(13, WireType.Varint).uint32(message.protocolVersion);
+        /* uint32 eager_task_slots = 14; */
+        if (message.eagerTaskSlots !== 0)
+            writer.tag(14, WireType.Varint).uint32(message.eagerTaskSlots);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -3846,6 +3957,130 @@ class ReleaseWorkflowExecutionResponse$Type extends MessageType<ReleaseWorkflowE
  */
 export const ReleaseWorkflowExecutionResponse = new ReleaseWorkflowExecutionResponse$Type();
 // @generated message type with reflection information, may provide speed optimized methods
+class RecordReplayVerdictRequest$Type extends MessageType<RecordReplayVerdictRequest> {
+    constructor() {
+        super("orcher.v1.RecordReplayVerdictRequest", [
+            { no: 1, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "verify_token", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "workflow_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "verdict", kind: "message", T: () => ReplayVerdict }
+        ]);
+    }
+    override create(value?: PartialMessage<RecordReplayVerdictRequest>): RecordReplayVerdictRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.namespace = "";
+        message.identity = "";
+        message.verifyToken = "";
+        message.workflowId = "";
+        message.executionId = "";
+        if (value !== undefined)
+            reflectionMergePartial<RecordReplayVerdictRequest>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RecordReplayVerdictRequest): RecordReplayVerdictRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string namespace */ 1:
+                    message.namespace = reader.string();
+                    break;
+                case /* string identity */ 2:
+                    message.identity = reader.string();
+                    break;
+                case /* string verify_token */ 3:
+                    message.verifyToken = reader.string();
+                    break;
+                case /* string workflow_id */ 4:
+                    message.workflowId = reader.string();
+                    break;
+                case /* string execution_id */ 5:
+                    message.executionId = reader.string();
+                    break;
+                case /* orcher.v1.ReplayVerdict verdict */ 6:
+                    message.verdict = ReplayVerdict.internalBinaryRead(reader, reader.uint32(), options, message.verdict);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: RecordReplayVerdictRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string namespace = 1; */
+        if (message.namespace !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.namespace);
+        /* string identity = 2; */
+        if (message.identity !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.identity);
+        /* string verify_token = 3; */
+        if (message.verifyToken !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.verifyToken);
+        /* string workflow_id = 4; */
+        if (message.workflowId !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.workflowId);
+        /* string execution_id = 5; */
+        if (message.executionId !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.executionId);
+        /* orcher.v1.ReplayVerdict verdict = 6; */
+        if (message.verdict)
+            ReplayVerdict.internalBinaryWrite(message.verdict, writer.tag(6, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.RecordReplayVerdictRequest
+ */
+export const RecordReplayVerdictRequest = new RecordReplayVerdictRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class RecordReplayVerdictResponse$Type extends MessageType<RecordReplayVerdictResponse> {
+    constructor() {
+        super("orcher.v1.RecordReplayVerdictResponse", []);
+    }
+    override create(value?: PartialMessage<RecordReplayVerdictResponse>): RecordReplayVerdictResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        if (value !== undefined)
+            reflectionMergePartial<RecordReplayVerdictResponse>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RecordReplayVerdictResponse): RecordReplayVerdictResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: RecordReplayVerdictResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.RecordReplayVerdictResponse
+ */
+export const RecordReplayVerdictResponse = new RecordReplayVerdictResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
 class ShutdownWorkerRequest$Type extends MessageType<ShutdownWorkerRequest> {
     constructor() {
         super("orcher.v1.ShutdownWorkerRequest", [
@@ -4352,5 +4587,6 @@ export const ExecutionService = new ServiceType("orcher.v1.ExecutionService", [
     { name: "RespondQueryTask", options: {}, I: RespondQueryTaskRequest, O: RespondQueryTaskResponse },
     { name: "RespondUpdateTask", options: {}, I: RespondUpdateTaskRequest, O: RespondUpdateTaskResponse },
     { name: "ReleaseWorkflowExecution", options: {}, I: ReleaseWorkflowExecutionRequest, O: ReleaseWorkflowExecutionResponse },
-    { name: "ShutdownWorker", options: {}, I: ShutdownWorkerRequest, O: ShutdownWorkerResponse }
+    { name: "ShutdownWorker", options: {}, I: ShutdownWorkerRequest, O: ShutdownWorkerResponse },
+    { name: "RecordReplayVerdict", options: {}, I: RecordReplayVerdictRequest, O: RecordReplayVerdictResponse }
 ]);

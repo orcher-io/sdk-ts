@@ -311,14 +311,7 @@ export class Worker {
       actorPollerCount: options.actorPollerCount ?? 2,
     };
     const maxLiveRuns = resolveMaxLiveRuns(options.maxLiveRuns);
-    this.liveRuns =
-      maxLiveRuns > 0
-        ? new LiveRuns(maxLiveRuns, (runId) => {
-            if (this.host !== null) {
-              getNativeModule().hostReleaseRun(this.host, runId);
-            }
-          })
-        : undefined;
+    this.liveRuns = maxLiveRuns > 0 ? new LiveRuns(maxLiveRuns) : undefined;
 
     this.logger = this.options.logger;
     if (options.heartbeatInterval !== undefined) {
@@ -1262,6 +1255,9 @@ export class Worker {
     const runId = activation.run?.runId ?? '';
     let loaded: LoadedActivation;
     let held: HeldRun | undefined;
+    // sdk-core gave these runs' places to others: their next activations
+    // come whole.
+    this.liveRuns?.release(activation.releaseRuns);
     try {
       if (activation.continues) {
         // Only a run held where the kernel says it stopped goes on: any other
@@ -1287,7 +1283,7 @@ export class Worker {
           this.liveRuns?.take(runId);
         }
         loaded = loadActivation(activation, this.options.namespace);
-        if (this.liveRuns !== undefined && !verify) {
+        if (this.liveRuns !== undefined && activation.hold && !verify) {
           loaded.context.holdBetweenActivations();
           held = {
             runId,
@@ -1347,9 +1343,15 @@ export class Worker {
       const queries = this.answerQueries(loaded.queries, result.context);
       const updates = await this.answerUpdates(loaded.updates, result.context);
       const answer = answerActivation(activationId, result, queries, updates);
-      // Held on while its code waits on a step and the answer goes on with
-      // the run; a run that ended, failed, or could not be answered is not.
-      if (held !== undefined && (result as any).suspended === true && holdsOn(answer)) {
+      // Held on, as sdk-core says, while its code waits on a step and the
+      // answer goes on with the run; a run that ended, failed, or could not
+      // be answered is not.
+      if (
+        held !== undefined &&
+        activation.hold &&
+        (result as any).suspended === true &&
+        holdsOn(answer)
+      ) {
         this.liveRuns?.keep(held);
       }
       return answer;

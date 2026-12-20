@@ -109,6 +109,17 @@ export interface Capabilities {
      * @generated from protobuf field: bool verify_activations = 4
      */
     verifyActivations: boolean;
+    /**
+     * The SDK holds a run's code between activations only when the kernel
+     * says so (`RunActivation.hold`), and drops what the kernel releases
+     * (`RunActivation.release_runs`); it evicts nothing on its own. The kernel
+     * then decides which runs are held, up to `max_live_runs`, so the two never
+     * disagree about it. Unset: the SDK decides for itself, as before, and
+     * tells the kernel what it drops.
+     *
+     * @generated from protobuf field: bool kernel_holds_live_runs = 5
+     */
+    kernelHoldsLiveRuns: boolean;
 }
 /**
  * HelloAccepted is the kernel's answer to WorkerHello.
@@ -355,6 +366,26 @@ export interface RunActivation {
      * @generated from protobuf field: orcher.kernel.v1.ActivationMode mode = 9
      */
     mode: ActivationMode;
+    /**
+     * Keep the run's code suspended after answering, when the answer goes on
+     * with the run (no command in it ends the run): the kernel holds the run,
+     * and sends its next activation as a continuation. Unset: keep nothing of
+     * the run after answering; its next activation is a full one. Sent only to
+     * an SDK that set `Capabilities.kernel_holds_live_runs`; any other decides
+     * for itself and ignores it.
+     *
+     * @generated from protobuf field: bool hold = 10
+     */
+    hold: boolean;
+    /**
+     * Runs, by run id, whose code the SDK is to drop before it runs this
+     * activation: the kernel no longer holds them (to make room for another,
+     * or because they were idle), and sends each its next activation whole.
+     * Sent only to an SDK that set `Capabilities.kernel_holds_live_runs`.
+     *
+     * @generated from protobuf field: repeated string release_runs = 11
+     */
+    releaseRuns: string[];
 }
 /**
  * Resolution is one outcome the run observes, at one point in its history.
@@ -1820,7 +1851,8 @@ class Capabilities$Type extends MessageType<Capabilities> {
             { no: 1, name: "binary_payloads", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 2, name: "reports_pressure", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 3, name: "max_live_runs", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
-            { no: 4, name: "verify_activations", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+            { no: 4, name: "verify_activations", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 5, name: "kernel_holds_live_runs", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     override create(value?: PartialMessage<Capabilities>): Capabilities {
@@ -1829,6 +1861,7 @@ class Capabilities$Type extends MessageType<Capabilities> {
         message.reportsPressure = false;
         message.maxLiveRuns = 0;
         message.verifyActivations = false;
+        message.kernelHoldsLiveRuns = false;
         if (value !== undefined)
             reflectionMergePartial<Capabilities>(this, message, value!);
         return message;
@@ -1849,6 +1882,9 @@ class Capabilities$Type extends MessageType<Capabilities> {
                     break;
                 case /* bool verify_activations */ 4:
                     message.verifyActivations = reader.bool();
+                    break;
+                case /* bool kernel_holds_live_runs */ 5:
+                    message.kernelHoldsLiveRuns = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1874,6 +1910,9 @@ class Capabilities$Type extends MessageType<Capabilities> {
         /* bool verify_activations = 4; */
         if (message.verifyActivations !== false)
             writer.tag(4, WireType.Varint).bool(message.verifyActivations);
+        /* bool kernel_holds_live_runs = 5; */
+        if (message.kernelHoldsLiveRuns !== false)
+            writer.tag(5, WireType.Varint).bool(message.kernelHoldsLiveRuns);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2256,7 +2295,9 @@ class RunActivation$Type extends MessageType<RunActivation> {
             { no: 6, name: "recorded_steps", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ },
             { no: 7, name: "continues", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 8, name: "resumes_after", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
-            { no: 9, name: "mode", kind: "enum", T: () => ["orcher.kernel.v1.ActivationMode", ActivationMode, "ACTIVATION_MODE_"] }
+            { no: 9, name: "mode", kind: "enum", T: () => ["orcher.kernel.v1.ActivationMode", ActivationMode, "ACTIVATION_MODE_"] },
+            { no: 10, name: "hold", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 11, name: "release_runs", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<RunActivation>): RunActivation {
@@ -2269,6 +2310,8 @@ class RunActivation$Type extends MessageType<RunActivation> {
         message.continues = false;
         message.resumesAfter = "0";
         message.mode = 0;
+        message.hold = false;
+        message.releaseRuns = [];
         if (value !== undefined)
             reflectionMergePartial<RunActivation>(this, message, value!);
         return message;
@@ -2304,6 +2347,12 @@ class RunActivation$Type extends MessageType<RunActivation> {
                     break;
                 case /* orcher.kernel.v1.ActivationMode mode */ 9:
                     message.mode = reader.int32();
+                    break;
+                case /* bool hold */ 10:
+                    message.hold = reader.bool();
+                    break;
+                case /* repeated string release_runs */ 11:
+                    message.releaseRuns.push(reader.string());
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2344,6 +2393,12 @@ class RunActivation$Type extends MessageType<RunActivation> {
         /* orcher.kernel.v1.ActivationMode mode = 9; */
         if (message.mode !== 0)
             writer.tag(9, WireType.Varint).int32(message.mode);
+        /* bool hold = 10; */
+        if (message.hold !== false)
+            writer.tag(10, WireType.Varint).bool(message.hold);
+        /* repeated string release_runs = 11; */
+        for (let i = 0; i < message.releaseRuns.length; i++)
+            writer.tag(11, WireType.LengthDelimited).string(message.releaseRuns[i]);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

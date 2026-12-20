@@ -218,8 +218,10 @@ impl ConfigJson {
         }
         // The worker holds runs between activations, and answers a
         // continuation of one it no longer holds as such (`worker/live-runs`).
+        // It holds a run only when the activation says to and drops the runs
+        // it is told to release, so the kernel decides which runs are held.
         if let Some(max_runs) = self.max_live_runs {
-            config = config.with_live_runs(max_runs);
+            config = config.with_live_runs(max_runs).with_kernel_held_live_runs();
         }
         // The seal belongs to the connection, which every driver of the host
         // (workflows, tasks, actors and their state) is built from.
@@ -620,6 +622,7 @@ mod tests {
         assert_eq!(config.max_sessions, 9);
         assert_eq!(config.shutdown_grace, Duration::from_millis(2500));
         assert_eq!(config.max_live_runs, 7);
+        assert!(config.kernel_holds_live_runs);
         assert_eq!(
             (config.sdk_name.as_str(), config.sdk_version.as_str()),
             ("typescript", "1.2.3")
