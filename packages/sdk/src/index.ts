@@ -78,6 +78,8 @@ export type {
   ScheduleTaskCommand,
   StartTimerCommand,
   RecordStepResultCommand,
+  TaskExecuteOptions,
+  RateLimit,
 } from './workflow/context';
 
 // Child workflows: the handle startChildWorkflow returns, and the error its
@@ -140,6 +142,7 @@ export {
   WorkflowTerminatedError,
   WorkflowTimedOutError,
   TaskError,
+  RateLimitedError,
   WorkerError,
   SerializationError,
   ConfigurationError,

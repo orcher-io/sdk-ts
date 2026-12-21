@@ -32,6 +32,13 @@ export interface TaskExecution {
 
   /** Heartbeat timeout in milliseconds, if configured. */
   heartbeatTimeout?: number;
+
+  /** The provider rate limit the task runs under, as its workflow asked. */
+  rateLimit?: { key: string; cost: number };
+
+  /** Where the task records what it used against its rate limit, read by the
+   * worker once the task ends. @internal */
+  rateLimitUse?: { used: number };
 }
 
 /**
@@ -493,6 +500,38 @@ export class TaskContext {
    */
   heartbeatTimeout(): number | undefined {
     return this.execution.heartbeatTimeout;
+  }
+
+  /**
+   * The provider rate limit this task runs under, as its workflow asked with
+   * `rateLimit` on the call's options; `undefined` without one.
+   */
+  rateLimit(): { key: string; cost: number } | undefined {
+    return this.execution.rateLimit;
+  }
+
+  /**
+   * Record what this attempt actually used against its rate limit, such as
+   * the tokens a model call reported, whatever its result.
+   *
+   * The engine charged the limit's key the cost the workflow expected when
+   * the task started, and corrects it to this once the task ends. The last
+   * call wins; without one the expected cost stands. Does nothing for a task
+   * with no rate limit.
+   *
+   * @example
+   * ```typescript
+   * const reply = await openai.chat.completions.create(request);
+   * ctx.recordRateLimitUse(reply.usage?.total_tokens ?? 0);
+   * ```
+   */
+  recordRateLimitUse(used: number): void {
+    if (!Number.isSafeInteger(used) || used < 0) {
+      throw new TypeError(`The rate limit use must be a whole number of 0 or more, got ${used}`);
+    }
+    if (this.execution.rateLimitUse) {
+      this.execution.rateLimitUse.used = used;
+    }
   }
 
   /**

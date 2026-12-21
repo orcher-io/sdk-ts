@@ -25,7 +25,7 @@ import { isTaskHandler } from '../di/decorators/tasks';
 
 import { ActorExecutor } from './actor-executor';
 import type { ActorStateClient } from '../actor/context';
-import { WorkerError, describeTaskFailure } from './errors';
+import { WorkerError, describeTaskFailure, rateLimitedFor } from './errors';
 import { Semaphore } from './semaphore';
 import { WorkerBuilder } from './worker-builder';
 import { TaskExecutor, type TaskHeartbeatBinding } from './task-executor';
@@ -52,6 +52,7 @@ import type { ReachedStep } from '../workflow/context';
 import {
   answerActivation,
   continueActivation,
+  duration,
   lastSequence,
   loadActivation,
   RunNotHeld,
@@ -1029,11 +1030,17 @@ export class Worker {
   /** Run one task and report its outcome to the host. */
   private async handleTask(host: NativeHostHandle, bytes: Uint8Array): Promise<void> {
     const assignment = TaskAssignment.fromBinary(bytes);
-    const result = await this.runTask(host, assignment);
+    const rateLimitUse = { used: 0 };
+    const { result, rateLimitedForMs } = await this.runTask(host, assignment, rateLimitUse);
     try {
       await getNativeModule().hostCompleteTask(
         host,
-        TaskOutcome.toBinary({ token: assignment.token, result })
+        TaskOutcome.toBinary({
+          token: assignment.token,
+          result,
+          rateLimitUsedCost: String(rateLimitUse.used),
+          rateLimitedFor: rateLimitedForMs !== undefined ? duration(rateLimitedForMs) : undefined,
+        })
       );
     } catch (error) {
       this.logger.error(
@@ -1045,12 +1052,16 @@ export class Worker {
 
   /**
    * Run a task handler for an assignment: its value, or its failure with the
-   * error type and retryability the engine's retry decision reads. Never throws.
+   * error type and retryability the engine's retry decision reads, and the
+   * wait a provider asked for when it refused the call over its rate limit.
+   * What the task used against its rate limit lands in `rateLimitUse`. Never
+   * throws.
    */
   private async runTask(
     host: NativeHostHandle,
-    assignment: TaskAssignment
-  ): Promise<TaskOutcome['result']> {
+    assignment: TaskAssignment,
+    rateLimitUse: { used: number }
+  ): Promise<{ result: TaskOutcome['result']; rateLimitedForMs?: number }> {
     const failed = (message: string, errorType: string, nonRetryable: boolean) => ({
       oneofKind: 'failure' as const,
       failure: {
@@ -1065,7 +1076,9 @@ export class Worker {
     const taskDef = this.taskMap.get(assignment.taskType);
     if (!taskDef) {
       this.logger.error(`[Task] Task not registered: ${assignment.taskType}`);
-      return failed(`Task not registered: ${assignment.taskType}`, 'TaskExecutionError', false);
+      return {
+        result: failed(`Task not registered: ${assignment.taskType}`, 'TaskExecutionError', false),
+      };
     }
 
     const run = assignment.run;
@@ -1088,6 +1101,12 @@ export class Worker {
         // The heartbeat interval the engine will judge this task by, which
         // `ctx.heartbeatTimeout()` exposes so a handler can pace itself.
         heartbeatTimeoutMs: millis(assignment.heartbeatTimeout),
+        // The provider rate limit the task runs under, and where it records
+        // what it used.
+        rateLimit: assignment.rateLimit?.key
+          ? { key: assignment.rateLimit.key, cost: Number(assignment.rateLimit.cost) }
+          : undefined,
+        rateLimitUse,
       },
       cachedStepResults: [],
     };
@@ -1104,22 +1123,30 @@ export class Worker {
         // The task's own return value, not the execution envelope: it is what
         // the workflow receives.
         return {
-          oneofKind: 'value',
-          value: { data: encoder.encode(JSON.stringify(result.result ?? null)), metadata: {} },
+          result: {
+            oneofKind: 'value',
+            value: { data: encoder.encode(JSON.stringify(result.result ?? null)), metadata: {} },
+          },
         };
       }
       // A failing task is reported as a failure, not a completion: a completion
       // is journaled as completed, and replay never surfaces the failure.
-      return failed(
-        result.error?.message || 'Unknown error',
-        result.error?.type ?? 'TaskExecutionError',
-        result.error?.nonRetryable === true
-      );
+      return {
+        result: failed(
+          result.error?.message || 'Unknown error',
+          result.error?.type ?? 'TaskExecutionError',
+          result.error?.nonRetryable === true
+        ),
+        rateLimitedForMs: rateLimitedFor(result.error?.cause),
+      };
     } catch (error) {
       this.stats.errors++;
       this.logger.error(`[Task] Failed task: ${assignment.taskType}/${assignment.taskId}`, error);
       const failure = describeTaskFailure(error);
-      return failed(failure.message, failure.type, failure.nonRetryable);
+      return {
+        result: failed(failure.message, failure.type, failure.nonRetryable),
+        rateLimitedForMs: rateLimitedFor(error),
+      };
     } finally {
       this.stats.tasksInProgress--;
     }

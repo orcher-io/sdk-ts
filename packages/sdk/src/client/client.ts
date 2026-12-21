@@ -139,6 +139,11 @@ function startMessage(
         ? IdReusePolicy.UNSPECIFIED
         : ((IdReusePolicy as unknown as Record<string, IdReusePolicy>)[policy] ??
           IdReusePolicy.UNSPECIFIED),
+    // The engine's defaults: priority 0, and fairness by the caller's
+    // organization at weight 1.
+    priority: 0,
+    fairnessKey: '',
+    fairnessWeight: 0,
   };
 }
 
@@ -522,6 +527,8 @@ export class Client implements Disposable {
             operation,
             payload: payloadBytes,
             idempotencyKey: '',
+            // 0 runs the operation at the engine's default priority.
+            priority: 0,
           },
         }),
         'value'

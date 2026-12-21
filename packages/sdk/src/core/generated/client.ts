@@ -409,6 +409,27 @@ export interface StartWorkflow {
      * @generated from protobuf field: orcher.client.v1.IdReusePolicy id_reuse_policy = 10
      */
     idReusePolicy: IdReusePolicy;
+    /**
+     * Dispatch priority of the run, 0 (the lowest) to 100; higher first. Its
+     * tasks and children take it unless they set their own.
+     *
+     * @generated from protobuf field: uint32 priority = 11
+     */
+    priority: number;
+    /**
+     * The key the run's work is shared out by among keys competing for the
+     * same workers. Empty: the run's organization. Its tasks and children
+     * take it unless they set their own.
+     *
+     * @generated from protobuf field: string fairness_key = 12
+     */
+    fairnessKey: string;
+    /**
+     * The key's weight, above 0 and at most 1000. Unset (0): 1.
+     *
+     * @generated from protobuf field: float fairness_weight = 13
+     */
+    fairnessWeight: number;
 }
 /**
  * Started names the run a start began.
@@ -865,6 +886,12 @@ export interface InvokeActor {
      * @generated from protobuf field: string idempotency_key = 6
      */
     idempotencyKey: string;
+    /**
+     * Dispatch priority among operations waiting for workers; higher first.
+     *
+     * @generated from protobuf field: uint32 priority = 7
+     */
+    priority: number;
 }
 // ============================================================================
 // Namespaces
@@ -1912,7 +1939,10 @@ class StartWorkflow$Type extends MessageType<StartWorkflow> {
             { no: 7, name: "task_timeout", kind: "message", T: () => Duration },
             { no: 8, name: "cron_schedule", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 9, name: "retry_policy", kind: "message", T: () => RetryPolicy },
-            { no: 10, name: "id_reuse_policy", kind: "enum", T: () => ["orcher.client.v1.IdReusePolicy", IdReusePolicy, "ID_REUSE_POLICY_"] }
+            { no: 10, name: "id_reuse_policy", kind: "enum", T: () => ["orcher.client.v1.IdReusePolicy", IdReusePolicy, "ID_REUSE_POLICY_"] },
+            { no: 11, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 12, name: "fairness_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 13, name: "fairness_weight", kind: "scalar", T: 2 /*ScalarType.FLOAT*/ }
         ]);
     }
     override create(value?: PartialMessage<StartWorkflow>): StartWorkflow {
@@ -1923,6 +1953,9 @@ class StartWorkflow$Type extends MessageType<StartWorkflow> {
         message.input = new Uint8Array(0);
         message.cronSchedule = "";
         message.idReusePolicy = 0;
+        message.priority = 0;
+        message.fairnessKey = "";
+        message.fairnessWeight = 0;
         if (value !== undefined)
             reflectionMergePartial<StartWorkflow>(this, message, value!);
         return message;
@@ -1961,6 +1994,15 @@ class StartWorkflow$Type extends MessageType<StartWorkflow> {
                     break;
                 case /* orcher.client.v1.IdReusePolicy id_reuse_policy */ 10:
                     message.idReusePolicy = reader.int32();
+                    break;
+                case /* uint32 priority */ 11:
+                    message.priority = reader.uint32();
+                    break;
+                case /* string fairness_key */ 12:
+                    message.fairnessKey = reader.string();
+                    break;
+                case /* float fairness_weight */ 13:
+                    message.fairnessWeight = reader.float();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2004,6 +2046,15 @@ class StartWorkflow$Type extends MessageType<StartWorkflow> {
         /* orcher.client.v1.IdReusePolicy id_reuse_policy = 10; */
         if (message.idReusePolicy !== 0)
             writer.tag(10, WireType.Varint).int32(message.idReusePolicy);
+        /* uint32 priority = 11; */
+        if (message.priority !== 0)
+            writer.tag(11, WireType.Varint).uint32(message.priority);
+        /* string fairness_key = 12; */
+        if (message.fairnessKey !== "")
+            writer.tag(12, WireType.LengthDelimited).string(message.fairnessKey);
+        /* float fairness_weight = 13; */
+        if (message.fairnessWeight !== 0)
+            writer.tag(13, WireType.Bit32).float(message.fairnessWeight);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -3245,7 +3296,8 @@ class InvokeActor$Type extends MessageType<InvokeActor> {
             { no: 3, name: "operation", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "payload", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
             { no: 5, name: "operation_timeout", kind: "message", T: () => Duration },
-            { no: 6, name: "idempotency_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 6, name: "idempotency_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 7, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
         ]);
     }
     override create(value?: PartialMessage<InvokeActor>): InvokeActor {
@@ -3255,6 +3307,7 @@ class InvokeActor$Type extends MessageType<InvokeActor> {
         message.operation = "";
         message.payload = new Uint8Array(0);
         message.idempotencyKey = "";
+        message.priority = 0;
         if (value !== undefined)
             reflectionMergePartial<InvokeActor>(this, message, value!);
         return message;
@@ -3281,6 +3334,9 @@ class InvokeActor$Type extends MessageType<InvokeActor> {
                     break;
                 case /* string idempotency_key */ 6:
                     message.idempotencyKey = reader.string();
+                    break;
+                case /* uint32 priority */ 7:
+                    message.priority = reader.uint32();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -3312,6 +3368,9 @@ class InvokeActor$Type extends MessageType<InvokeActor> {
         /* string idempotency_key = 6; */
         if (message.idempotencyKey !== "")
             writer.tag(6, WireType.LengthDelimited).string(message.idempotencyKey);
+        /* uint32 priority = 7; */
+        if (message.priority !== 0)
+            writer.tag(7, WireType.Varint).uint32(message.priority);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

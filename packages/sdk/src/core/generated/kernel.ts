@@ -1044,6 +1044,33 @@ export interface RunTask {
      * @generated from protobuf field: uint32 cost = 10
      */
     cost: number;
+    /**
+     * The provider rate limit the task counts against. Unset: none.
+     *
+     * @generated from protobuf field: orcher.kernel.v1.RateLimit rate_limit = 11
+     */
+    rateLimit?: RateLimit;
+}
+/**
+ * RateLimit names the provider rate limit a task counts against, which a
+ * namespace limits in requests, tokens and tasks running at once.
+ *
+ * @generated from protobuf message orcher.kernel.v1.RateLimit
+ */
+export interface RateLimit {
+    /**
+     * The limit's key, such as "openai/gpt-4o". Empty: none.
+     *
+     * @generated from protobuf field: string key = 1
+     */
+    key: string;
+    /**
+     * The tokens the task is expected to use; 0 when not known. The task
+     * reports what it actually used, which corrects the count.
+     *
+     * @generated from protobuf field: uint64 cost = 2
+     */
+    cost: string;
 }
 /**
  * StartTimer starts a durable timer. Compared on its duration.
@@ -1136,11 +1163,23 @@ export interface StartChild {
         [key: string]: Payload;
     };
     /**
-     * Dispatch priority; higher first.
+     * Dispatch priority; higher first. 0: the parent's.
      *
      * @generated from protobuf field: uint32 priority = 10
      */
     priority: number;
+    /**
+     * The key the child's work is shared out by. Empty: the parent's.
+     *
+     * @generated from protobuf field: string fairness_key = 11
+     */
+    fairnessKey: string;
+    /**
+     * The key's weight, above 0 and at most 1000. 0: the parent's.
+     *
+     * @generated from protobuf field: float fairness_weight = 12
+     */
+    fairnessWeight: number;
 }
 /**
  * CancelChild asks a child run to cancel.
@@ -3565,7 +3604,8 @@ class RunTask$Type extends MessageType<RunTask> {
             { no: 7, name: "retry_policy", kind: "message", T: () => RetryPolicy },
             { no: 8, name: "headers", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "message", T: () => Payload } },
             { no: 9, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
-            { no: 10, name: "cost", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+            { no: 10, name: "cost", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 11, name: "rate_limit", kind: "message", T: () => RateLimit }
         ]);
     }
     override create(value?: PartialMessage<RunTask>): RunTask {
@@ -3614,6 +3654,9 @@ class RunTask$Type extends MessageType<RunTask> {
                     break;
                 case /* uint32 cost */ 10:
                     message.cost = reader.uint32();
+                    break;
+                case /* orcher.kernel.v1.RateLimit rate_limit */ 11:
+                    message.rateLimit = RateLimit.internalBinaryRead(reader, reader.uint32(), options, message.rateLimit);
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -3677,6 +3720,9 @@ class RunTask$Type extends MessageType<RunTask> {
         /* uint32 cost = 10; */
         if (message.cost !== 0)
             writer.tag(10, WireType.Varint).uint32(message.cost);
+        /* orcher.kernel.v1.RateLimit rate_limit = 11; */
+        if (message.rateLimit)
+            RateLimit.internalBinaryWrite(message.rateLimit, writer.tag(11, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -3687,6 +3733,61 @@ class RunTask$Type extends MessageType<RunTask> {
  * @generated MessageType for protobuf message orcher.kernel.v1.RunTask
  */
 export const RunTask = new RunTask$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class RateLimit$Type extends MessageType<RateLimit> {
+    constructor() {
+        super("orcher.kernel.v1.RateLimit", [
+            { no: 1, name: "key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "cost", kind: "scalar", T: 4 /*ScalarType.UINT64*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<RateLimit>): RateLimit {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.key = "";
+        message.cost = "0";
+        if (value !== undefined)
+            reflectionMergePartial<RateLimit>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RateLimit): RateLimit {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string key */ 1:
+                    message.key = reader.string();
+                    break;
+                case /* uint64 cost */ 2:
+                    message.cost = reader.uint64().toString();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: RateLimit, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string key = 1; */
+        if (message.key !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.key);
+        /* uint64 cost = 2; */
+        if (message.cost !== "0")
+            writer.tag(2, WireType.Varint).uint64(message.cost);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.kernel.v1.RateLimit
+ */
+export const RateLimit = new RateLimit$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class StartTimer$Type extends MessageType<StartTimer> {
     constructor() {
@@ -3793,7 +3894,9 @@ class StartChild$Type extends MessageType<StartChild> {
             { no: 7, name: "orphan_policy", kind: "enum", T: () => ["orcher.kernel.v1.OrphanPolicy", OrphanPolicy, "ORPHAN_POLICY_"] },
             { no: 8, name: "retry_policy", kind: "message", T: () => RetryPolicy },
             { no: 9, name: "headers", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "message", T: () => Payload } },
-            { no: 10, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+            { no: 10, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 11, name: "fairness_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 12, name: "fairness_weight", kind: "scalar", T: 2 /*ScalarType.FLOAT*/ }
         ]);
     }
     override create(value?: PartialMessage<StartChild>): StartChild {
@@ -3806,6 +3909,8 @@ class StartChild$Type extends MessageType<StartChild> {
         message.orphanPolicy = 0;
         message.headers = {};
         message.priority = 0;
+        message.fairnessKey = "";
+        message.fairnessWeight = 0;
         if (value !== undefined)
             reflectionMergePartial<StartChild>(this, message, value!);
         return message;
@@ -3844,6 +3949,12 @@ class StartChild$Type extends MessageType<StartChild> {
                     break;
                 case /* uint32 priority */ 10:
                     message.priority = reader.uint32();
+                    break;
+                case /* string fairness_key */ 11:
+                    message.fairnessKey = reader.string();
+                    break;
+                case /* float fairness_weight */ 12:
+                    message.fairnessWeight = reader.float();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -3907,6 +4018,12 @@ class StartChild$Type extends MessageType<StartChild> {
         /* uint32 priority = 10; */
         if (message.priority !== 0)
             writer.tag(10, WireType.Varint).uint32(message.priority);
+        /* string fairness_key = 11; */
+        if (message.fairnessKey !== "")
+            writer.tag(11, WireType.LengthDelimited).string(message.fairnessKey);
+        /* float fairness_weight = 12; */
+        if (message.fairnessWeight !== 0)
+            writer.tag(12, WireType.Bit32).float(message.fairnessWeight);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

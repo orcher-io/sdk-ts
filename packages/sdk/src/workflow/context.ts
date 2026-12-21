@@ -131,6 +131,25 @@ export interface TaskExecuteOptions {
    * Omitted, the priority declared on `task({ priority })` or
    * `@Task({ priority })` applies; with neither, 0. */
   priority?: number;
+  /** The provider rate limit the task runs under, such as a model provider's
+   * tokens per minute; omitted, none.
+   *
+   * The engine starts the task only when `key` has `cost` left, as the
+   * namespace settings `rate_limit.<key>.requests_per_minute`,
+   * `.tokens_per_minute` and `.max_in_flight` allow. Every task naming the
+   * same key shares it, across workflows and workers. The task can correct
+   * the cost with `ctx.recordRateLimitUse()` and report the provider's own
+   * refusal by throwing a `RateLimitedError`. */
+  rateLimit?: RateLimit;
+}
+
+/** A provider rate limit a task runs under; see `TaskExecuteOptions.rateLimit`. */
+export interface RateLimit {
+  /** The limit's key, as the namespace settings name it, such as `"openai"`. */
+  key: string;
+  /** What the task is expected to use: tokens for a tokens-per-minute limit.
+   * 0 counts as 1. */
+  cost: number;
 }
 
 /**
@@ -152,6 +171,8 @@ export interface ScheduleTaskCommand extends WorkflowCommand {
   queueTimeoutMs?: number;
   /** Dispatch priority; higher starts first. Omitted means 0. */
   priority?: number;
+  /** The provider rate limit the task runs under; omitted, none. */
+  rateLimit?: RateLimit;
   retryPolicy?: RetryPolicy;
 }
 
@@ -645,6 +666,10 @@ export class WorkflowContext {
     const priority = checkPriority(options?.priority ?? taskRef.priority);
     if (priority !== undefined) {
       command.priority = priority;
+    }
+    const rateLimit = checkRateLimit(options?.rateLimit);
+    if (rateLimit !== undefined) {
+      command.rateLimit = rateLimit;
     }
 
     // Send the task's declared retry policy to the engine. Tasks that declare none use the
@@ -2602,4 +2627,21 @@ function throwIfTaskFailed(taskType: string, cached: unknown, fallbackMessage: s
 function childTimeoutMillis(options?: ChildWorkflowOptions): number | undefined {
   if (options?.timeout !== undefined) return durationToMillis(options.timeout);
   return options?.executionTimeout;
+}
+
+/** A call's rate limit, checked: a key that is not empty and a whole,
+ * non-negative cost. */
+function checkRateLimit(rateLimit: RateLimit | undefined): RateLimit | undefined {
+  if (rateLimit === undefined) {
+    return undefined;
+  }
+  if (typeof rateLimit.key !== 'string' || rateLimit.key.trim() === '') {
+    throw new TypeError('rateLimit.key must name the limit');
+  }
+  if (!Number.isSafeInteger(rateLimit.cost) || rateLimit.cost < 0) {
+    throw new TypeError(
+      `rateLimit.cost must be a whole number of 0 or more, got ${rateLimit.cost}`
+    );
+  }
+  return { key: rateLimit.key, cost: rateLimit.cost };
 }

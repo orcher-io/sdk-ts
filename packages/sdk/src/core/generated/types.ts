@@ -107,6 +107,8 @@ export interface Payload {
      * - "binary/protobuf": Protobuf-encoded message
      * - "json/gzip": Gzip-compressed JSON
      * - "json/gzip/encrypted": AES-256-GCM encrypted, gzip-compressed JSON
+     * - "orcher/external": a reference to a payload stored with PayloadService
+     *   (see ExternalPayloadReference); data is empty
      *
      * With several codecs, encoding applies them in order:
      *   data → serialize (JSON) → compress (Gzip) → encrypt (AES)
@@ -1458,13 +1460,44 @@ export interface ScheduleTaskCommandAttributes {
         [key: string]: Uint8Array;
     };
     /**
-     * Dispatch priority among the queue's waiting tasks; higher first. 0, the
-     * default, is the lowest. An engine that does not order by priority
+     * Dispatch priority among the queue's waiting tasks; higher first. 0,
+     * unset, takes the workflow's own priority, which is 0, the lowest, for a
+     * run started without one. An engine that does not order by priority
      * ignores it.
      *
      * @generated from protobuf field: uint32 priority = 10
      */
     priority: number;
+    /**
+     * The limit this task counts against, such as a model provider's requests
+     * or tokens per minute, shared by every run of the namespace. Unset: the
+     * task counts against none. An engine that does not keep limits ignores it.
+     *
+     * @generated from protobuf field: orcher.v1.RateLimitUse rate_limit = 11
+     */
+    rateLimit?: RateLimitUse;
+}
+/**
+ * RateLimitUse names the limit a task counts against, and how much of it.
+ *
+ * @generated from protobuf message orcher.v1.RateLimitUse
+ */
+export interface RateLimitUse {
+    /**
+     * The limit's key, such as "openai/gpt-4o": the namespace's settings give
+     * each key its limits (requests and tokens per minute, tasks in flight).
+     *
+     * @generated from protobuf field: string key = 1
+     */
+    key: string;
+    /**
+     * How much of the key's token limit the task is expected to use, such as
+     * its prompt's tokens and its most output tokens. Every task also counts
+     * one request. 0: it counts no tokens until it reports what it used.
+     *
+     * @generated from protobuf field: uint64 cost = 2
+     */
+    cost: string;
 }
 /**
  * StartTimerCommandAttributes for starting a timer.
@@ -1642,6 +1675,25 @@ export interface StartChildWorkflowCommandAttributes {
     labels: {
         [key: string]: string;
     };
+    /**
+     * Dispatch priority of the child run; higher first. 0, unset, inherits
+     * the parent's priority.
+     *
+     * @generated from protobuf field: uint32 priority = 13
+     */
+    priority: number;
+    /**
+     * The key the child's work is shared out by. Empty: the parent's.
+     *
+     * @generated from protobuf field: string fairness_key = 14
+     */
+    fairnessKey: string;
+    /**
+     * The key's weight, above 0 and at most 1000. Unset (0): the parent's.
+     *
+     * @generated from protobuf field: float fairness_weight = 15
+     */
+    fairnessWeight: number;
 }
 /**
  * CancelChildWorkflowCommandAttributes for canceling a child workflow.
@@ -1997,6 +2049,53 @@ export interface ReplayDiverged {
      * @generated from protobuf field: string actual = 6
      */
     actual: string;
+}
+/**
+ * ActivationRefusal is a run that workers will not move on: their code does
+ * not replay its history, so each worker hands the activation back instead of
+ * failing the run. The run stays open, offered again with backoff, until a
+ * worker whose code replays the history takes it; the refusal is then
+ * cleared. Without it such a run looks like an idle RUNNING one.
+ *
+ * @generated from protobuf message orcher.v1.ActivationRefusal
+ */
+export interface ActivationRefusal {
+    /**
+     * Where the code first disagrees with the history, as the worker that last
+     * refused found it.
+     *
+     * @generated from protobuf field: orcher.v1.ReplayDiverged divergence = 1
+     */
+    divergence?: ReplayDiverged;
+    /**
+     * Refusals since the run last moved.
+     *
+     * @generated from protobuf field: uint32 attempts = 2
+     */
+    attempts: number;
+    /**
+     * The first and the latest of those refusals.
+     *
+     * @generated from protobuf field: google.protobuf.Timestamp first_refused_at = 3
+     */
+    firstRefusedAt?: Timestamp;
+    /**
+     * @generated from protobuf field: google.protobuf.Timestamp last_refused_at = 4
+     */
+    lastRefusedAt?: Timestamp;
+    /**
+     * The worker that last refused, as it identifies itself when it polls.
+     *
+     * @generated from protobuf field: string worker_identity = 5
+     */
+    workerIdentity: string;
+    /**
+     * The release that worker declared (its poll's version_id); empty when it
+     * declared none.
+     *
+     * @generated from protobuf field: string version_id = 6
+     */
+    versionId: string;
 }
 /**
  * ReplayFailed is a replay that could not be judged.
@@ -5916,7 +6015,8 @@ class ScheduleTaskCommandAttributes$Type extends MessageType<ScheduleTaskCommand
             { no: 7, name: "heartbeat_timeout", kind: "message", T: () => Duration },
             { no: 8, name: "retry_policy", kind: "message", T: () => RetryPolicy },
             { no: 9, name: "headers", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 12 /*ScalarType.BYTES*/ } },
-            { no: 10, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+            { no: 10, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 11, name: "rate_limit", kind: "message", T: () => RateLimitUse }
         ]);
     }
     override create(value?: PartialMessage<ScheduleTaskCommandAttributes>): ScheduleTaskCommandAttributes {
@@ -5965,6 +6065,9 @@ class ScheduleTaskCommandAttributes$Type extends MessageType<ScheduleTaskCommand
                     break;
                 case /* uint32 priority */ 10:
                     message.priority = reader.uint32();
+                    break;
+                case /* orcher.v1.RateLimitUse rate_limit */ 11:
+                    message.rateLimit = RateLimitUse.internalBinaryRead(reader, reader.uint32(), options, message.rateLimit);
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -6024,6 +6127,9 @@ class ScheduleTaskCommandAttributes$Type extends MessageType<ScheduleTaskCommand
         /* uint32 priority = 10; */
         if (message.priority !== 0)
             writer.tag(10, WireType.Varint).uint32(message.priority);
+        /* orcher.v1.RateLimitUse rate_limit = 11; */
+        if (message.rateLimit)
+            RateLimitUse.internalBinaryWrite(message.rateLimit, writer.tag(11, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -6034,6 +6140,61 @@ class ScheduleTaskCommandAttributes$Type extends MessageType<ScheduleTaskCommand
  * @generated MessageType for protobuf message orcher.v1.ScheduleTaskCommandAttributes
  */
 export const ScheduleTaskCommandAttributes = new ScheduleTaskCommandAttributes$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class RateLimitUse$Type extends MessageType<RateLimitUse> {
+    constructor() {
+        super("orcher.v1.RateLimitUse", [
+            { no: 1, name: "key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "cost", kind: "scalar", T: 4 /*ScalarType.UINT64*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<RateLimitUse>): RateLimitUse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.key = "";
+        message.cost = "0";
+        if (value !== undefined)
+            reflectionMergePartial<RateLimitUse>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RateLimitUse): RateLimitUse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string key */ 1:
+                    message.key = reader.string();
+                    break;
+                case /* uint64 cost */ 2:
+                    message.cost = reader.uint64().toString();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: RateLimitUse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string key = 1; */
+        if (message.key !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.key);
+        /* uint64 cost = 2; */
+        if (message.cost !== "0")
+            writer.tag(2, WireType.Varint).uint64(message.cost);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.RateLimitUse
+ */
+export const RateLimitUse = new RateLimitUse$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class StartTimerCommandAttributes$Type extends MessageType<StartTimerCommandAttributes> {
     constructor() {
@@ -6476,7 +6637,10 @@ class StartChildWorkflowCommandAttributes$Type extends MessageType<StartChildWor
             { no: 9, name: "retry_policy", kind: "message", T: () => RetryPolicy },
             { no: 10, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 11, name: "annotations", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
-            { no: 12, name: "labels", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } }
+            { no: 12, name: "labels", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
+            { no: 13, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 14, name: "fairness_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 15, name: "fairness_weight", kind: "scalar", T: 2 /*ScalarType.FLOAT*/ }
         ]);
     }
     override create(value?: PartialMessage<StartChildWorkflowCommandAttributes>): StartChildWorkflowCommandAttributes {
@@ -6489,6 +6653,9 @@ class StartChildWorkflowCommandAttributes$Type extends MessageType<StartChildWor
         message.namespace = "";
         message.annotations = {};
         message.labels = {};
+        message.priority = 0;
+        message.fairnessKey = "";
+        message.fairnessWeight = 0;
         if (value !== undefined)
             reflectionMergePartial<StartChildWorkflowCommandAttributes>(this, message, value!);
         return message;
@@ -6533,6 +6700,15 @@ class StartChildWorkflowCommandAttributes$Type extends MessageType<StartChildWor
                     break;
                 case /* map<string, string> labels */ 12:
                     this.binaryReadMap12(message.labels, reader, options);
+                    break;
+                case /* uint32 priority */ 13:
+                    message.priority = reader.uint32();
+                    break;
+                case /* string fairness_key */ 14:
+                    message.fairnessKey = reader.string();
+                    break;
+                case /* float fairness_weight */ 15:
+                    message.fairnessWeight = reader.float();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -6614,6 +6790,15 @@ class StartChildWorkflowCommandAttributes$Type extends MessageType<StartChildWor
         /* map<string, string> labels = 12; */
         for (let k of globalThis.Object.keys(message.labels))
             writer.tag(12, WireType.LengthDelimited).fork().tag(1, WireType.LengthDelimited).string(k).tag(2, WireType.LengthDelimited).string(message.labels[k]).join();
+        /* uint32 priority = 13; */
+        if (message.priority !== 0)
+            writer.tag(13, WireType.Varint).uint32(message.priority);
+        /* string fairness_key = 14; */
+        if (message.fairnessKey !== "")
+            writer.tag(14, WireType.LengthDelimited).string(message.fairnessKey);
+        /* float fairness_weight = 15; */
+        if (message.fairnessWeight !== 0)
+            writer.tag(15, WireType.Bit32).float(message.fairnessWeight);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -7492,6 +7677,90 @@ class ReplayDiverged$Type extends MessageType<ReplayDiverged> {
  * @generated MessageType for protobuf message orcher.v1.ReplayDiverged
  */
 export const ReplayDiverged = new ReplayDiverged$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ActivationRefusal$Type extends MessageType<ActivationRefusal> {
+    constructor() {
+        super("orcher.v1.ActivationRefusal", [
+            { no: 1, name: "divergence", kind: "message", T: () => ReplayDiverged },
+            { no: 2, name: "attempts", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 3, name: "first_refused_at", kind: "message", T: () => Timestamp },
+            { no: 4, name: "last_refused_at", kind: "message", T: () => Timestamp },
+            { no: 5, name: "worker_identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "version_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<ActivationRefusal>): ActivationRefusal {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.attempts = 0;
+        message.workerIdentity = "";
+        message.versionId = "";
+        if (value !== undefined)
+            reflectionMergePartial<ActivationRefusal>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ActivationRefusal): ActivationRefusal {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* orcher.v1.ReplayDiverged divergence */ 1:
+                    message.divergence = ReplayDiverged.internalBinaryRead(reader, reader.uint32(), options, message.divergence);
+                    break;
+                case /* uint32 attempts */ 2:
+                    message.attempts = reader.uint32();
+                    break;
+                case /* google.protobuf.Timestamp first_refused_at */ 3:
+                    message.firstRefusedAt = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message.firstRefusedAt);
+                    break;
+                case /* google.protobuf.Timestamp last_refused_at */ 4:
+                    message.lastRefusedAt = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message.lastRefusedAt);
+                    break;
+                case /* string worker_identity */ 5:
+                    message.workerIdentity = reader.string();
+                    break;
+                case /* string version_id */ 6:
+                    message.versionId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ActivationRefusal, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* orcher.v1.ReplayDiverged divergence = 1; */
+        if (message.divergence)
+            ReplayDiverged.internalBinaryWrite(message.divergence, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* uint32 attempts = 2; */
+        if (message.attempts !== 0)
+            writer.tag(2, WireType.Varint).uint32(message.attempts);
+        /* google.protobuf.Timestamp first_refused_at = 3; */
+        if (message.firstRefusedAt)
+            Timestamp.internalBinaryWrite(message.firstRefusedAt, writer.tag(3, WireType.LengthDelimited).fork(), options).join();
+        /* google.protobuf.Timestamp last_refused_at = 4; */
+        if (message.lastRefusedAt)
+            Timestamp.internalBinaryWrite(message.lastRefusedAt, writer.tag(4, WireType.LengthDelimited).fork(), options).join();
+        /* string worker_identity = 5; */
+        if (message.workerIdentity !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.workerIdentity);
+        /* string version_id = 6; */
+        if (message.versionId !== "")
+            writer.tag(6, WireType.LengthDelimited).string(message.versionId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.ActivationRefusal
+ */
+export const ActivationRefusal = new ActivationRefusal$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class ReplayFailed$Type extends MessageType<ReplayFailed> {
     constructor() {
