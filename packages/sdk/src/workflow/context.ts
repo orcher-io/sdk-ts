@@ -22,6 +22,7 @@ import { QueryManager, QueryHandler, QueryOptions, QueryHelpers } from './query'
 import { ChildWorkflowHandle, ChildWorkflowFailedError } from './child-handle';
 import type { TaskReference } from '../di/types';
 import { checkPriority } from '../di/priority';
+import { TaskCall } from './task-call';
 import { Duration, ParentClosePolicy } from './types';
 import type { RetryPolicy, ChildWorkflowOptions, RestartFreshOptions } from './types';
 import { WorkflowError, TASK_FAILED_SENTINEL_KEY } from '../errors';
@@ -108,6 +109,14 @@ export interface WorkflowCommand {
   type: WorkflowCommandType;
   sequence: number;
 }
+
+/**
+ * What scheduling a task gives `executeTask`: its journaled outcome, or its
+ * issued command and the wait for it.
+ */
+type ScheduledTask<O> =
+  | { answered: Promise<O> }
+  | { command: ScheduleTaskCommand; stepId: string; wait: () => Promise<O> };
 
 /**
  * Per-call overrides when executing a task.
@@ -576,18 +585,63 @@ export class WorkflowContext {
    * ```
    *
    * @example
-   * With a reference from `task()`, and a per-call timeout:
+   * With a reference from `task()`, and this call's own options chained on it:
    * ```typescript
-   * const payment = await ctx.executeTask(chargePayment, order, {
-   *   timeout: Duration.fromSeconds(30),
-   * });
+   * const payment = await ctx
+   *   .executeTask(chargePayment, order)
+   *   .timeout(Duration.fromSeconds(30))
+   *   .priority(9);
    * ```
    */
-  async executeTask<I, O>(
+  executeTask<I, O>(taskRef: TaskReference<I, O>, input: I): TaskCall<O>;
+  /**
+   * @deprecated Chain the options on the call instead:
+   * `ctx.executeTask(task, input).timeout(...).priority(...).rateLimit(...)`.
+   */
+  executeTask<I, O>(
+    taskRef: TaskReference<I, O>,
+    input: I,
+    options: TaskExecuteOptions | undefined
+  ): TaskCall<O>;
+  executeTask<I, O>(
     taskRef: TaskReference<I, O>,
     input: I,
     options?: TaskExecuteOptions
-  ): Promise<O> {
+  ): TaskCall<O> {
+    // Everything up to the command runs now, as the call is made, so the
+    // call takes its step number in the order the code makes calls. The
+    // chained options then amend the command, which is not sent before the
+    // workflow next waits.
+    let scheduled: ScheduledTask<O>;
+    try {
+      scheduled = this.scheduleTask(taskRef, input, options);
+    } catch (error) {
+      return new TaskCall<O>(Promise.reject(error));
+    }
+    if ('answered' in scheduled) {
+      return new TaskCall(scheduled.answered);
+    }
+    const { command, stepId, wait } = scheduled;
+    return new TaskCall<O>(undefined, command, wait, () => {
+      // Neither issued nor reached: the code replays the same refusal at
+      // the same step, so the step stays unused in the journal.
+      const at = this.state.commands.indexOf(command);
+      if (at >= 0) {
+        this.state.commands.splice(at, 1);
+      }
+      const reached = this.reachedSteps.findIndex((step) => step.id === stepId);
+      if (reached >= 0) {
+        this.reachedSteps.splice(reached, 1);
+      }
+      this.state.stepTypeMap.delete(stepId);
+    });
+  }
+
+  private scheduleTask<I, O>(
+    taskRef: TaskReference<I, O>,
+    input: I,
+    options: TaskExecuteOptions | undefined
+  ): ScheduledTask<O> {
     // A TaskReference has taskName, handlerClass and methodName properties.
     if (
       typeof taskRef !== 'object' ||
@@ -622,7 +676,7 @@ export class WorkflowContext {
       // A terminal task failure from the engine arrives as a sentinel value. Decode it
       // and throw a catchable error instead of returning it as a success value.
       throwIfTaskFailed(taskName, cached, 'Task failed');
-      return cached as O;
+      return { answered: Promise.resolve(cached as O) };
     }
 
     // No result yet: schedule the task. Tasks never run inline in a workflow,
@@ -693,12 +747,20 @@ export class WorkflowContext {
     // 2. Marks the execution as suspended, not failed
     // 3. The engine journals TaskScheduled and dispatches to the task queue
     // 4. When the task completes, the workflow resumes with the cached result
-    return this.waitFor(`Waiting for task: ${taskName}`, [taskId], taskId, () => {
-      this.observe(taskId);
-      const cached = this.state.pendingTaskResults.get(taskId);
-      throwIfTaskFailed(taskName, cached, 'Task failed');
-      return cached as O;
-    });
+    // The wait begins in the microtask after the call (see TaskCall), so
+    // options chained on it amend the command first, and a refused one
+    // withdraws it before the run is held for it.
+    return {
+      command,
+      stepId: taskId,
+      wait: () =>
+        this.waitFor(`Waiting for task: ${taskName}`, [taskId], taskId, () => {
+          this.observe(taskId);
+          const cached = this.state.pendingTaskResults.get(taskId);
+          throwIfTaskFailed(taskName, cached, 'Task failed');
+          return cached as O;
+        }),
+    };
   }
 
   // ============================================================================

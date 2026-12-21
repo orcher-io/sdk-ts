@@ -69,6 +69,7 @@
 // ============================================================================
 
 export { WorkflowContext } from './workflow/context';
+export { TaskCall } from './workflow/task-call';
 
 export { StepType } from './workflow/context';
 
