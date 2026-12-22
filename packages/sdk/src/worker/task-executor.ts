@@ -131,6 +131,13 @@ export interface TaskHeartbeatBinding {
    * its outcome is reported.
    */
   cancelled(): Promise<boolean>;
+  /**
+   * Hand a stream write, an encoded `StreamAppend` the task's token names,
+   * to the worker host; resolves to its encoded `StreamAppended`.
+   */
+  appendStream?(append: Uint8Array): Promise<Uint8Array>;
+  /** The task attempt's token, naming it as a stream's writer. */
+  token?: Uint8Array;
 }
 
 /**
@@ -225,7 +232,7 @@ export class TaskExecutor {
     let heartbeatTimer: NodeJS.Timeout | null = null;
 
     try {
-      const context = this.createContext(request, cancellationToken);
+      const context = this.createContext(request, cancellationToken, heartbeats);
       if (heartbeats) {
         // The worker heartbeats the task on its own. Heartbeats from the task's code are
         // forwarded to it, and an engine request to stop cancels the token.
@@ -352,8 +359,10 @@ export class TaskExecutor {
    */
   private createContext(
     request: ExecutionRequest,
-    cancellationToken: CancellationToken
+    cancellationToken: CancellationToken,
+    heartbeats?: TaskHeartbeatBinding
   ): TaskContext {
+    const append = heartbeats?.appendStream?.bind(heartbeats);
     const context = new TaskContext(
       {
         taskId: request.executionId,
@@ -365,6 +374,7 @@ export class TaskExecutor {
         rateLimit: request.metadata.rateLimit,
         rateLimitUse: request.metadata.rateLimitUse,
         usage: request.metadata.usage,
+        streams: append && heartbeats?.token ? { append, token: heartbeats.token } : undefined,
       },
       cancellationToken
     );

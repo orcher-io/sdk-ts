@@ -13,6 +13,8 @@
 //!   `RunActivationResult`.
 //! - `hostNextTask` / `hostCompleteTask`: `TaskAssignment` and `TaskOutcome`,
 //!   with `hostHeartbeat` and `hostTaskCancelled` for a running task.
+//! - `hostAppendStream`: a `StreamAppend` from a running task or actor
+//!   operation, answered with a `StreamAppended`.
 //! - `hostNextActorOperation` / `hostCompleteActorOperation`:
 //!   `ActorOperation` and `ActorResult`, with the actor state calls.
 //!
@@ -447,6 +449,23 @@ pub fn host_complete_task(mut cx: FunctionContext) -> JsResult<JsPromise> {
         host.complete_task(&bytes)
             .await
             .map_err(|e| refused(e, "the task's outcome was not taken"))
+    })
+}
+
+/// `hostAppendStream(host, append: Uint8Array): Promise<Buffer>`
+///
+/// Appends chunks to a stream, an encoded `StreamAppend` from a running task
+/// or an exclusive actor operation, and resolves to an encoded
+/// `StreamAppended`: each chunk's offset, and whether the task has been asked
+/// to cancel. The host resends a write that did not get through, so each
+/// chunk is sent once.
+pub fn host_append_stream(mut cx: FunctionContext) -> JsResult<JsPromise> {
+    let host = encoded_arg(&mut cx, 0)?;
+    let bytes = bytes_arg(&mut cx, 1)?;
+    Runtime::global().execute_now_or_later::<_, _, String>(&mut cx, async move {
+        host.append_stream(&bytes)
+            .await
+            .map_err(|e| refused(e, "the stream write was not taken"))
     })
 }
 

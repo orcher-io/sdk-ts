@@ -11,6 +11,7 @@
 
 import { TaskError, ErrorCode } from '../errors';
 import { newTaskUsage, tokens, UsageRecord, type TaskUsage } from './usage';
+import { DEFAULT_STREAM, StreamWriter, type AppendStream } from '../stream';
 
 /**
  * Metadata about the current task execution.
@@ -44,6 +45,10 @@ export interface TaskExecution {
   /** Where the task records what it used of a model, read by the worker once
    * the task ends. @internal */
   usage?: TaskUsage;
+
+  /** Hands a stream write to the worker host, with the task's token as its
+   * writer. Absent, the task cannot write streams. @internal */
+  streams?: { append: AppendStream; token: Uint8Array };
 }
 
 /**
@@ -308,6 +313,28 @@ export class TaskContext {
    *
    * @internal
    */
+  /**
+   * A stream of the task's workflow run, to write to as the task goes, such
+   * as a model's tokens. Clients read it with `handle.stream(name)`, live,
+   * while the run goes on.
+   *
+   * @example
+   * ```typescript
+   * for await (const token of model.stream(prompt)) {
+   *   await ctx.stream('tokens').write(token);
+   * }
+   * ```
+   */
+  stream(name: string = DEFAULT_STREAM): StreamWriter {
+    const streams = this.execution.streams;
+    return new StreamWriter(
+      name,
+      streams?.append,
+      streams ? { oneofKind: 'taskToken', taskToken: streams.token } : { oneofKind: undefined },
+      () => this._cancellationToken.cancel()
+    );
+  }
+
   setHeartbeatCallback(callback: (message: HeartbeatMessage) => void | Promise<void>): void {
     this.heartbeatCallback = callback;
   }
