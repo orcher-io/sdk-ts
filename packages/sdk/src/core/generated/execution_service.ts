@@ -15,6 +15,7 @@ import { MessageType } from "@protobuf-ts/runtime";
 import { Payload } from "./types";
 import { ReplayVerdict } from "./types";
 import { ReplayDiverged } from "./types";
+import { TaskUsage } from "./types";
 import { RateLimitUse } from "./types";
 import { RetryPolicy } from "./types";
 import { Failure } from "./types";
@@ -841,6 +842,13 @@ export interface CompleteTaskExecutionRequest {
      * @generated from protobuf field: uint64 rate_limit_used_cost = 5
      */
     rateLimitUsedCost: string;
+    /**
+     * Optional: what the attempt used, for example a model call's tokens and
+     * cost. Stored on the task's completed event.
+     *
+     * @generated from protobuf field: orcher.v1.TaskUsage usage = 6
+     */
+    usage?: TaskUsage;
 }
 /**
  * CompleteTaskExecutionResponse acknowledges task completion and may hand
@@ -907,6 +915,13 @@ export interface FailTaskExecutionRequest {
      * @generated from protobuf field: google.protobuf.Duration rate_limited_for = 6
      */
     rateLimitedFor?: Duration;
+    /**
+     * Optional: what the attempt used before failing, as on completion.
+     * Stored on the task's failed event.
+     *
+     * @generated from protobuf field: orcher.v1.TaskUsage usage = 7
+     */
+    usage?: TaskUsage;
 }
 /**
  * FailTaskExecutionResponse acknowledges task failure.
@@ -3075,7 +3090,8 @@ class CompleteTaskExecutionRequest$Type extends MessageType<CompleteTaskExecutio
             { no: 2, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "result", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
-            { no: 5, name: "rate_limit_used_cost", kind: "scalar", T: 4 /*ScalarType.UINT64*/ }
+            { no: 5, name: "rate_limit_used_cost", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 6, name: "usage", kind: "message", T: () => TaskUsage }
         ]);
     }
     override create(value?: PartialMessage<CompleteTaskExecutionRequest>): CompleteTaskExecutionRequest {
@@ -3109,6 +3125,9 @@ class CompleteTaskExecutionRequest$Type extends MessageType<CompleteTaskExecutio
                 case /* uint64 rate_limit_used_cost */ 5:
                     message.rateLimitUsedCost = reader.uint64().toString();
                     break;
+                case /* orcher.v1.TaskUsage usage */ 6:
+                    message.usage = TaskUsage.internalBinaryRead(reader, reader.uint32(), options, message.usage);
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -3136,6 +3155,9 @@ class CompleteTaskExecutionRequest$Type extends MessageType<CompleteTaskExecutio
         /* uint64 rate_limit_used_cost = 5; */
         if (message.rateLimitUsedCost !== "0")
             writer.tag(5, WireType.Varint).uint64(message.rateLimitUsedCost);
+        /* orcher.v1.TaskUsage usage = 6; */
+        if (message.usage)
+            TaskUsage.internalBinaryWrite(message.usage, writer.tag(6, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -3202,7 +3224,8 @@ class FailTaskExecutionRequest$Type extends MessageType<FailTaskExecutionRequest
             { no: 3, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "failure", kind: "message", T: () => Failure },
             { no: 5, name: "rate_limit_used_cost", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
-            { no: 6, name: "rate_limited_for", kind: "message", T: () => Duration }
+            { no: 6, name: "rate_limited_for", kind: "message", T: () => Duration },
+            { no: 7, name: "usage", kind: "message", T: () => TaskUsage }
         ]);
     }
     override create(value?: PartialMessage<FailTaskExecutionRequest>): FailTaskExecutionRequest {
@@ -3238,6 +3261,9 @@ class FailTaskExecutionRequest$Type extends MessageType<FailTaskExecutionRequest
                 case /* google.protobuf.Duration rate_limited_for */ 6:
                     message.rateLimitedFor = Duration.internalBinaryRead(reader, reader.uint32(), options, message.rateLimitedFor);
                     break;
+                case /* orcher.v1.TaskUsage usage */ 7:
+                    message.usage = TaskUsage.internalBinaryRead(reader, reader.uint32(), options, message.usage);
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -3268,6 +3294,9 @@ class FailTaskExecutionRequest$Type extends MessageType<FailTaskExecutionRequest
         /* google.protobuf.Duration rate_limited_for = 6; */
         if (message.rateLimitedFor)
             Duration.internalBinaryWrite(message.rateLimitedFor, writer.tag(6, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.v1.TaskUsage usage = 7; */
+        if (message.usage)
+            TaskUsage.internalBinaryWrite(message.usage, writer.tag(7, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

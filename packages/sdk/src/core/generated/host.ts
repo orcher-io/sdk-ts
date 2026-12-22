@@ -176,6 +176,168 @@ export interface TaskOutcome {
      * @generated from protobuf field: google.protobuf.Duration rate_limited_for = 5
      */
     rateLimitedFor?: Duration;
+    /**
+     * Optional: what the attempt used, whatever its result. The host passes it
+     * on to the engine as orcher.v1.TaskUsage.
+     *
+     * @generated from protobuf field: orcher.host.v1.TaskUsage usage = 6
+     */
+    usage?: TaskUsage;
+}
+/**
+ * TaskUsage is what a task attempt reports it used, for example of a model
+ * call. Every field is optional: 0 or empty means not known. The same fields
+ * as orcher.v1.TaskUsage.
+ *
+ * @generated from protobuf message orcher.host.v1.TaskUsage
+ */
+export interface TaskUsage {
+    /**
+     * Tokens sent to the model (the prompt).
+     *
+     * @generated from protobuf field: uint64 input_tokens = 1
+     */
+    inputTokens: string;
+    /**
+     * Tokens the model produced (the reply).
+     *
+     * @generated from protobuf field: uint64 output_tokens = 2
+     */
+    outputTokens: string;
+    /**
+     * Why the model stopped, as the provider names it.
+     *
+     * @generated from protobuf field: string finish_reason = 3
+     */
+    finishReason: string;
+    /**
+     * Deprecated: use cost_micros and currency. What the attempt cost, in
+     * millionths of a US dollar. Read as cost_micros with currency "USD" when
+     * cost_micros is 0.
+     *
+     * @deprecated
+     * @generated from protobuf field: uint64 cost_micro_usd = 4 [deprecated = true]
+     */
+    costMicroUsd: string;
+    /**
+     * What the attempt cost, in millionths of the currency's main unit: 4100
+     * with currency "USD" is $0.0041. 0: not known.
+     *
+     * @generated from protobuf field: uint64 cost_micros = 5
+     */
+    costMicros: string;
+    /**
+     * The ISO 4217 code of the cost's currency, for example "USD" or "EUR":
+     * three upper-case letters. Required when cost_micros is set; the engine
+     * refuses a cost without one.
+     *
+     * @generated from protobuf field: string currency = 6
+     */
+    currency: string;
+}
+// ============================================================================
+// Streams
+// ============================================================================
+
+/**
+ * StreamAppend is a running task or actor operation writing chunks to its
+ * streams: a task to its workflow run's, an actor operation to its actor
+ * instance's. Only an exclusive actor operation may write. The host numbers
+ * the chunks for the engine, per attempt and per stream, so a write it sends
+ * again is never stored twice; the language sends each chunk once.
+ *
+ * @generated from protobuf message orcher.host.v1.StreamAppend
+ */
+export interface StreamAppend {
+    /**
+     * Who writes. Exactly one is set.
+     *
+     * @generated from protobuf oneof: writer
+     */
+    writer: {
+        oneofKind: "taskToken";
+        /**
+         * The task attempt, as its assignment named it.
+         *
+         * @generated from protobuf field: bytes task_token = 1
+         */
+        taskToken: Uint8Array;
+    } | {
+        oneofKind: "actorOperation";
+        /**
+         * The actor operation, as it was delivered.
+         *
+         * @generated from protobuf field: orcher.host.v1.ActorOperationRef actor_operation = 2
+         */
+        actorOperation: ActorOperationRef;
+    } | {
+        oneofKind: undefined;
+    };
+    /**
+     * The chunks, in order. Chunks for different streams may be mixed.
+     *
+     * @generated from protobuf field: repeated orcher.host.v1.StreamChunk chunks = 3
+     */
+    chunks: StreamChunk[];
+}
+/**
+ * ActorOperationRef names an actor operation the language is running.
+ *
+ * @generated from protobuf message orcher.host.v1.ActorOperationRef
+ */
+export interface ActorOperationRef {
+    /**
+     * As ActorOperation.operation_id.
+     *
+     * @generated from protobuf field: string operation_id = 1
+     */
+    operationId: string;
+    /**
+     * As ActorOperation.execution_id.
+     *
+     * @generated from protobuf field: string execution_id = 2
+     */
+    executionId: string;
+}
+/**
+ * StreamChunk is one chunk to write.
+ *
+ * @generated from protobuf message orcher.host.v1.StreamChunk
+ */
+export interface StreamChunk {
+    /**
+     * The stream's name. Empty: the stream named "default". A stream is
+     * created by its first chunk.
+     *
+     * @generated from protobuf field: string stream = 1
+     */
+    stream: string;
+    /**
+     * The chunk's content.
+     *
+     * @generated from protobuf field: orcher.kernel.v1.Payload data = 2
+     */
+    data?: Payload;
+}
+/**
+ * StreamAppended is what a StreamAppend got.
+ *
+ * @generated from protobuf message orcher.host.v1.StreamAppended
+ */
+export interface StreamAppended {
+    /**
+     * Each chunk's offset in its stream, in the order they were written.
+     *
+     * @generated from protobuf field: repeated uint64 offsets = 1
+     */
+    offsets: string[];
+    /**
+     * The task has been asked to cancel: it should stop and report, as a
+     * HeartbeatAnswer would say. Always false for an actor operation.
+     *
+     * @generated from protobuf field: bool cancel_requested = 2
+     */
+    cancelRequested: boolean;
 }
 // ============================================================================
 // Actors
@@ -546,7 +708,8 @@ class TaskOutcome$Type extends MessageType<TaskOutcome> {
             { no: 2, name: "value", kind: "message", oneof: "result", T: () => Payload },
             { no: 3, name: "failure", kind: "message", oneof: "result", T: () => Failure },
             { no: 4, name: "rate_limit_used_cost", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
-            { no: 5, name: "rate_limited_for", kind: "message", T: () => Duration }
+            { no: 5, name: "rate_limited_for", kind: "message", T: () => Duration },
+            { no: 6, name: "usage", kind: "message", T: () => TaskUsage }
         ]);
     }
     override create(value?: PartialMessage<TaskOutcome>): TaskOutcome {
@@ -584,6 +747,9 @@ class TaskOutcome$Type extends MessageType<TaskOutcome> {
                 case /* google.protobuf.Duration rate_limited_for */ 5:
                     message.rateLimitedFor = Duration.internalBinaryRead(reader, reader.uint32(), options, message.rateLimitedFor);
                     break;
+                case /* orcher.host.v1.TaskUsage usage */ 6:
+                    message.usage = TaskUsage.internalBinaryRead(reader, reader.uint32(), options, message.usage);
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -611,6 +777,9 @@ class TaskOutcome$Type extends MessageType<TaskOutcome> {
         /* google.protobuf.Duration rate_limited_for = 5; */
         if (message.rateLimitedFor)
             Duration.internalBinaryWrite(message.rateLimitedFor, writer.tag(5, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.host.v1.TaskUsage usage = 6; */
+        if (message.usage)
+            TaskUsage.internalBinaryWrite(message.usage, writer.tag(6, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -621,6 +790,333 @@ class TaskOutcome$Type extends MessageType<TaskOutcome> {
  * @generated MessageType for protobuf message orcher.host.v1.TaskOutcome
  */
 export const TaskOutcome = new TaskOutcome$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class TaskUsage$Type extends MessageType<TaskUsage> {
+    constructor() {
+        super("orcher.host.v1.TaskUsage", [
+            { no: 1, name: "input_tokens", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 2, name: "output_tokens", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 3, name: "finish_reason", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "cost_micro_usd", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 5, name: "cost_micros", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 6, name: "currency", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<TaskUsage>): TaskUsage {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.inputTokens = "0";
+        message.outputTokens = "0";
+        message.finishReason = "";
+        message.costMicroUsd = "0";
+        message.costMicros = "0";
+        message.currency = "";
+        if (value !== undefined)
+            reflectionMergePartial<TaskUsage>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: TaskUsage): TaskUsage {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* uint64 input_tokens */ 1:
+                    message.inputTokens = reader.uint64().toString();
+                    break;
+                case /* uint64 output_tokens */ 2:
+                    message.outputTokens = reader.uint64().toString();
+                    break;
+                case /* string finish_reason */ 3:
+                    message.finishReason = reader.string();
+                    break;
+                case /* uint64 cost_micro_usd = 4 [deprecated = true] */ 4:
+                    message.costMicroUsd = reader.uint64().toString();
+                    break;
+                case /* uint64 cost_micros */ 5:
+                    message.costMicros = reader.uint64().toString();
+                    break;
+                case /* string currency */ 6:
+                    message.currency = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: TaskUsage, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* uint64 input_tokens = 1; */
+        if (message.inputTokens !== "0")
+            writer.tag(1, WireType.Varint).uint64(message.inputTokens);
+        /* uint64 output_tokens = 2; */
+        if (message.outputTokens !== "0")
+            writer.tag(2, WireType.Varint).uint64(message.outputTokens);
+        /* string finish_reason = 3; */
+        if (message.finishReason !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.finishReason);
+        /* uint64 cost_micro_usd = 4 [deprecated = true]; */
+        if (message.costMicroUsd !== "0")
+            writer.tag(4, WireType.Varint).uint64(message.costMicroUsd);
+        /* uint64 cost_micros = 5; */
+        if (message.costMicros !== "0")
+            writer.tag(5, WireType.Varint).uint64(message.costMicros);
+        /* string currency = 6; */
+        if (message.currency !== "")
+            writer.tag(6, WireType.LengthDelimited).string(message.currency);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.TaskUsage
+ */
+export const TaskUsage = new TaskUsage$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class StreamAppend$Type extends MessageType<StreamAppend> {
+    constructor() {
+        super("orcher.host.v1.StreamAppend", [
+            { no: 1, name: "task_token", kind: "scalar", oneof: "writer", T: 12 /*ScalarType.BYTES*/ },
+            { no: 2, name: "actor_operation", kind: "message", oneof: "writer", T: () => ActorOperationRef },
+            { no: 3, name: "chunks", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => StreamChunk }
+        ]);
+    }
+    override create(value?: PartialMessage<StreamAppend>): StreamAppend {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.writer = { oneofKind: undefined };
+        message.chunks = [];
+        if (value !== undefined)
+            reflectionMergePartial<StreamAppend>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: StreamAppend): StreamAppend {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* bytes task_token */ 1:
+                    message.writer = {
+                        oneofKind: "taskToken",
+                        taskToken: reader.bytes()
+                    };
+                    break;
+                case /* orcher.host.v1.ActorOperationRef actor_operation */ 2:
+                    message.writer = {
+                        oneofKind: "actorOperation",
+                        actorOperation: ActorOperationRef.internalBinaryRead(reader, reader.uint32(), options, (message.writer as any).actorOperation)
+                    };
+                    break;
+                case /* repeated orcher.host.v1.StreamChunk chunks */ 3:
+                    message.chunks.push(StreamChunk.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: StreamAppend, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* bytes task_token = 1; */
+        if (message.writer.oneofKind === "taskToken")
+            writer.tag(1, WireType.LengthDelimited).bytes(message.writer.taskToken);
+        /* orcher.host.v1.ActorOperationRef actor_operation = 2; */
+        if (message.writer.oneofKind === "actorOperation")
+            ActorOperationRef.internalBinaryWrite(message.writer.actorOperation, writer.tag(2, WireType.LengthDelimited).fork(), options).join();
+        /* repeated orcher.host.v1.StreamChunk chunks = 3; */
+        for (let i = 0; i < message.chunks.length; i++)
+            StreamChunk.internalBinaryWrite(message.chunks[i], writer.tag(3, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.StreamAppend
+ */
+export const StreamAppend = new StreamAppend$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ActorOperationRef$Type extends MessageType<ActorOperationRef> {
+    constructor() {
+        super("orcher.host.v1.ActorOperationRef", [
+            { no: 1, name: "operation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<ActorOperationRef>): ActorOperationRef {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.operationId = "";
+        message.executionId = "";
+        if (value !== undefined)
+            reflectionMergePartial<ActorOperationRef>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ActorOperationRef): ActorOperationRef {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string operation_id */ 1:
+                    message.operationId = reader.string();
+                    break;
+                case /* string execution_id */ 2:
+                    message.executionId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ActorOperationRef, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string operation_id = 1; */
+        if (message.operationId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.operationId);
+        /* string execution_id = 2; */
+        if (message.executionId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.executionId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.ActorOperationRef
+ */
+export const ActorOperationRef = new ActorOperationRef$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class StreamChunk$Type extends MessageType<StreamChunk> {
+    constructor() {
+        super("orcher.host.v1.StreamChunk", [
+            { no: 1, name: "stream", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "data", kind: "message", T: () => Payload }
+        ]);
+    }
+    override create(value?: PartialMessage<StreamChunk>): StreamChunk {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.stream = "";
+        if (value !== undefined)
+            reflectionMergePartial<StreamChunk>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: StreamChunk): StreamChunk {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string stream */ 1:
+                    message.stream = reader.string();
+                    break;
+                case /* orcher.kernel.v1.Payload data */ 2:
+                    message.data = Payload.internalBinaryRead(reader, reader.uint32(), options, message.data);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: StreamChunk, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string stream = 1; */
+        if (message.stream !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.stream);
+        /* orcher.kernel.v1.Payload data = 2; */
+        if (message.data)
+            Payload.internalBinaryWrite(message.data, writer.tag(2, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.StreamChunk
+ */
+export const StreamChunk = new StreamChunk$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class StreamAppended$Type extends MessageType<StreamAppended> {
+    constructor() {
+        super("orcher.host.v1.StreamAppended", [
+            { no: 1, name: "offsets", kind: "scalar", repeat: 1 /*RepeatType.PACKED*/, T: 4 /*ScalarType.UINT64*/ },
+            { no: 2, name: "cancel_requested", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<StreamAppended>): StreamAppended {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.offsets = [];
+        message.cancelRequested = false;
+        if (value !== undefined)
+            reflectionMergePartial<StreamAppended>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: StreamAppended): StreamAppended {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated uint64 offsets */ 1:
+                    if (wireType === WireType.LengthDelimited)
+                        for (let e = reader.int32() + reader.pos; reader.pos < e;)
+                            message.offsets.push(reader.uint64().toString());
+                    else
+                        message.offsets.push(reader.uint64().toString());
+                    break;
+                case /* bool cancel_requested */ 2:
+                    message.cancelRequested = reader.bool();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: StreamAppended, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated uint64 offsets = 1; */
+        if (message.offsets.length) {
+            writer.tag(1, WireType.LengthDelimited).fork();
+            for (let i = 0; i < message.offsets.length; i++)
+                writer.uint64(message.offsets[i]);
+            writer.join();
+        }
+        /* bool cancel_requested = 2; */
+        if (message.cancelRequested !== false)
+            writer.tag(2, WireType.Varint).bool(message.cancelRequested);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.StreamAppended
+ */
+export const StreamAppended = new StreamAppended$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class ActorOperation$Type extends MessageType<ActorOperation> {
     constructor() {

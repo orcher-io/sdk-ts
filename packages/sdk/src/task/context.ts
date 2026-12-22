@@ -10,6 +10,7 @@
  */
 
 import { TaskError, ErrorCode } from '../errors';
+import { newTaskUsage, tokens, UsageRecord, type TaskUsage } from './usage';
 
 /**
  * Metadata about the current task execution.
@@ -39,6 +40,10 @@ export interface TaskExecution {
   /** Where the task records what it used against its rate limit, read by the
    * worker once the task ends. @internal */
   rateLimitUse?: { used: number };
+
+  /** Where the task records what it used of a model, read by the worker once
+   * the task ends. @internal */
+  usage?: TaskUsage;
 }
 
 /**
@@ -532,6 +537,33 @@ export class TaskContext {
     if (this.execution.rateLimitUse) {
       this.execution.rateLimitUse.used = used;
     }
+  }
+
+  /**
+   * Record what one model call used: the tokens sent and the tokens it
+   * produced. Chain why it stopped and what it cost onto the record.
+   *
+   * Calls add up: a task that calls a model three times records three times,
+   * and the engine stores the sum with the attempt's outcome, whatever its
+   * result.
+   *
+   * @example
+   * ```typescript
+   * const reply = await openai.chat.completions.create(request);
+   * ctx
+   *   .recordUsage(reply.usage.prompt_tokens, reply.usage.completion_tokens)
+   *   .finishReason(reply.choices[0].finish_reason)
+   *   .cost(0.0041, 'USD');
+   * ```
+   */
+  recordUsage(inputTokens: number, outputTokens: number): UsageRecord {
+    tokens('inputTokens', inputTokens);
+    tokens('outputTokens', outputTokens);
+    this.execution.usage ??= newTaskUsage();
+    const usage = this.execution.usage;
+    usage.inputTokens += inputTokens;
+    usage.outputTokens += outputTokens;
+    return new UsageRecord(usage);
   }
 
   /**

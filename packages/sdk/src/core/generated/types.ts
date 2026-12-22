@@ -635,6 +635,60 @@ export interface TaskStartedEventAttributes {
     attempt: number;
 }
 /**
+ * TaskUsage is what a task attempt reports it used, for example of a model
+ * call: tokens, why the model stopped, and what it cost. The engine stores it
+ * on the task's completed or failed event, and shows it unconverted beside the
+ * encrypted payloads, so a dashboard can read it. Every field is optional: 0
+ * or empty means not known.
+ *
+ * @generated from protobuf message orcher.v1.TaskUsage
+ */
+export interface TaskUsage {
+    /**
+     * Tokens sent to the model (the prompt).
+     *
+     * @generated from protobuf field: uint64 input_tokens = 1
+     */
+    inputTokens: string;
+    /**
+     * Tokens the model produced (the reply).
+     *
+     * @generated from protobuf field: uint64 output_tokens = 2
+     */
+    outputTokens: string;
+    /**
+     * Why the model stopped, as the provider names it, for example "stop",
+     * "length" or "tool_calls".
+     *
+     * @generated from protobuf field: string finish_reason = 3
+     */
+    finishReason: string;
+    /**
+     * Deprecated: use cost_micros and currency. What the attempt cost, in
+     * millionths of a US dollar. Read as cost_micros with currency "USD" when
+     * cost_micros is 0.
+     *
+     * @deprecated
+     * @generated from protobuf field: uint64 cost_micro_usd = 4 [deprecated = true]
+     */
+    costMicroUsd: string;
+    /**
+     * What the attempt cost, in millionths of the currency's main unit: 4100
+     * with currency "USD" is $0.0041. 0: not known.
+     *
+     * @generated from protobuf field: uint64 cost_micros = 5
+     */
+    costMicros: string;
+    /**
+     * The ISO 4217 code of the cost's currency, for example "USD" or "EUR":
+     * three upper-case letters. Required when cost_micros is set; the engine
+     * refuses a cost without one.
+     *
+     * @generated from protobuf field: string currency = 6
+     */
+    currency: string;
+}
+/**
  * TaskCompletedEventAttributes for completed tasks.
  *
  * @generated from protobuf message orcher.v1.TaskCompletedEventAttributes
@@ -656,6 +710,12 @@ export interface TaskCompletedEventAttributes {
      * @generated from protobuf field: string identity = 4
      */
     identity: string;
+    /**
+     * What the attempt reported it used; unset when it reported nothing.
+     *
+     * @generated from protobuf field: orcher.v1.TaskUsage usage = 5
+     */
+    usage?: TaskUsage;
 }
 /**
  * TaskFailedEventAttributes for failed tasks.
@@ -683,6 +743,13 @@ export interface TaskFailedEventAttributes {
      * @generated from protobuf field: string identity = 5
      */
     identity: string;
+    /**
+     * What the attempt reported it used before failing; unset when it reported
+     * nothing.
+     *
+     * @generated from protobuf field: orcher.v1.TaskUsage usage = 6
+     */
+    usage?: TaskUsage;
 }
 /**
  * TaskTimedOutEventAttributes for timed out tasks.
@@ -4186,13 +4253,101 @@ class TaskStartedEventAttributes$Type extends MessageType<TaskStartedEventAttrib
  */
 export const TaskStartedEventAttributes = new TaskStartedEventAttributes$Type();
 // @generated message type with reflection information, may provide speed optimized methods
+class TaskUsage$Type extends MessageType<TaskUsage> {
+    constructor() {
+        super("orcher.v1.TaskUsage", [
+            { no: 1, name: "input_tokens", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 2, name: "output_tokens", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 3, name: "finish_reason", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "cost_micro_usd", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 5, name: "cost_micros", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 6, name: "currency", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<TaskUsage>): TaskUsage {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.inputTokens = "0";
+        message.outputTokens = "0";
+        message.finishReason = "";
+        message.costMicroUsd = "0";
+        message.costMicros = "0";
+        message.currency = "";
+        if (value !== undefined)
+            reflectionMergePartial<TaskUsage>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: TaskUsage): TaskUsage {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* uint64 input_tokens */ 1:
+                    message.inputTokens = reader.uint64().toString();
+                    break;
+                case /* uint64 output_tokens */ 2:
+                    message.outputTokens = reader.uint64().toString();
+                    break;
+                case /* string finish_reason */ 3:
+                    message.finishReason = reader.string();
+                    break;
+                case /* uint64 cost_micro_usd = 4 [deprecated = true] */ 4:
+                    message.costMicroUsd = reader.uint64().toString();
+                    break;
+                case /* uint64 cost_micros */ 5:
+                    message.costMicros = reader.uint64().toString();
+                    break;
+                case /* string currency */ 6:
+                    message.currency = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: TaskUsage, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* uint64 input_tokens = 1; */
+        if (message.inputTokens !== "0")
+            writer.tag(1, WireType.Varint).uint64(message.inputTokens);
+        /* uint64 output_tokens = 2; */
+        if (message.outputTokens !== "0")
+            writer.tag(2, WireType.Varint).uint64(message.outputTokens);
+        /* string finish_reason = 3; */
+        if (message.finishReason !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.finishReason);
+        /* uint64 cost_micro_usd = 4 [deprecated = true]; */
+        if (message.costMicroUsd !== "0")
+            writer.tag(4, WireType.Varint).uint64(message.costMicroUsd);
+        /* uint64 cost_micros = 5; */
+        if (message.costMicros !== "0")
+            writer.tag(5, WireType.Varint).uint64(message.costMicros);
+        /* string currency = 6; */
+        if (message.currency !== "")
+            writer.tag(6, WireType.LengthDelimited).string(message.currency);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.TaskUsage
+ */
+export const TaskUsage = new TaskUsage$Type();
+// @generated message type with reflection information, may provide speed optimized methods
 class TaskCompletedEventAttributes$Type extends MessageType<TaskCompletedEventAttributes> {
     constructor() {
         super("orcher.v1.TaskCompletedEventAttributes", [
             { no: 1, name: "scheduled_event_id", kind: "scalar", T: 3 /*ScalarType.INT64*/ },
             { no: 2, name: "started_event_id", kind: "scalar", T: 3 /*ScalarType.INT64*/ },
             { no: 3, name: "result", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
-            { no: 4, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 4, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "usage", kind: "message", T: () => TaskUsage }
         ]);
     }
     override create(value?: PartialMessage<TaskCompletedEventAttributes>): TaskCompletedEventAttributes {
@@ -4222,6 +4377,9 @@ class TaskCompletedEventAttributes$Type extends MessageType<TaskCompletedEventAt
                 case /* string identity */ 4:
                     message.identity = reader.string();
                     break;
+                case /* orcher.v1.TaskUsage usage */ 5:
+                    message.usage = TaskUsage.internalBinaryRead(reader, reader.uint32(), options, message.usage);
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -4246,6 +4404,9 @@ class TaskCompletedEventAttributes$Type extends MessageType<TaskCompletedEventAt
         /* string identity = 4; */
         if (message.identity !== "")
             writer.tag(4, WireType.LengthDelimited).string(message.identity);
+        /* orcher.v1.TaskUsage usage = 5; */
+        if (message.usage)
+            TaskUsage.internalBinaryWrite(message.usage, writer.tag(5, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -4264,7 +4425,8 @@ class TaskFailedEventAttributes$Type extends MessageType<TaskFailedEventAttribut
             { no: 2, name: "started_event_id", kind: "scalar", T: 3 /*ScalarType.INT64*/ },
             { no: 3, name: "failure", kind: "message", T: () => Failure },
             { no: 4, name: "retry_policy", kind: "message", T: () => RetryPolicy },
-            { no: 5, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 5, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "usage", kind: "message", T: () => TaskUsage }
         ]);
     }
     override create(value?: PartialMessage<TaskFailedEventAttributes>): TaskFailedEventAttributes {
@@ -4296,6 +4458,9 @@ class TaskFailedEventAttributes$Type extends MessageType<TaskFailedEventAttribut
                 case /* string identity */ 5:
                     message.identity = reader.string();
                     break;
+                case /* orcher.v1.TaskUsage usage */ 6:
+                    message.usage = TaskUsage.internalBinaryRead(reader, reader.uint32(), options, message.usage);
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -4323,6 +4488,9 @@ class TaskFailedEventAttributes$Type extends MessageType<TaskFailedEventAttribut
         /* string identity = 5; */
         if (message.identity !== "")
             writer.tag(5, WireType.LengthDelimited).string(message.identity);
+        /* orcher.v1.TaskUsage usage = 6; */
+        if (message.usage)
+            TaskUsage.internalBinaryWrite(message.usage, writer.tag(6, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
