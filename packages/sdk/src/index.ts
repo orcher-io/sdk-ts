@@ -118,6 +118,8 @@ export type {
 
 export { TaskContext, CancellationToken } from './task/context';
 export { UsageRecord } from './task/usage';
+export { DEFAULT_STREAM, StreamReader, StreamWriter } from './stream';
+export type { StreamChunk, StreamReadOptions } from './stream';
 export type { TaskExecution, HeartbeatMessage } from './task/context';
 
 // Queries and events have no exports of their own. Query handlers are

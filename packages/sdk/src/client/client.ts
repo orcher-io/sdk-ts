@@ -5,6 +5,7 @@
  * @module @orcher/sdk
  */
 
+import { DEFAULT_STREAM, StreamReader, type StreamReadOptions } from '../stream';
 import { randomUUID } from 'crypto';
 import { ClientError, wrapError } from '../core/errors';
 import { tlsForUrl } from '../core/tls';
@@ -544,6 +545,51 @@ export class Client implements Disposable {
         `Failed to invoke actor operation ${actorName}.${operation} (key=${key})`
       );
     }
+  }
+
+  /**
+   * Read a stream an actor instance's operations write, live.
+   *
+   * Across every operation the reader never ends, so a chat UI can follow a
+   * conversation turn after turn; with `operationId`, it reads only the
+   * chunks that operation wrote and ends once it has finished.
+   *
+   * @example
+   * ```typescript
+   * for await (const chunk of client.actorStream('Conversation', chatId, 'tokens')) {
+   *   process.stdout.write(String(chunk.value));
+   * }
+   * ```
+   */
+  actorStream(
+    actorName: string,
+    key: string,
+    name: string = DEFAULT_STREAM,
+    options: StreamReadOptions & { operationId?: string } = {}
+  ): StreamReader {
+    this.ensureConnected();
+    return new StreamReader(
+      async (read) => {
+        try {
+          return protocol.expect(
+            await protocol.call(this.native!, { oneofKind: 'readStream', readStream: read }),
+            'streamChunks'
+          ).streamChunks;
+        } catch (err) {
+          throw wrapError(
+            err,
+            `Failed to read stream ${read.stream} of actor ${actorName} (key=${key})`
+          );
+        }
+      },
+      {
+        oneofKind: 'actor',
+        actor: { actorName, key, operationId: options.operationId ?? '' },
+      },
+      name,
+      options,
+      false
+    );
   }
 
   /**

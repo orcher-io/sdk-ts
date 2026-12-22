@@ -1008,6 +1008,8 @@ export class Worker {
   private taskHeartbeatBinding(host: NativeHostHandle, token: Uint8Array): TaskHeartbeatBinding {
     const native = getNativeModule();
     return {
+      token,
+      appendStream: (append) => native.hostAppendStream(host, append),
       record: async (details?: unknown) =>
         HeartbeatAnswer.fromBinary(
           native.hostHeartbeat(
@@ -1247,7 +1249,8 @@ export class Worker {
           mode: operation.mode as number,
           executionId: operation.executionId,
           metadata: operation.metadata,
-        })
+        }),
+        (append) => getNativeModule().hostAppendStream(host, append)
       );
       this.stats.actorOperationsExecuted++;
       result = executed.success

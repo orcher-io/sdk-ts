@@ -717,6 +717,13 @@ export interface NativeModule {
   /** Report a task's outcome, an encoded `TaskOutcome`. */
   hostCompleteTask(host: NativeHostHandle, outcome: Uint8Array): Promise<void>;
 
+  /**
+   * Append chunks to a stream, an encoded `StreamAppend` from a running task
+   * or an exclusive actor operation; resolves to an encoded `StreamAppended`:
+   * each chunk's offset, and whether the task has been asked to cancel.
+   */
+  hostAppendStream(host: NativeHostHandle, append: Uint8Array): Promise<Uint8Array>;
+
   /** The next actor operation, an encoded `ActorOperation`. */
   hostNextActorOperation(host: NativeHostHandle): Promise<Uint8Array | null>;
 

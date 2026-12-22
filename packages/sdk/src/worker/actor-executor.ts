@@ -6,6 +6,7 @@
  * @module @orcher/sdk/worker/actor-executor
  */
 
+import type { AppendStream } from '../stream';
 import type { Logger } from './types';
 import type { OrcherContainer } from '../di/container';
 import { globalRegistry as diGlobalRegistry } from '../di/registry';
@@ -78,7 +79,10 @@ export class ActorExecutor {
    *
    * @returns Execution result; failures are returned, not thrown
    */
-  async execute(operation: ActorOperationProto): Promise<ActorExecutionResult> {
+  async execute(
+    operation: ActorOperationProto,
+    appendStream?: AppendStream
+  ): Promise<ActorExecutionResult> {
     const startTime = Date.now();
     const { actorName, key, operation: operationName, operationId, executionId } = operation;
 
@@ -95,9 +99,7 @@ export class ActorExecutor {
 
       const operationMeta = diGlobalRegistry.getOperation(actorName, operationName);
       if (!operationMeta) {
-        const availableOps = diGlobalRegistry
-          .getOperationsForActor(actorName)
-          .map((op) => op.name);
+        const availableOps = diGlobalRegistry.getOperationsForActor(actorName).map((op) => op.name);
         throw new OperationNotFoundError(operationName, actorName, availableOps);
       }
 
@@ -111,7 +113,7 @@ export class ActorExecutor {
         mode,
         metadata: operation.metadata,
       };
-      const ctx = new ActorContext(execution, this.stateClient);
+      const ctx = new ActorContext(execution, this.stateClient, appendStream);
 
       const { actorClass } = actorMeta;
       let instance: any;

@@ -10,6 +10,7 @@ import { wrapWorkflowError, wrapWorkflowResultError } from '../errors/from-nativ
 import type { NativeClientHandle, Disposable, WorkflowExecutionDescription } from '../core/types';
 import { WorkflowStatus } from '../core/types';
 import * as protocol from './protocol';
+import { DEFAULT_STREAM, StreamReader, type StreamReadOptions } from '../stream';
 import type { CancelOptions } from './types';
 import { durationToMillis } from '../workflow/types';
 
@@ -87,6 +88,48 @@ export class WorkflowHandle<T = unknown> implements Disposable {
   /** The workflow, and its run when the handle names one. */
   private get ref(): { workflowId: string; runId: string } {
     return { workflowId: this.workflowId, runId: this.runId ?? '' };
+  }
+
+  /**
+   * Read a stream the run's tasks write, live.
+   *
+   * Iterate the reader for its chunks: it waits for each as it is written and
+   * ends once the run has ended and every chunk is read, going on into the
+   * run that continues it unless `followRuns` is false. Keep
+   * `reader.nextOffset` to resume after a disconnect.
+   *
+   * @example
+   * ```typescript
+   * for await (const chunk of handle.stream('tokens')) {
+   *   process.stdout.write(String(chunk.value));
+   * }
+   * ```
+   */
+  stream(
+    name: string = DEFAULT_STREAM,
+    options: StreamReadOptions & { followRuns?: boolean } = {}
+  ): StreamReader {
+    this.ensureNotDisposed();
+    return new StreamReader(
+      async (read) => {
+        try {
+          return protocol.expect(
+            await protocol.call(this.client, { oneofKind: 'readStream', readStream: read }),
+            'streamChunks'
+          ).streamChunks;
+        } catch (err) {
+          throw wrapWorkflowError(
+            err,
+            `Failed to read stream ${read.stream} of workflow ${this.workflowId}`,
+            this.workflowId
+          );
+        }
+      },
+      { oneofKind: 'workflow', workflow: this.ref },
+      name,
+      options,
+      options.followRuns ?? true
+    );
   }
 
   /**

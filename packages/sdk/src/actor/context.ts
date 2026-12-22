@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import { DEFAULT_STREAM, StreamWriter, type AppendStream } from '../stream';
 import type { OperationMode } from '../di/types';
 
 /**
@@ -129,7 +130,9 @@ export class ActorState {
       this._operationId
     );
     if (!response.success) {
-      throw new Error(`Failed to set state key "${stateKey}" for actor ${this._actorName}[${this._key}]`);
+      throw new Error(
+        `Failed to set state key "${stateKey}" for actor ${this._actorName}[${this._key}]`
+      );
     }
   }
 
@@ -230,7 +233,15 @@ export class ActorContext {
   /** Metadata from the operation request; empty when none was sent. */
   public readonly metadata: Record<string, string>;
 
-  constructor(execution: ActorExecution, stateClient: ActorStateClient) {
+  /** Hands a stream write to the worker host. */
+  private readonly appendStream?: AppendStream;
+
+  constructor(
+    execution: ActorExecution,
+    stateClient: ActorStateClient,
+    appendStream?: AppendStream
+  ) {
+    this.appendStream = appendStream;
     this.actorName = execution.actorName;
     this.key = execution.key;
     this.operationName = execution.operationName;
@@ -245,5 +256,26 @@ export class ActorContext {
       stateClient,
       execution.operationId
     );
+  }
+
+  /**
+   * A stream of this actor instance, to write to as the operation goes, such
+   * as a model's tokens for a conversation. Clients read it with
+   * `client.actorStream(actor, key, name)`: the whole instance's, across
+   * operations, or one operation's. Only an exclusive operation writes
+   * streams.
+   *
+   * @example
+   * ```typescript
+   * for await (const token of model.stream(prompt)) {
+   *   await ctx.stream('tokens').write(token);
+   * }
+   * ```
+   */
+  stream(name: string = DEFAULT_STREAM): StreamWriter {
+    return new StreamWriter(name, this.appendStream, {
+      oneofKind: 'actorOperation',
+      actorOperation: { operationId: this.operationId, executionId: this.executionId },
+    });
   }
 }
