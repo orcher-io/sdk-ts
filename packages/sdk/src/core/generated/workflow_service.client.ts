@@ -5,6 +5,8 @@
 import type { RpcTransport } from "@protobuf-ts/runtime-rpc";
 import type { ServiceInfo } from "@protobuf-ts/runtime-rpc";
 import { WorkflowService } from "./workflow_service";
+import type { ReadRunStreamResponse } from "./workflow_service";
+import type { ReadRunStreamRequest } from "./workflow_service";
 import type { BatchStartWorkflowResponse } from "./workflow_service";
 import type { BatchStartWorkflowRequest } from "./workflow_service";
 import type { BatchSendEventResponse } from "./workflow_service";
@@ -145,6 +147,30 @@ export interface IWorkflowServiceClient {
      * @generated from protobuf rpc: BatchStartWorkflow
      */
     batchStartWorkflow(input: BatchStartWorkflowRequest, options?: RpcOptions): UnaryCall<BatchStartWorkflowRequest, BatchStartWorkflowResponse>;
+    /**
+     * ReadRunStream reads chunks of a workflow run's stream from an offset, in
+     * order. A client that loses its connection reads again from the
+     * next_offset of the last answer it received, and so misses nothing and
+     * sees nothing twice. The run's result is still the full answer; a stream
+     * only shows the run's output as it is written.
+     *
+     * With wait set, a read that finds no chunk at its offset waits for one,
+     * or for the run to finish, until wait passes, and then answers with what
+     * it has, which may be nothing. The server waits at most 5 minutes, however
+     * long wait is, so a client's own deadline should allow a little more than
+     * the wait it asks for, up to that.
+     *
+     * When the run was replaced by another (it was restarted fresh, retried or
+     * reset), the answer names the replacement in successor_execution_id once
+     * the replaced run's stream has been read to its end. Its streams are its
+     * own and start at offset 0.
+     *
+     * A run that does not exist is refused with NOT_FOUND. A stream that has
+     * no chunk yet is not an error: it reads as empty.
+     *
+     * @generated from protobuf rpc: ReadRunStream
+     */
+    readRunStream(input: ReadRunStreamRequest, options?: RpcOptions): UnaryCall<ReadRunStreamRequest, ReadRunStreamResponse>;
 }
 /**
  * WorkflowService provides the client API for starting and managing workflows.
@@ -301,5 +327,32 @@ export class WorkflowServiceClient implements IWorkflowServiceClient, ServiceInf
     batchStartWorkflow(input: BatchStartWorkflowRequest, options?: RpcOptions): UnaryCall<BatchStartWorkflowRequest, BatchStartWorkflowResponse> {
         const method = this.methods[13]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<BatchStartWorkflowRequest, BatchStartWorkflowResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * ReadRunStream reads chunks of a workflow run's stream from an offset, in
+     * order. A client that loses its connection reads again from the
+     * next_offset of the last answer it received, and so misses nothing and
+     * sees nothing twice. The run's result is still the full answer; a stream
+     * only shows the run's output as it is written.
+     *
+     * With wait set, a read that finds no chunk at its offset waits for one,
+     * or for the run to finish, until wait passes, and then answers with what
+     * it has, which may be nothing. The server waits at most 5 minutes, however
+     * long wait is, so a client's own deadline should allow a little more than
+     * the wait it asks for, up to that.
+     *
+     * When the run was replaced by another (it was restarted fresh, retried or
+     * reset), the answer names the replacement in successor_execution_id once
+     * the replaced run's stream has been read to its end. Its streams are its
+     * own and start at offset 0.
+     *
+     * A run that does not exist is refused with NOT_FOUND. A stream that has
+     * no chunk yet is not an error: it reads as empty.
+     *
+     * @generated from protobuf rpc: ReadRunStream
+     */
+    readRunStream(input: ReadRunStreamRequest, options?: RpcOptions): UnaryCall<ReadRunStreamRequest, ReadRunStreamResponse> {
+        const method = this.methods[14]!, opt = this._transport.mergeOptions(options);
+        return stackIntercept<ReadRunStreamRequest, ReadRunStreamResponse>("unary", this._transport, method, opt, input);
     }
 }

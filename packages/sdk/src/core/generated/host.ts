@@ -12,6 +12,7 @@ import type { PartialMessage } from "@protobuf-ts/runtime";
 import { reflectionMergePartial } from "@protobuf-ts/runtime";
 import { MessageType } from "@protobuf-ts/runtime";
 import { Failure } from "./kernel";
+import { RateLimit } from "./kernel";
 import { Duration } from "./google/protobuf/duration";
 import { Payload } from "./kernel";
 import { RunRef } from "./kernel";
@@ -85,6 +86,13 @@ export interface TaskAssignment {
     headers: {
         [key: string]: Payload;
     };
+    /**
+     * The provider rate limit the task counts against, as it was scheduled.
+     * Unset: none.
+     *
+     * @generated from protobuf field: orcher.kernel.v1.RateLimit rate_limit = 10
+     */
+    rateLimit?: RateLimit;
 }
 /**
  * TaskHeartbeat is a running task saying it is alive, with progress details.
@@ -153,6 +161,21 @@ export interface TaskOutcome {
     } | {
         oneofKind: undefined;
     };
+    /**
+     * The tokens the attempt actually used against its rate limit, whatever
+     * its result; 0 when not known. Corrects the cost it was expected to use.
+     *
+     * @generated from protobuf field: uint64 rate_limit_used_cost = 4
+     */
+    rateLimitUsedCost: string;
+    /**
+     * The provider refused the call over its rate limit and said how long to
+     * wait. Read with a failure only: the engine pauses the limit's key and
+     * runs the task again after the wait, without counting the attempt.
+     *
+     * @generated from protobuf field: google.protobuf.Duration rate_limited_for = 5
+     */
+    rateLimitedFor?: Duration;
 }
 // ============================================================================
 // Actors
@@ -291,7 +314,8 @@ class TaskAssignment$Type extends MessageType<TaskAssignment> {
             { no: 6, name: "attempt", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
             { no: 7, name: "attempt_timeout", kind: "message", T: () => Duration },
             { no: 8, name: "heartbeat_timeout", kind: "message", T: () => Duration },
-            { no: 9, name: "headers", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "message", T: () => Payload } }
+            { no: 9, name: "headers", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "message", T: () => Payload } },
+            { no: 10, name: "rate_limit", kind: "message", T: () => RateLimit }
         ]);
     }
     override create(value?: PartialMessage<TaskAssignment>): TaskAssignment {
@@ -337,6 +361,9 @@ class TaskAssignment$Type extends MessageType<TaskAssignment> {
                     break;
                 case /* map<string, orcher.kernel.v1.Payload> headers */ 9:
                     this.binaryReadMap9(message.headers, reader, options);
+                    break;
+                case /* orcher.kernel.v1.RateLimit rate_limit */ 10:
+                    message.rateLimit = RateLimit.internalBinaryRead(reader, reader.uint32(), options, message.rateLimit);
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -397,6 +424,9 @@ class TaskAssignment$Type extends MessageType<TaskAssignment> {
             Payload.internalBinaryWrite(message.headers[k], writer, options);
             writer.join().join();
         }
+        /* orcher.kernel.v1.RateLimit rate_limit = 10; */
+        if (message.rateLimit)
+            RateLimit.internalBinaryWrite(message.rateLimit, writer.tag(10, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -514,13 +544,16 @@ class TaskOutcome$Type extends MessageType<TaskOutcome> {
         super("orcher.host.v1.TaskOutcome", [
             { no: 1, name: "token", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
             { no: 2, name: "value", kind: "message", oneof: "result", T: () => Payload },
-            { no: 3, name: "failure", kind: "message", oneof: "result", T: () => Failure }
+            { no: 3, name: "failure", kind: "message", oneof: "result", T: () => Failure },
+            { no: 4, name: "rate_limit_used_cost", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 5, name: "rate_limited_for", kind: "message", T: () => Duration }
         ]);
     }
     override create(value?: PartialMessage<TaskOutcome>): TaskOutcome {
         const message = globalThis.Object.create((this.messagePrototype!));
         message.token = new Uint8Array(0);
         message.result = { oneofKind: undefined };
+        message.rateLimitUsedCost = "0";
         if (value !== undefined)
             reflectionMergePartial<TaskOutcome>(this, message, value!);
         return message;
@@ -545,6 +578,12 @@ class TaskOutcome$Type extends MessageType<TaskOutcome> {
                         failure: Failure.internalBinaryRead(reader, reader.uint32(), options, (message.result as any).failure)
                     };
                     break;
+                case /* uint64 rate_limit_used_cost */ 4:
+                    message.rateLimitUsedCost = reader.uint64().toString();
+                    break;
+                case /* google.protobuf.Duration rate_limited_for */ 5:
+                    message.rateLimitedFor = Duration.internalBinaryRead(reader, reader.uint32(), options, message.rateLimitedFor);
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -566,6 +605,12 @@ class TaskOutcome$Type extends MessageType<TaskOutcome> {
         /* orcher.kernel.v1.Failure failure = 3; */
         if (message.result.oneofKind === "failure")
             Failure.internalBinaryWrite(message.result.failure, writer.tag(3, WireType.LengthDelimited).fork(), options).join();
+        /* uint64 rate_limit_used_cost = 4; */
+        if (message.rateLimitUsedCost !== "0")
+            writer.tag(4, WireType.Varint).uint64(message.rateLimitUsedCost);
+        /* google.protobuf.Duration rate_limited_for = 5; */
+        if (message.rateLimitedFor)
+            Duration.internalBinaryWrite(message.rateLimitedFor, writer.tag(5, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

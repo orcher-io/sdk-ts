@@ -5,6 +5,8 @@
 import type { RpcTransport } from "@protobuf-ts/runtime-rpc";
 import type { ServiceInfo } from "@protobuf-ts/runtime-rpc";
 import { ExecutionService } from "./execution_service";
+import type { AppendRunStreamResponse } from "./execution_service";
+import type { AppendRunStreamRequest } from "./execution_service";
 import type { RecordReplayVerdictResponse } from "./execution_service";
 import type { RecordReplayVerdictRequest } from "./execution_service";
 import type { ShutdownWorkerResponse } from "./execution_service";
@@ -213,6 +215,44 @@ export interface IExecutionServiceClient {
      * @generated from protobuf rpc: RecordReplayVerdict
      */
     recordReplayVerdict(input: RecordReplayVerdictRequest, options?: RpcOptions): UnaryCall<RecordReplayVerdictRequest, RecordReplayVerdictResponse>;
+    /**
+     * AppendRunStream appends chunks to the streams of the workflow run that
+     * a running task belongs to, so clients can read the task's progress (for
+     * example the tokens of a model reply) while the run is still going. The
+     * run's result stays the full answer: a stream is extra output, not a
+     * replacement for it.
+     *
+     * Each chunk gets the next offset of its stream, counted from 0 without
+     * gaps, and the response returns them in the order the appends were sent.
+     * Chunks that repeat a (stream, sequence) pair the same task attempt has
+     * already appended are not stored again: the response returns the offset
+     * they got the first time, so a service can resend a call whose answer it
+     * never received.
+     * The server does not compare a repeated chunk's content with what it
+     * stored: the first chunk under a (stream, sequence) pair stands.
+     *
+     * Offsets follow the order chunks arrive in, not their sequence numbers.
+     * The server neither requires sequences to be contiguous nor reorders
+     * them; a writer that wants its order kept sends one call per stream at a
+     * time.
+     *
+     * A token that no longer belongs to the current attempt of its task (the
+     * task timed out, was retried, completed or was canceled) is refused with
+     * FAILED_PRECONDITION and nothing is appended. So is an append to a run
+     * that has finished: a finished run's streams take no more chunks. A chunk
+     * larger than the server allows is refused with INVALID_ARGUMENT, and then
+     * no chunk of the call is appended.
+     *
+     * An actor operation appends to its actor instance's streams the same way,
+     * naming itself in `actor` instead of a task token. Only the exclusive
+     * operation that holds the instance may append: a shared operation, or one
+     * that has completed or timed out, is refused with FAILED_PRECONDITION and
+     * nothing is appended. Clients read actor streams with
+     * ActorService.ReadActorStream.
+     *
+     * @generated from protobuf rpc: AppendRunStream
+     */
+    appendRunStream(input: AppendRunStreamRequest, options?: RpcOptions): UnaryCall<AppendRunStreamRequest, AppendRunStreamResponse>;
 }
 /**
  * ExecutionService is the API services (execution runtimes) use to poll for
@@ -440,5 +480,46 @@ export class ExecutionServiceClient implements IExecutionServiceClient, ServiceI
     recordReplayVerdict(input: RecordReplayVerdictRequest, options?: RpcOptions): UnaryCall<RecordReplayVerdictRequest, RecordReplayVerdictResponse> {
         const method = this.methods[16]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<RecordReplayVerdictRequest, RecordReplayVerdictResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * AppendRunStream appends chunks to the streams of the workflow run that
+     * a running task belongs to, so clients can read the task's progress (for
+     * example the tokens of a model reply) while the run is still going. The
+     * run's result stays the full answer: a stream is extra output, not a
+     * replacement for it.
+     *
+     * Each chunk gets the next offset of its stream, counted from 0 without
+     * gaps, and the response returns them in the order the appends were sent.
+     * Chunks that repeat a (stream, sequence) pair the same task attempt has
+     * already appended are not stored again: the response returns the offset
+     * they got the first time, so a service can resend a call whose answer it
+     * never received.
+     * The server does not compare a repeated chunk's content with what it
+     * stored: the first chunk under a (stream, sequence) pair stands.
+     *
+     * Offsets follow the order chunks arrive in, not their sequence numbers.
+     * The server neither requires sequences to be contiguous nor reorders
+     * them; a writer that wants its order kept sends one call per stream at a
+     * time.
+     *
+     * A token that no longer belongs to the current attempt of its task (the
+     * task timed out, was retried, completed or was canceled) is refused with
+     * FAILED_PRECONDITION and nothing is appended. So is an append to a run
+     * that has finished: a finished run's streams take no more chunks. A chunk
+     * larger than the server allows is refused with INVALID_ARGUMENT, and then
+     * no chunk of the call is appended.
+     *
+     * An actor operation appends to its actor instance's streams the same way,
+     * naming itself in `actor` instead of a task token. Only the exclusive
+     * operation that holds the instance may append: a shared operation, or one
+     * that has completed or timed out, is refused with FAILED_PRECONDITION and
+     * nothing is appended. Clients read actor streams with
+     * ActorService.ReadActorStream.
+     *
+     * @generated from protobuf rpc: AppendRunStream
+     */
+    appendRunStream(input: AppendRunStreamRequest, options?: RpcOptions): UnaryCall<AppendRunStreamRequest, AppendRunStreamResponse> {
+        const method = this.methods[17]!, opt = this._transport.mergeOptions(options);
+        return stackIntercept<AppendRunStreamRequest, AppendRunStreamResponse>("unary", this._transport, method, opt, input);
     }
 }

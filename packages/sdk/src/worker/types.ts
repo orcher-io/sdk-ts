@@ -757,6 +757,17 @@ export interface ExecutionMetadata {
   heartbeatTimeoutMs?: number;
 
   /**
+   * The provider rate limit a task runs under, as its workflow asked.
+   */
+  rateLimit?: { key: string; cost: number };
+
+  /**
+   * Where a task records what it used against its rate limit, for the worker
+   * to read once the task ends.
+   */
+  rateLimitUse?: { used: number };
+
+  /**
    * Task queue
    */
   taskQueue: string;

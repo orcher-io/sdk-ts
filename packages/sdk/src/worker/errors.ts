@@ -4,6 +4,8 @@
  * @module @orcher/sdk/worker/errors
  */
 
+import { RateLimitedError } from '../errors';
+
 /**
  * Base class for errors raised by the worker.
  *
@@ -331,4 +333,20 @@ export function describeTaskFailure(error: unknown): {
     type: named ?? raised.constructor?.name ?? 'Error',
     nonRetryable: raisedAsNonRetryable(error),
   };
+}
+
+/**
+ * The wait a provider asked for, in milliseconds, when what a task threw is a
+ * `RateLimitedError` (the executor's wrapping looked through); `undefined`
+ * for any other error.
+ */
+export function rateLimitedFor(error: unknown): number | undefined {
+  let seen: unknown = error;
+  for (let depth = 0; depth < 5 && seen instanceof Error; depth++) {
+    if (seen instanceof RateLimitedError) {
+      return seen.retryAfterMs;
+    }
+    seen = seen.cause;
+  }
+  return undefined;
 }

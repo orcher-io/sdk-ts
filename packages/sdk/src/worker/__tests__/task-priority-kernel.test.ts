@@ -45,9 +45,7 @@ describe('task priority on the kernel command', () => {
 
   it('carries a priority passed for one call', async () => {
     expect(
-      await scheduledPriority(async (ctx) =>
-        ctx.executeTask(tasks.plainRefund, null, { priority: 3 })
-      )
+      await scheduledPriority(async (ctx) => ctx.executeTask(tasks.plainRefund, null).priority(3))
     ).toBe(3);
   });
 

@@ -720,6 +720,9 @@ function kernelCommand(command: any): Command {
               : undefined,
           retryPolicy: policy ? retryPolicy(policy) : undefined,
           priority: typeof command.priority === 'number' ? command.priority : 0,
+          rateLimit: command.rateLimit
+            ? { key: command.rateLimit.key, cost: String(command.rateLimit.cost) }
+            : undefined,
         }),
       });
     }
@@ -959,7 +962,7 @@ function jsonBytes(value: unknown): Uint8Array {
   return new TextEncoder().encode(JSON.stringify(value ?? null));
 }
 
-function duration(ms: number): Duration {
+export function duration(ms: number): Duration {
   return {
     seconds: String(Math.floor(ms / 1000)),
     nanos: Math.round((ms % 1000) * 1_000_000),

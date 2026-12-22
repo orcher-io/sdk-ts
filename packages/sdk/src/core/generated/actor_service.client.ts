@@ -5,6 +5,8 @@
 import type { RpcTransport } from "@protobuf-ts/runtime-rpc";
 import type { ServiceInfo } from "@protobuf-ts/runtime-rpc";
 import { ActorService } from "./actor_service";
+import type { ReadActorStreamResponse } from "./actor_service";
+import type { ReadActorStreamRequest } from "./actor_service";
 import type { HeartbeatResponse } from "./actor_service";
 import type { HeartbeatRequest } from "./actor_service";
 import type { RegisterHandlersResponse } from "./actor_service";
@@ -98,6 +100,28 @@ export interface IActorServiceClient {
      * @generated from protobuf rpc: Heartbeat
      */
     heartbeat(input: HeartbeatRequest, options?: RpcOptions): UnaryCall<HeartbeatRequest, HeartbeatResponse>;
+    /**
+     * Client -> Server: ReadActorStream reads chunks of an actor instance's
+     * stream from an offset, for example the tokens of a model reply while the
+     * operation that writes them runs. Operations append with
+     * ExecutionService.AppendRunStream, naming themselves in its actor field.
+     *
+     * A stream belongs to the instance, not to one operation: offsets count
+     * from 0 without gaps across every operation that ever appended to it, so
+     * a client can follow a conversation across turns. Each chunk names the
+     * operation that wrote it, and a read can be narrowed to one operation.
+     *
+     * An instance never ends, so its streams never close. The server trims old
+     * chunks by age or count, as it is configured to; a read from below the
+     * trimmed point starts at the first chunk still held, and says where that
+     * is. A read narrowed to one operation reports when that operation has
+     * finished and every chunk it wrote has been returned.
+     *
+     * An instance no operation has appended to reads as an empty stream.
+     *
+     * @generated from protobuf rpc: ReadActorStream
+     */
+    readActorStream(input: ReadActorStreamRequest, options?: RpcOptions): UnaryCall<ReadActorStreamRequest, ReadActorStreamResponse>;
 }
 /**
  * ActorService is the API for actors: stateful objects addressed by type and
@@ -202,5 +226,30 @@ export class ActorServiceClient implements IActorServiceClient, ServiceInfo {
     heartbeat(input: HeartbeatRequest, options?: RpcOptions): UnaryCall<HeartbeatRequest, HeartbeatResponse> {
         const method = this.methods[8]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<HeartbeatRequest, HeartbeatResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * Client -> Server: ReadActorStream reads chunks of an actor instance's
+     * stream from an offset, for example the tokens of a model reply while the
+     * operation that writes them runs. Operations append with
+     * ExecutionService.AppendRunStream, naming themselves in its actor field.
+     *
+     * A stream belongs to the instance, not to one operation: offsets count
+     * from 0 without gaps across every operation that ever appended to it, so
+     * a client can follow a conversation across turns. Each chunk names the
+     * operation that wrote it, and a read can be narrowed to one operation.
+     *
+     * An instance never ends, so its streams never close. The server trims old
+     * chunks by age or count, as it is configured to; a read from below the
+     * trimmed point starts at the first chunk still held, and says where that
+     * is. A read narrowed to one operation reports when that operation has
+     * finished and every chunk it wrote has been returned.
+     *
+     * An instance no operation has appended to reads as an empty stream.
+     *
+     * @generated from protobuf rpc: ReadActorStream
+     */
+    readActorStream(input: ReadActorStreamRequest, options?: RpcOptions): UnaryCall<ReadActorStreamRequest, ReadActorStreamResponse> {
+        const method = this.methods[9]!, opt = this._transport.mergeOptions(options);
+        return stackIntercept<ReadActorStreamRequest, ReadActorStreamResponse>("unary", this._transport, method, opt, input);
     }
 }

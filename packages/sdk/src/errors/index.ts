@@ -685,6 +685,37 @@ export class TaskError extends OrchestrationError {
 }
 
 /**
+ * The provider refused a task's call over its rate limit and asked for a wait,
+ * as its `Retry-After` header says.
+ *
+ * A task running under a rate limit (`rateLimit` on its call's options) that
+ * throws it has its limit's key paused for that long, for every task sharing
+ * the key, and runs again after the wait. That attempt does not count against
+ * its retry policy. A task with no rate limit is retried as its policy says,
+ * like any other failure.
+ *
+ * @example
+ * ```typescript
+ * const response = await fetch(url, request);
+ * if (response.status === 429) {
+ *   const seconds = Number(response.headers.get('retry-after') ?? 1);
+ *   throw new RateLimitedError(seconds * 1000, await response.text());
+ * }
+ * ```
+ */
+export class RateLimitedError extends TaskError {
+  /** How long the provider asked to wait, in milliseconds. */
+  readonly retryAfterMs: number;
+
+  constructor(retryAfterMs: number, message = 'Rate limited by the provider') {
+    super(message, ErrorCode.TASK_EXECUTION_FAILED, { retryAfterMs });
+    this.name = 'RateLimited';
+    this.retryAfterMs = Math.max(0, retryAfterMs);
+    Object.setPrototypeOf(this, RateLimitedError.prototype);
+  }
+}
+
+/**
  * Client operation errors.
  *
  * Re-exported from the transport layer rather than redefined here, so there is
@@ -772,7 +803,6 @@ export class SerializationError extends OrchestrationError {
     });
   }
 }
-
 
 /**
  * Invalid or missing configuration. Always critical, so never retried.

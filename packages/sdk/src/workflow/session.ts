@@ -24,6 +24,7 @@
 import type { WorkflowContext } from './context';
 import { WorkflowCommandType, type ScheduleTaskCommand } from './context';
 import type { TaskReference } from '../di/types';
+import { TaskCall } from './task-call';
 
 /**
  * Internal task type names and the session queue separator. They must match the
@@ -86,7 +87,7 @@ export class SessionContext {
 
   constructor(
     private readonly ctx: WorkflowContext,
-    info: SessionInfo,
+    info: SessionInfo
   ) {
     this._info = { ...info, state: SessionState.OPEN };
   }
@@ -97,17 +98,22 @@ export class SessionContext {
    * Behaves identically to {@link WorkflowContext.executeTask} except the task
    * is routed to the session's worker-specific queue.
    */
-  async executeTask<I, O>(taskRef: TaskReference<I, O>, input: I): Promise<O> {
+  executeTask<I, O>(taskRef: TaskReference<I, O>, input: I): TaskCall<O> {
     if (this._info.state !== SessionState.OPEN) {
-      throw new Error(
-        `Cannot execute task on session '${this._info.session_id}': state is ${this._info.state}`,
+      return new TaskCall<O>(
+        Promise.reject(
+          new Error(
+            `Cannot execute task on session '${this._info.session_id}': state is ${this._info.state}`
+          )
+        )
       );
     }
 
-    // Route the next executeTask to the session queue.
+    // Route the next executeTask to the session queue. executeTask reads it
+    // as the call is made.
     (this.ctx as any).state.taskQueueOverride = this._info.session_queue;
     try {
-      return await this.ctx.executeTask(taskRef, input);
+      return this.ctx.executeTask(taskRef, input);
     } finally {
       // executeTask clears the override when it schedules the task. Clearing it
       // here too covers the paths that return or throw before that point, such
@@ -120,7 +126,7 @@ export class SessionContext {
   complete(): void {
     if (this._info.state !== SessionState.OPEN) {
       console.warn(
-        `Attempted to complete session '${this._info.session_id}' that is not open (state=${this._info.state})`,
+        `Attempted to complete session '${this._info.session_id}' that is not open (state=${this._info.state})`
       );
       return;
     }

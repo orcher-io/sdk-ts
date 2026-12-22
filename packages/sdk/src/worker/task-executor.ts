@@ -269,7 +269,9 @@ export class TaskExecutor {
       this.updateDurationStats(duration);
       this.stats.successfulExecutions++;
 
-      this.logger.debug(`Task completed: ${request.type} (${request.executionId}) in ${duration}ms`);
+      this.logger.debug(
+        `Task completed: ${request.type} (${request.executionId}) in ${duration}ms`
+      );
 
       return {
         executionId: request.executionId,
@@ -360,6 +362,8 @@ export class TaskExecutor {
         runId: request.metadata.runId || 'unknown',
         attempt: request.metadata.attempt,
         heartbeatTimeout: (request.metadata as { heartbeatTimeoutMs?: number }).heartbeatTimeoutMs,
+        rateLimit: request.metadata.rateLimit,
+        rateLimitUse: request.metadata.rateLimitUse,
       },
       cancellationToken
     );

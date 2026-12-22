@@ -12,7 +12,10 @@ import { WireType } from "@protobuf-ts/runtime";
 import type { PartialMessage } from "@protobuf-ts/runtime";
 import { reflectionMergePartial } from "@protobuf-ts/runtime";
 import { MessageType } from "@protobuf-ts/runtime";
+import { Payload } from "./types";
 import { ReplayVerdict } from "./types";
+import { ReplayDiverged } from "./types";
+import { RateLimitUse } from "./types";
 import { RetryPolicy } from "./types";
 import { Failure } from "./types";
 import { Command } from "./types";
@@ -107,6 +110,60 @@ export interface PollWorkflowExecutionRequest {
      * @generated from protobuf field: bool verify_activations = 12
      */
     verifyActivations: boolean;
+    /**
+     * Restricts this poll to activations of the runs listed: the runs whose
+     * code this worker holds live, which it can continue without replaying
+     * their journals. A worker sets it while every place it has for live runs
+     * is taken, so that a run it would have to replay waits in the queue for a
+     * worker with room instead of costing a replay on every step. The server
+     * hands such a poll only activations of these runs, and leaves every other
+     * run queued; a run listed that is not ready, or not on this queue, is
+     * skipped. Unset, the default and every worker from before it: the poll
+     * takes any run on the queue. Set with no runs listed, the poll takes
+     * nothing and only waits out its timeout.
+     *
+     * @generated from protobuf field: orcher.v1.HeldRuns only_held_runs = 13
+     */
+    onlyHeldRuns?: HeldRuns;
+    /**
+     * This worker renews the claim of every activation it holds, with
+     * CheckpointWorkflowExecution, from when the poll brings it until its
+     * completion is sent: about every third of the claim term
+     * (claim_term on the response), and at least every 30 seconds. The server
+     * may then give an activation a short term, so one the worker never
+     * answers (its reply lost, a hand-back that did not land, a process that
+     * stopped) is handed out again within that term instead of after the
+     * server's full claim timeout. A run started with a task timeout keeps it
+     * as its term. False, the default and every worker from before it: the
+     * server's claim timeout, five minutes by default.
+     *
+     * @generated from protobuf field: bool renews_claims = 14
+     */
+    renewsClaims: boolean;
+}
+/**
+ * HeldRuns lists the runs a worker holds live.
+ *
+ * @generated from protobuf message orcher.v1.HeldRuns
+ */
+export interface HeldRuns {
+    /**
+     * The runs' execution ids (PollWorkflowExecutionResponse.execution_id).
+     * The server may ignore entries past the first 1000.
+     *
+     * @generated from protobuf field: repeated string execution_ids = 1
+     */
+    executionIds: string[];
+    /**
+     * Also hand the poll a run not listed whose journal has at most this many
+     * entries: one the worker can still replay for about what a step of a run
+     * it holds costs, so a worker with free slots keeps them busy, and a new
+     * run starts at once instead of waiting for a place. A run listed is
+     * preferred, then the longest waiting. 0, the default: only runs listed.
+     *
+     * @generated from protobuf field: uint32 or_journal_up_to = 2
+     */
+    orJournalUpTo: number;
 }
 /**
  * PollWorkflowExecutionResponse contains workflow execution work.
@@ -737,6 +794,13 @@ export interface PollTaskExecutionResponse {
      * @generated from protobuf field: uint32 priority = 17
      */
     priority: number;
+    /**
+     * The rate limit the task counts against, as it was scheduled; unset for
+     * none. A worker reports what the task used against it on completion.
+     *
+     * @generated from protobuf field: orcher.v1.RateLimitUse rate_limit = 18
+     */
+    rateLimit?: RateLimitUse;
 }
 /**
  * CompleteTaskExecutionRequest reports successful task completion.
@@ -768,6 +832,15 @@ export interface CompleteTaskExecutionRequest {
      * @generated from protobuf field: bytes result = 4
      */
     result: Uint8Array;
+    /**
+     * How much of its rate limit's token limit the task used, for a task
+     * scheduled with one (PollTaskExecutionResponse.rate_limit): the key is
+     * charged the difference from the cost it was expected to use. 0: it used
+     * what was expected.
+     *
+     * @generated from protobuf field: uint64 rate_limit_used_cost = 5
+     */
+    rateLimitUsedCost: string;
 }
 /**
  * CompleteTaskExecutionResponse acknowledges task completion and may hand
@@ -817,6 +890,23 @@ export interface FailTaskExecutionRequest {
      * @generated from protobuf field: orcher.v1.Failure failure = 4
      */
     failure?: Failure;
+    /**
+     * How much of its rate limit's token limit the task used before failing,
+     * as on completion.
+     *
+     * @generated from protobuf field: uint64 rate_limit_used_cost = 5
+     */
+    rateLimitUsedCost: string;
+    /**
+     * The task failed because the service it called refused it over a rate
+     * limit, and said to wait this long. The engine stops handing out tasks of
+     * the task's rate-limit key, on every engine, for this long, and retries
+     * this task after it without counting the attempt. Unset: the failure is
+     * the task's own, and its retry policy applies as usual.
+     *
+     * @generated from protobuf field: google.protobuf.Duration rate_limited_for = 6
+     */
+    rateLimitedFor?: Duration;
 }
 /**
  * FailTaskExecutionResponse acknowledges task failure.
@@ -1231,6 +1321,23 @@ export interface ReleaseWorkflowExecutionRequest {
      * @generated from protobuf field: bool history_missing = 6
      */
     historyMissing: boolean;
+    /**
+     * Set when the worker hands the step back because its code does not replay
+     * the run's history: where the code first disagrees with it. The engine
+     * records it on the run (ActivationRefusal) until an activation of the run
+     * is applied.
+     *
+     * @generated from protobuf field: orcher.v1.ReplayDiverged refused = 7
+     */
+    refused?: ReplayDiverged;
+    /**
+     * With refused: the release this worker declared on its polls
+     * (PollWorkflowExecutionRequest.version_id), shown with the refusal; empty
+     * when it declared none.
+     *
+     * @generated from protobuf field: string version_id = 8
+     */
+    versionId: string;
 }
 /**
  * ReleaseWorkflowExecutionResponse acknowledges the release.
@@ -1506,6 +1613,131 @@ export interface RespondUpdateTaskRequest {
 export interface RespondUpdateTaskResponse {
 }
 /**
+ * AppendRunStreamRequest appends chunks to the streams of a running task's
+ * workflow run.
+ *
+ * @generated from protobuf message orcher.v1.AppendRunStreamRequest
+ */
+export interface AppendRunStreamRequest {
+    /**
+     * Namespace of the task.
+     *
+     * @generated from protobuf field: string namespace = 1
+     */
+    namespace: string;
+    /**
+     * Identity of the service sending the chunks.
+     *
+     * @generated from protobuf field: string identity = 2
+     */
+    identity: string;
+    /**
+     * Task token from the poll response that handed out the task. It names
+     * the run whose streams the chunks go to, and the attempt that wrote them.
+     * Set exactly one of task_token and actor.
+     *
+     * @generated from protobuf field: bytes task_token = 3
+     */
+    taskToken: Uint8Array;
+    /**
+     * The chunks to append, in order. Chunks for different streams may be
+     * mixed in one call.
+     *
+     * @generated from protobuf field: repeated orcher.v1.RunStreamAppend appends = 4
+     */
+    appends: RunStreamAppend[];
+    /**
+     * Set instead of task_token by an actor operation, to append to the
+     * streams of the actor instance it runs on. namespace is not used then:
+     * actor instances belong to the caller's organization, as every actor
+     * call does.
+     *
+     * @generated from protobuf field: orcher.v1.ActorWriter actor = 5
+     */
+    actor?: ActorWriter;
+}
+/**
+ * ActorWriter names the actor operation that appends to its instance's
+ * streams.
+ *
+ * @generated from protobuf message orcher.v1.ActorWriter
+ */
+export interface ActorWriter {
+    /**
+     * ID of the service running the operation, as it polls with.
+     *
+     * @generated from protobuf field: string service_id = 1
+     */
+    serviceId: string;
+    /**
+     * ID of the operation, from ActorOperation.operation_id. It names the
+     * actor instance whose streams the chunks go to.
+     *
+     * @generated from protobuf field: string operation_id = 2
+     */
+    operationId: string;
+    /**
+     * The operation's attempt, from ActorOperation.attempt. 0 is read as 1.
+     * Chunk sequences are counted per attempt, as a task's are.
+     *
+     * @generated from protobuf field: int32 attempt = 3
+     */
+    attempt: number;
+}
+/**
+ * RunStreamAppend is one chunk to append to a run stream.
+ *
+ * @generated from protobuf message orcher.v1.RunStreamAppend
+ */
+export interface RunStreamAppend {
+    /**
+     * Name of the stream. Empty means the stream named "default". A run can
+     * have several streams, each with its own offsets; a stream is created by
+     * its first chunk.
+     *
+     * @generated from protobuf field: string stream = 1
+     */
+    stream: string;
+    /**
+     * The writer's own counter for this stream, starting at 1 for each task
+     * or actor operation attempt and going up by one per chunk. The server uses it to recognize
+     * a chunk it already stored, so a resent call does not append twice. Only
+     * its uniqueness matters to the server: a gap or a sequence out of order
+     * is stored as it arrives.
+     *
+     * @generated from protobuf field: uint64 sequence = 2
+     */
+    sequence: string;
+    /**
+     * The chunk's content, encoded like any other payload.
+     *
+     * @generated from protobuf field: orcher.v1.Payload data = 3
+     */
+    data?: Payload;
+}
+/**
+ * AppendRunStreamResponse returns the offsets the chunks got.
+ *
+ * @generated from protobuf message orcher.v1.AppendRunStreamResponse
+ */
+export interface AppendRunStreamResponse {
+    /**
+     * The offset of each chunk in its stream, in the order of the request's
+     * appends. A chunk the server had already stored gets its first offset.
+     *
+     * @generated from protobuf field: repeated uint64 offsets = 1
+     */
+    offsets: string[];
+    /**
+     * Cancellation of the task has been requested; it should stop and report
+     * itself canceled, as RecordTaskHeartbeatResponse would tell it. Always
+     * false for an actor operation.
+     *
+     * @generated from protobuf field: bool cancel_requested = 2
+     */
+    cancelRequested: boolean;
+}
+/**
  * QueryResultType indicates the type of query result.
  *
  * @generated from protobuf enum orcher.v1.QueryResultType
@@ -1559,7 +1791,9 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
             { no: 9, name: "worker_instance_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 10, name: "supported_step_ids", kind: "enum", repeat: 1 /*RepeatType.PACKED*/, T: () => ["orcher.v1.StepIdScheme", StepIdScheme, "STEP_ID_SCHEME_"] },
             { no: 11, name: "history_cached", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
-            { no: 12, name: "verify_activations", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+            { no: 12, name: "verify_activations", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 13, name: "only_held_runs", kind: "message", T: () => HeldRuns },
+            { no: 14, name: "renews_claims", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     override create(value?: PartialMessage<PollWorkflowExecutionRequest>): PollWorkflowExecutionRequest {
@@ -1572,6 +1806,7 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
         message.supportedStepIds = [];
         message.historyCached = false;
         message.verifyActivations = false;
+        message.renewsClaims = false;
         if (value !== undefined)
             reflectionMergePartial<PollWorkflowExecutionRequest>(this, message, value!);
         return message;
@@ -1611,6 +1846,12 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
                     break;
                 case /* bool verify_activations */ 12:
                     message.verifyActivations = reader.bool();
+                    break;
+                case /* orcher.v1.HeldRuns only_held_runs */ 13:
+                    message.onlyHeldRuns = HeldRuns.internalBinaryRead(reader, reader.uint32(), options, message.onlyHeldRuns);
+                    break;
+                case /* bool renews_claims */ 14:
+                    message.renewsClaims = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1655,6 +1896,12 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
         /* bool verify_activations = 12; */
         if (message.verifyActivations !== false)
             writer.tag(12, WireType.Varint).bool(message.verifyActivations);
+        /* orcher.v1.HeldRuns only_held_runs = 13; */
+        if (message.onlyHeldRuns)
+            HeldRuns.internalBinaryWrite(message.onlyHeldRuns, writer.tag(13, WireType.LengthDelimited).fork(), options).join();
+        /* bool renews_claims = 14; */
+        if (message.renewsClaims !== false)
+            writer.tag(14, WireType.Varint).bool(message.renewsClaims);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -1665,6 +1912,61 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
  * @generated MessageType for protobuf message orcher.v1.PollWorkflowExecutionRequest
  */
 export const PollWorkflowExecutionRequest = new PollWorkflowExecutionRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class HeldRuns$Type extends MessageType<HeldRuns> {
+    constructor() {
+        super("orcher.v1.HeldRuns", [
+            { no: 1, name: "execution_ids", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "or_journal_up_to", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<HeldRuns>): HeldRuns {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.executionIds = [];
+        message.orJournalUpTo = 0;
+        if (value !== undefined)
+            reflectionMergePartial<HeldRuns>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: HeldRuns): HeldRuns {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated string execution_ids */ 1:
+                    message.executionIds.push(reader.string());
+                    break;
+                case /* uint32 or_journal_up_to */ 2:
+                    message.orJournalUpTo = reader.uint32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: HeldRuns, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated string execution_ids = 1; */
+        for (let i = 0; i < message.executionIds.length; i++)
+            writer.tag(1, WireType.LengthDelimited).string(message.executionIds[i]);
+        /* uint32 or_journal_up_to = 2; */
+        if (message.orJournalUpTo !== 0)
+            writer.tag(2, WireType.Varint).uint32(message.orJournalUpTo);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.HeldRuns
+ */
+export const HeldRuns = new HeldRuns$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecutionResponse> {
     constructor() {
@@ -2592,7 +2894,8 @@ class PollTaskExecutionResponse$Type extends MessageType<PollTaskExecutionRespon
             { no: 14, name: "heartbeat_timeout", kind: "message", T: () => Duration },
             { no: 15, name: "retry_policy", kind: "message", T: () => RetryPolicy },
             { no: 16, name: "client_workflow_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 17, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+            { no: 17, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 18, name: "rate_limit", kind: "message", T: () => RateLimitUse }
         ]);
     }
     override create(value?: PartialMessage<PollTaskExecutionResponse>): PollTaskExecutionResponse {
@@ -2668,6 +2971,9 @@ class PollTaskExecutionResponse$Type extends MessageType<PollTaskExecutionRespon
                     break;
                 case /* uint32 priority */ 17:
                     message.priority = reader.uint32();
+                    break;
+                case /* orcher.v1.RateLimitUse rate_limit */ 18:
+                    message.rateLimit = RateLimitUse.internalBinaryRead(reader, reader.uint32(), options, message.rateLimit);
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2748,6 +3054,9 @@ class PollTaskExecutionResponse$Type extends MessageType<PollTaskExecutionRespon
         /* uint32 priority = 17; */
         if (message.priority !== 0)
             writer.tag(17, WireType.Varint).uint32(message.priority);
+        /* orcher.v1.RateLimitUse rate_limit = 18; */
+        if (message.rateLimit)
+            RateLimitUse.internalBinaryWrite(message.rateLimit, writer.tag(18, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2765,7 +3074,8 @@ class CompleteTaskExecutionRequest$Type extends MessageType<CompleteTaskExecutio
             { no: 1, name: "task_token", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
             { no: 2, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 4, name: "result", kind: "scalar", T: 12 /*ScalarType.BYTES*/ }
+            { no: 4, name: "result", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 5, name: "rate_limit_used_cost", kind: "scalar", T: 4 /*ScalarType.UINT64*/ }
         ]);
     }
     override create(value?: PartialMessage<CompleteTaskExecutionRequest>): CompleteTaskExecutionRequest {
@@ -2774,6 +3084,7 @@ class CompleteTaskExecutionRequest$Type extends MessageType<CompleteTaskExecutio
         message.namespace = "";
         message.identity = "";
         message.result = new Uint8Array(0);
+        message.rateLimitUsedCost = "0";
         if (value !== undefined)
             reflectionMergePartial<CompleteTaskExecutionRequest>(this, message, value!);
         return message;
@@ -2794,6 +3105,9 @@ class CompleteTaskExecutionRequest$Type extends MessageType<CompleteTaskExecutio
                     break;
                 case /* bytes result */ 4:
                     message.result = reader.bytes();
+                    break;
+                case /* uint64 rate_limit_used_cost */ 5:
+                    message.rateLimitUsedCost = reader.uint64().toString();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2819,6 +3133,9 @@ class CompleteTaskExecutionRequest$Type extends MessageType<CompleteTaskExecutio
         /* bytes result = 4; */
         if (message.result.length)
             writer.tag(4, WireType.LengthDelimited).bytes(message.result);
+        /* uint64 rate_limit_used_cost = 5; */
+        if (message.rateLimitUsedCost !== "0")
+            writer.tag(5, WireType.Varint).uint64(message.rateLimitUsedCost);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2883,7 +3200,9 @@ class FailTaskExecutionRequest$Type extends MessageType<FailTaskExecutionRequest
             { no: 1, name: "task_token", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
             { no: 2, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 4, name: "failure", kind: "message", T: () => Failure }
+            { no: 4, name: "failure", kind: "message", T: () => Failure },
+            { no: 5, name: "rate_limit_used_cost", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 6, name: "rate_limited_for", kind: "message", T: () => Duration }
         ]);
     }
     override create(value?: PartialMessage<FailTaskExecutionRequest>): FailTaskExecutionRequest {
@@ -2891,6 +3210,7 @@ class FailTaskExecutionRequest$Type extends MessageType<FailTaskExecutionRequest
         message.taskToken = new Uint8Array(0);
         message.namespace = "";
         message.identity = "";
+        message.rateLimitUsedCost = "0";
         if (value !== undefined)
             reflectionMergePartial<FailTaskExecutionRequest>(this, message, value!);
         return message;
@@ -2911,6 +3231,12 @@ class FailTaskExecutionRequest$Type extends MessageType<FailTaskExecutionRequest
                     break;
                 case /* orcher.v1.Failure failure */ 4:
                     message.failure = Failure.internalBinaryRead(reader, reader.uint32(), options, message.failure);
+                    break;
+                case /* uint64 rate_limit_used_cost */ 5:
+                    message.rateLimitUsedCost = reader.uint64().toString();
+                    break;
+                case /* google.protobuf.Duration rate_limited_for */ 6:
+                    message.rateLimitedFor = Duration.internalBinaryRead(reader, reader.uint32(), options, message.rateLimitedFor);
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2936,6 +3262,12 @@ class FailTaskExecutionRequest$Type extends MessageType<FailTaskExecutionRequest
         /* orcher.v1.Failure failure = 4; */
         if (message.failure)
             Failure.internalBinaryWrite(message.failure, writer.tag(4, WireType.LengthDelimited).fork(), options).join();
+        /* uint64 rate_limit_used_cost = 5; */
+        if (message.rateLimitUsedCost !== "0")
+            writer.tag(5, WireType.Varint).uint64(message.rateLimitUsedCost);
+        /* google.protobuf.Duration rate_limited_for = 6; */
+        if (message.rateLimitedFor)
+            Duration.internalBinaryWrite(message.rateLimitedFor, writer.tag(6, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -3840,7 +4172,9 @@ class ReleaseWorkflowExecutionRequest$Type extends MessageType<ReleaseWorkflowEx
             { no: 3, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 5, name: "task_token", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
-            { no: 6, name: "history_missing", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+            { no: 6, name: "history_missing", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 7, name: "refused", kind: "message", T: () => ReplayDiverged },
+            { no: 8, name: "version_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<ReleaseWorkflowExecutionRequest>): ReleaseWorkflowExecutionRequest {
@@ -3851,6 +4185,7 @@ class ReleaseWorkflowExecutionRequest$Type extends MessageType<ReleaseWorkflowEx
         message.identity = "";
         message.taskToken = new Uint8Array(0);
         message.historyMissing = false;
+        message.versionId = "";
         if (value !== undefined)
             reflectionMergePartial<ReleaseWorkflowExecutionRequest>(this, message, value!);
         return message;
@@ -3877,6 +4212,12 @@ class ReleaseWorkflowExecutionRequest$Type extends MessageType<ReleaseWorkflowEx
                     break;
                 case /* bool history_missing */ 6:
                     message.historyMissing = reader.bool();
+                    break;
+                case /* orcher.v1.ReplayDiverged refused */ 7:
+                    message.refused = ReplayDiverged.internalBinaryRead(reader, reader.uint32(), options, message.refused);
+                    break;
+                case /* string version_id */ 8:
+                    message.versionId = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -3908,6 +4249,12 @@ class ReleaseWorkflowExecutionRequest$Type extends MessageType<ReleaseWorkflowEx
         /* bool history_missing = 6; */
         if (message.historyMissing !== false)
             writer.tag(6, WireType.Varint).bool(message.historyMissing);
+        /* orcher.v1.ReplayDiverged refused = 7; */
+        if (message.refused)
+            ReplayDiverged.internalBinaryWrite(message.refused, writer.tag(7, WireType.LengthDelimited).fork(), options).join();
+        /* string version_id = 8; */
+        if (message.versionId !== "")
+            writer.tag(8, WireType.LengthDelimited).string(message.versionId);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -4568,6 +4915,272 @@ class RespondUpdateTaskResponse$Type extends MessageType<RespondUpdateTaskRespon
  * @generated MessageType for protobuf message orcher.v1.RespondUpdateTaskResponse
  */
 export const RespondUpdateTaskResponse = new RespondUpdateTaskResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class AppendRunStreamRequest$Type extends MessageType<AppendRunStreamRequest> {
+    constructor() {
+        super("orcher.v1.AppendRunStreamRequest", [
+            { no: 1, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "task_token", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 4, name: "appends", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => RunStreamAppend },
+            { no: 5, name: "actor", kind: "message", T: () => ActorWriter }
+        ]);
+    }
+    override create(value?: PartialMessage<AppendRunStreamRequest>): AppendRunStreamRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.namespace = "";
+        message.identity = "";
+        message.taskToken = new Uint8Array(0);
+        message.appends = [];
+        if (value !== undefined)
+            reflectionMergePartial<AppendRunStreamRequest>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: AppendRunStreamRequest): AppendRunStreamRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string namespace */ 1:
+                    message.namespace = reader.string();
+                    break;
+                case /* string identity */ 2:
+                    message.identity = reader.string();
+                    break;
+                case /* bytes task_token */ 3:
+                    message.taskToken = reader.bytes();
+                    break;
+                case /* repeated orcher.v1.RunStreamAppend appends */ 4:
+                    message.appends.push(RunStreamAppend.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* orcher.v1.ActorWriter actor */ 5:
+                    message.actor = ActorWriter.internalBinaryRead(reader, reader.uint32(), options, message.actor);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: AppendRunStreamRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string namespace = 1; */
+        if (message.namespace !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.namespace);
+        /* string identity = 2; */
+        if (message.identity !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.identity);
+        /* bytes task_token = 3; */
+        if (message.taskToken.length)
+            writer.tag(3, WireType.LengthDelimited).bytes(message.taskToken);
+        /* repeated orcher.v1.RunStreamAppend appends = 4; */
+        for (let i = 0; i < message.appends.length; i++)
+            RunStreamAppend.internalBinaryWrite(message.appends[i], writer.tag(4, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.v1.ActorWriter actor = 5; */
+        if (message.actor)
+            ActorWriter.internalBinaryWrite(message.actor, writer.tag(5, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.AppendRunStreamRequest
+ */
+export const AppendRunStreamRequest = new AppendRunStreamRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ActorWriter$Type extends MessageType<ActorWriter> {
+    constructor() {
+        super("orcher.v1.ActorWriter", [
+            { no: 1, name: "service_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "operation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "attempt", kind: "scalar", T: 5 /*ScalarType.INT32*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<ActorWriter>): ActorWriter {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.serviceId = "";
+        message.operationId = "";
+        message.attempt = 0;
+        if (value !== undefined)
+            reflectionMergePartial<ActorWriter>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ActorWriter): ActorWriter {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string service_id */ 1:
+                    message.serviceId = reader.string();
+                    break;
+                case /* string operation_id */ 2:
+                    message.operationId = reader.string();
+                    break;
+                case /* int32 attempt */ 3:
+                    message.attempt = reader.int32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ActorWriter, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string service_id = 1; */
+        if (message.serviceId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.serviceId);
+        /* string operation_id = 2; */
+        if (message.operationId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.operationId);
+        /* int32 attempt = 3; */
+        if (message.attempt !== 0)
+            writer.tag(3, WireType.Varint).int32(message.attempt);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.ActorWriter
+ */
+export const ActorWriter = new ActorWriter$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class RunStreamAppend$Type extends MessageType<RunStreamAppend> {
+    constructor() {
+        super("orcher.v1.RunStreamAppend", [
+            { no: 1, name: "stream", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "sequence", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 3, name: "data", kind: "message", T: () => Payload }
+        ]);
+    }
+    override create(value?: PartialMessage<RunStreamAppend>): RunStreamAppend {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.stream = "";
+        message.sequence = "0";
+        if (value !== undefined)
+            reflectionMergePartial<RunStreamAppend>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RunStreamAppend): RunStreamAppend {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string stream */ 1:
+                    message.stream = reader.string();
+                    break;
+                case /* uint64 sequence */ 2:
+                    message.sequence = reader.uint64().toString();
+                    break;
+                case /* orcher.v1.Payload data */ 3:
+                    message.data = Payload.internalBinaryRead(reader, reader.uint32(), options, message.data);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: RunStreamAppend, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string stream = 1; */
+        if (message.stream !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.stream);
+        /* uint64 sequence = 2; */
+        if (message.sequence !== "0")
+            writer.tag(2, WireType.Varint).uint64(message.sequence);
+        /* orcher.v1.Payload data = 3; */
+        if (message.data)
+            Payload.internalBinaryWrite(message.data, writer.tag(3, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.RunStreamAppend
+ */
+export const RunStreamAppend = new RunStreamAppend$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class AppendRunStreamResponse$Type extends MessageType<AppendRunStreamResponse> {
+    constructor() {
+        super("orcher.v1.AppendRunStreamResponse", [
+            { no: 1, name: "offsets", kind: "scalar", repeat: 1 /*RepeatType.PACKED*/, T: 4 /*ScalarType.UINT64*/ },
+            { no: 2, name: "cancel_requested", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<AppendRunStreamResponse>): AppendRunStreamResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.offsets = [];
+        message.cancelRequested = false;
+        if (value !== undefined)
+            reflectionMergePartial<AppendRunStreamResponse>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: AppendRunStreamResponse): AppendRunStreamResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated uint64 offsets */ 1:
+                    if (wireType === WireType.LengthDelimited)
+                        for (let e = reader.int32() + reader.pos; reader.pos < e;)
+                            message.offsets.push(reader.uint64().toString());
+                    else
+                        message.offsets.push(reader.uint64().toString());
+                    break;
+                case /* bool cancel_requested */ 2:
+                    message.cancelRequested = reader.bool();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: AppendRunStreamResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated uint64 offsets = 1; */
+        if (message.offsets.length) {
+            writer.tag(1, WireType.LengthDelimited).fork();
+            for (let i = 0; i < message.offsets.length; i++)
+                writer.uint64(message.offsets[i]);
+            writer.join();
+        }
+        /* bool cancel_requested = 2; */
+        if (message.cancelRequested !== false)
+            writer.tag(2, WireType.Varint).bool(message.cancelRequested);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.AppendRunStreamResponse
+ */
+export const AppendRunStreamResponse = new AppendRunStreamResponse$Type();
 /**
  * @generated ServiceType for protobuf service orcher.v1.ExecutionService
  */
@@ -4588,5 +5201,6 @@ export const ExecutionService = new ServiceType("orcher.v1.ExecutionService", [
     { name: "RespondUpdateTask", options: {}, I: RespondUpdateTaskRequest, O: RespondUpdateTaskResponse },
     { name: "ReleaseWorkflowExecution", options: {}, I: ReleaseWorkflowExecutionRequest, O: ReleaseWorkflowExecutionResponse },
     { name: "ShutdownWorker", options: {}, I: ShutdownWorkerRequest, O: ShutdownWorkerResponse },
-    { name: "RecordReplayVerdict", options: {}, I: RecordReplayVerdictRequest, O: RecordReplayVerdictResponse }
+    { name: "RecordReplayVerdict", options: {}, I: RecordReplayVerdictRequest, O: RecordReplayVerdictResponse },
+    { name: "AppendRunStream", options: {}, I: AppendRunStreamRequest, O: AppendRunStreamResponse }
 ]);

@@ -12,7 +12,9 @@ import { UnknownFieldHandler } from "@protobuf-ts/runtime";
 import type { PartialMessage } from "@protobuf-ts/runtime";
 import { reflectionMergePartial } from "@protobuf-ts/runtime";
 import { MessageType } from "@protobuf-ts/runtime";
+import { Payload } from "./types";
 import { Failure } from "./types";
+import { ActivationRefusal } from "./types";
 import { WorkflowExecution } from "./types";
 import { WorkflowStatus } from "./types";
 import { Timestamp } from "./google/protobuf/timestamp";
@@ -131,6 +133,32 @@ export interface StartWorkflowRequest {
      * @generated from protobuf field: orcher.v1.WorkflowIdReusePolicy workflow_id_reuse_policy = 16
      */
     workflowIdReusePolicy: WorkflowIdReusePolicy;
+    /**
+     * Optional: Dispatch priority of the run; higher first. Its activations
+     * are handed out ahead of lower-priority ones on the queue, and its tasks
+     * and child workflows inherit it unless they set their own. 0, the
+     * default, is the lowest. An engine that does not order by priority
+     * ignores it.
+     *
+     * @generated from protobuf field: uint32 priority = 17
+     */
+    priority: number;
+    /**
+     * Optional: The key this run's work is shared out by. While keys
+     * compete for the same workers, each gets turns in proportion to its
+     * weight, and a key's in-flight work and handout rate are capped, where
+     * the namespace sets caps. Empty: the run's organization. At most 255
+     * bytes. Its tasks and children take them unless they set their own.
+     *
+     * @generated from protobuf field: string fairness_key = 18
+     */
+    fairnessKey: string;
+    /**
+     * Optional: The key's weight, above 0 and at most 1000. Unset (0): 1.
+     *
+     * @generated from protobuf field: float fairness_weight = 19
+     */
+    fairnessWeight: number;
 }
 /**
  * ScheduleConfig configures periodic workflow execution with a cron expression.
@@ -366,6 +394,32 @@ export interface SendEventWithStartWorkflowRequest {
      * @generated from protobuf field: string request_id = 14
      */
     requestId: string;
+    /**
+     * Optional: Dispatch priority of the run, if this starts one; higher first. Its activations
+     * are handed out ahead of lower-priority ones on the queue, and its tasks
+     * and child workflows inherit it unless they set their own. 0, the
+     * default, is the lowest. An engine that does not order by priority
+     * ignores it.
+     *
+     * @generated from protobuf field: uint32 priority = 15
+     */
+    priority: number;
+    /**
+     * Optional: The key this run's work is shared out by. While keys
+     * compete for the same workers, each gets turns in proportion to its
+     * weight, and a key's in-flight work and handout rate are capped, where
+     * the namespace sets caps. Empty: the run's organization. At most 255
+     * bytes. Used only if this starts a run; its tasks and children take them unless they set their own.
+     *
+     * @generated from protobuf field: string fairness_key = 16
+     */
+    fairnessKey: string;
+    /**
+     * Optional: The key's weight, above 0 and at most 1000. Unset (0): 1.
+     *
+     * @generated from protobuf field: float fairness_weight = 17
+     */
+    fairnessWeight: number;
 }
 /**
  * SendEventWithStartWorkflowResponse contains workflow identifiers.
@@ -690,6 +744,13 @@ export interface GetWorkflowStatusResponse {
     } | {
         oneofKind: undefined;
     };
+    /**
+     * Set while workers refuse the run's activations because their code does
+     * not replay its history: the run is blocked, not idle.
+     *
+     * @generated from protobuf field: orcher.v1.ActivationRefusal refusal = 7
+     */
+    refusal?: ActivationRefusal;
 }
 /**
  * GetWorkflowResultRequest waits for workflow completion and returns result.
@@ -1083,6 +1144,145 @@ export interface BatchStartWorkflowResponse {
      */
     executions: StartWorkflowResponse[];
 }
+/**
+ * ReadRunStreamRequest reads chunks of a run stream.
+ *
+ * @generated from protobuf message orcher.v1.ReadRunStreamRequest
+ */
+export interface ReadRunStreamRequest {
+    /**
+     * Namespace of the workflow.
+     *
+     * @generated from protobuf field: string namespace = 1
+     */
+    namespace: string;
+    /**
+     * The workflow whose run to read.
+     *
+     * @generated from protobuf field: string workflow_id = 2
+     */
+    workflowId: string;
+    /**
+     * Optional: the run to read. Empty means the workflow's latest run.
+     *
+     * @generated from protobuf field: string execution_id = 3
+     */
+    executionId: string;
+    /**
+     * Name of the stream. Empty means the stream named "default".
+     *
+     * @generated from protobuf field: string stream = 4
+     */
+    stream: string;
+    /**
+     * Offset of the first chunk to return. Offsets start at 0.
+     *
+     * @generated from protobuf field: uint64 offset = 5
+     */
+    offset: string;
+    /**
+     * Optional: the most chunks to return. 0 lets the server choose. The
+     * server may return fewer, to keep the answer within its size limit.
+     *
+     * @generated from protobuf field: uint32 max_chunks = 6
+     */
+    maxChunks: number;
+    /**
+     * Optional: how long to wait for a chunk when none is at offset yet.
+     * Unset or zero answers at once. At most 5 minutes; a longer wait is
+     * shortened to that.
+     *
+     * @generated from protobuf field: google.protobuf.Duration wait = 7
+     */
+    wait?: Duration;
+}
+/**
+ * ReadRunStreamResponse returns chunks of a run stream.
+ *
+ * @generated from protobuf message orcher.v1.ReadRunStreamResponse
+ */
+export interface ReadRunStreamResponse {
+    /**
+     * The chunks read, in offset order, starting at the request's offset.
+     *
+     * @generated from protobuf field: repeated orcher.v1.RunStreamChunk chunks = 1
+     */
+    chunks: RunStreamChunk[];
+    /**
+     * The offset to read from next: one past the last chunk returned, or the
+     * request's offset when none was.
+     *
+     * @generated from protobuf field: uint64 next_offset = 2
+     */
+    nextOffset: string;
+    /**
+     * The run has finished and every chunk of the stream has been returned,
+     * so reading further returns nothing.
+     *
+     * @generated from protobuf field: bool closed = 3
+     */
+    closed: boolean;
+    /**
+     * The run that was read, which tells the reader which run "latest" meant.
+     *
+     * @generated from protobuf field: string execution_id = 4
+     */
+    executionId: string;
+    /**
+     * Set when closed is true and the run was replaced by another run of the
+     * same workflow (restarted fresh, retried or reset): the run to read next,
+     * from offset 0, to follow the workflow's output.
+     *
+     * @generated from protobuf field: string successor_execution_id = 5
+     */
+    successorExecutionId: string;
+}
+/**
+ * RunStreamChunk is one chunk of a run stream.
+ *
+ * @generated from protobuf message orcher.v1.RunStreamChunk
+ */
+export interface RunStreamChunk {
+    /**
+     * The chunk's offset in its stream.
+     *
+     * @generated from protobuf field: uint64 offset = 1
+     */
+    offset: string;
+    /**
+     * The chunk's content, as the writer appended it.
+     *
+     * @generated from protobuf field: orcher.v1.Payload data = 2
+     */
+    data?: Payload;
+    /**
+     * The task that appended the chunk. Empty for a chunk of an actor stream.
+     *
+     * @generated from protobuf field: string task_id = 3
+     */
+    taskId: string;
+    /**
+     * The attempt of the task or actor operation that appended the chunk,
+     * counted from 1. A reader can tell from it when a retried writer started
+     * its output again.
+     *
+     * @generated from protobuf field: int32 attempt = 4
+     */
+    attempt: number;
+    /**
+     * When the server stored the chunk.
+     *
+     * @generated from protobuf field: google.protobuf.Timestamp appended_at = 5
+     */
+    appendedAt?: Timestamp;
+    /**
+     * The actor operation that appended the chunk. Empty for a chunk of a run
+     * stream.
+     *
+     * @generated from protobuf field: string operation_id = 6
+     */
+    operationId: string;
+}
 // @generated message type with reflection information, may provide speed optimized methods
 class StartWorkflowRequest$Type extends MessageType<StartWorkflowRequest> {
     constructor() {
@@ -1102,7 +1302,10 @@ class StartWorkflowRequest$Type extends MessageType<StartWorkflowRequest> {
             { no: 13, name: "request_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 14, name: "start_delay", kind: "message", T: () => Duration },
             { no: 15, name: "schedule_config", kind: "message", T: () => ScheduleConfig },
-            { no: 16, name: "workflow_id_reuse_policy", kind: "enum", T: () => ["orcher.v1.WorkflowIdReusePolicy", WorkflowIdReusePolicy, "WORKFLOW_ID_REUSE_POLICY_"] }
+            { no: 16, name: "workflow_id_reuse_policy", kind: "enum", T: () => ["orcher.v1.WorkflowIdReusePolicy", WorkflowIdReusePolicy, "WORKFLOW_ID_REUSE_POLICY_"] },
+            { no: 17, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 18, name: "fairness_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 19, name: "fairness_weight", kind: "scalar", T: 2 /*ScalarType.FLOAT*/ }
         ]);
     }
     override create(value?: PartialMessage<StartWorkflowRequest>): StartWorkflowRequest {
@@ -1117,6 +1320,9 @@ class StartWorkflowRequest$Type extends MessageType<StartWorkflowRequest> {
         message.labels = {};
         message.requestId = "";
         message.workflowIdReusePolicy = 0;
+        message.priority = 0;
+        message.fairnessKey = "";
+        message.fairnessWeight = 0;
         if (value !== undefined)
             reflectionMergePartial<StartWorkflowRequest>(this, message, value!);
         return message;
@@ -1173,6 +1379,15 @@ class StartWorkflowRequest$Type extends MessageType<StartWorkflowRequest> {
                     break;
                 case /* orcher.v1.WorkflowIdReusePolicy workflow_id_reuse_policy */ 16:
                     message.workflowIdReusePolicy = reader.int32();
+                    break;
+                case /* uint32 priority */ 17:
+                    message.priority = reader.uint32();
+                    break;
+                case /* string fairness_key */ 18:
+                    message.fairnessKey = reader.string();
+                    break;
+                case /* float fairness_weight */ 19:
+                    message.fairnessWeight = reader.float();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1266,6 +1481,15 @@ class StartWorkflowRequest$Type extends MessageType<StartWorkflowRequest> {
         /* orcher.v1.WorkflowIdReusePolicy workflow_id_reuse_policy = 16; */
         if (message.workflowIdReusePolicy !== 0)
             writer.tag(16, WireType.Varint).int32(message.workflowIdReusePolicy);
+        /* uint32 priority = 17; */
+        if (message.priority !== 0)
+            writer.tag(17, WireType.Varint).uint32(message.priority);
+        /* string fairness_key = 18; */
+        if (message.fairnessKey !== "")
+            writer.tag(18, WireType.LengthDelimited).string(message.fairnessKey);
+        /* float fairness_weight = 19; */
+        if (message.fairnessWeight !== 0)
+            writer.tag(19, WireType.Bit32).float(message.fairnessWeight);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -1582,7 +1806,10 @@ class SendEventWithStartWorkflowRequest$Type extends MessageType<SendEventWithSt
             { no: 11, name: "retry_policy", kind: "message", T: () => RetryPolicy },
             { no: 12, name: "annotations", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
             { no: 13, name: "labels", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
-            { no: 14, name: "request_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 14, name: "request_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 15, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 16, name: "fairness_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 17, name: "fairness_weight", kind: "scalar", T: 2 /*ScalarType.FLOAT*/ }
         ]);
     }
     override create(value?: PartialMessage<SendEventWithStartWorkflowRequest>): SendEventWithStartWorkflowRequest {
@@ -1597,6 +1824,9 @@ class SendEventWithStartWorkflowRequest$Type extends MessageType<SendEventWithSt
         message.annotations = {};
         message.labels = {};
         message.requestId = "";
+        message.priority = 0;
+        message.fairnessKey = "";
+        message.fairnessWeight = 0;
         if (value !== undefined)
             reflectionMergePartial<SendEventWithStartWorkflowRequest>(this, message, value!);
         return message;
@@ -1647,6 +1877,15 @@ class SendEventWithStartWorkflowRequest$Type extends MessageType<SendEventWithSt
                     break;
                 case /* string request_id */ 14:
                     message.requestId = reader.string();
+                    break;
+                case /* uint32 priority */ 15:
+                    message.priority = reader.uint32();
+                    break;
+                case /* string fairness_key */ 16:
+                    message.fairnessKey = reader.string();
+                    break;
+                case /* float fairness_weight */ 17:
+                    message.fairnessWeight = reader.float();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1734,6 +1973,15 @@ class SendEventWithStartWorkflowRequest$Type extends MessageType<SendEventWithSt
         /* string request_id = 14; */
         if (message.requestId !== "")
             writer.tag(14, WireType.LengthDelimited).string(message.requestId);
+        /* uint32 priority = 15; */
+        if (message.priority !== 0)
+            writer.tag(15, WireType.Varint).uint32(message.priority);
+        /* string fairness_key = 16; */
+        if (message.fairnessKey !== "")
+            writer.tag(16, WireType.LengthDelimited).string(message.fairnessKey);
+        /* float fairness_weight = 17; */
+        if (message.fairnessWeight !== 0)
+            writer.tag(17, WireType.Bit32).float(message.fairnessWeight);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2405,7 +2653,8 @@ class GetWorkflowStatusResponse$Type extends MessageType<GetWorkflowStatusRespon
             { no: 3, name: "started_at", kind: "message", T: () => Timestamp },
             { no: 4, name: "completed_at", kind: "message", T: () => Timestamp },
             { no: 5, name: "result", kind: "scalar", oneof: "outcome", T: 12 /*ScalarType.BYTES*/ },
-            { no: 6, name: "error", kind: "scalar", oneof: "outcome", T: 9 /*ScalarType.STRING*/ }
+            { no: 6, name: "error", kind: "scalar", oneof: "outcome", T: 9 /*ScalarType.STRING*/ },
+            { no: 7, name: "refusal", kind: "message", T: () => ActivationRefusal }
         ]);
     }
     override create(value?: PartialMessage<GetWorkflowStatusResponse>): GetWorkflowStatusResponse {
@@ -2445,6 +2694,9 @@ class GetWorkflowStatusResponse$Type extends MessageType<GetWorkflowStatusRespon
                         error: reader.string()
                     };
                     break;
+                case /* orcher.v1.ActivationRefusal refusal */ 7:
+                    message.refusal = ActivationRefusal.internalBinaryRead(reader, reader.uint32(), options, message.refusal);
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -2475,6 +2727,9 @@ class GetWorkflowStatusResponse$Type extends MessageType<GetWorkflowStatusRespon
         /* string error = 6; */
         if (message.outcome.oneofKind === "error")
             writer.tag(6, WireType.LengthDelimited).string(message.outcome.error);
+        /* orcher.v1.ActivationRefusal refusal = 7; */
+        if (message.refusal)
+            ActivationRefusal.internalBinaryWrite(message.refusal, writer.tag(7, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -3429,6 +3684,264 @@ class BatchStartWorkflowResponse$Type extends MessageType<BatchStartWorkflowResp
  * @generated MessageType for protobuf message orcher.v1.BatchStartWorkflowResponse
  */
 export const BatchStartWorkflowResponse = new BatchStartWorkflowResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ReadRunStreamRequest$Type extends MessageType<ReadRunStreamRequest> {
+    constructor() {
+        super("orcher.v1.ReadRunStreamRequest", [
+            { no: 1, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "workflow_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "stream", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "offset", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 6, name: "max_chunks", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 7, name: "wait", kind: "message", T: () => Duration }
+        ]);
+    }
+    override create(value?: PartialMessage<ReadRunStreamRequest>): ReadRunStreamRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.namespace = "";
+        message.workflowId = "";
+        message.executionId = "";
+        message.stream = "";
+        message.offset = "0";
+        message.maxChunks = 0;
+        if (value !== undefined)
+            reflectionMergePartial<ReadRunStreamRequest>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ReadRunStreamRequest): ReadRunStreamRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string namespace */ 1:
+                    message.namespace = reader.string();
+                    break;
+                case /* string workflow_id */ 2:
+                    message.workflowId = reader.string();
+                    break;
+                case /* string execution_id */ 3:
+                    message.executionId = reader.string();
+                    break;
+                case /* string stream */ 4:
+                    message.stream = reader.string();
+                    break;
+                case /* uint64 offset */ 5:
+                    message.offset = reader.uint64().toString();
+                    break;
+                case /* uint32 max_chunks */ 6:
+                    message.maxChunks = reader.uint32();
+                    break;
+                case /* google.protobuf.Duration wait */ 7:
+                    message.wait = Duration.internalBinaryRead(reader, reader.uint32(), options, message.wait);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ReadRunStreamRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string namespace = 1; */
+        if (message.namespace !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.namespace);
+        /* string workflow_id = 2; */
+        if (message.workflowId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.workflowId);
+        /* string execution_id = 3; */
+        if (message.executionId !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.executionId);
+        /* string stream = 4; */
+        if (message.stream !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.stream);
+        /* uint64 offset = 5; */
+        if (message.offset !== "0")
+            writer.tag(5, WireType.Varint).uint64(message.offset);
+        /* uint32 max_chunks = 6; */
+        if (message.maxChunks !== 0)
+            writer.tag(6, WireType.Varint).uint32(message.maxChunks);
+        /* google.protobuf.Duration wait = 7; */
+        if (message.wait)
+            Duration.internalBinaryWrite(message.wait, writer.tag(7, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.ReadRunStreamRequest
+ */
+export const ReadRunStreamRequest = new ReadRunStreamRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ReadRunStreamResponse$Type extends MessageType<ReadRunStreamResponse> {
+    constructor() {
+        super("orcher.v1.ReadRunStreamResponse", [
+            { no: 1, name: "chunks", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => RunStreamChunk },
+            { no: 2, name: "next_offset", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 3, name: "closed", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 4, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "successor_execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<ReadRunStreamResponse>): ReadRunStreamResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.chunks = [];
+        message.nextOffset = "0";
+        message.closed = false;
+        message.executionId = "";
+        message.successorExecutionId = "";
+        if (value !== undefined)
+            reflectionMergePartial<ReadRunStreamResponse>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ReadRunStreamResponse): ReadRunStreamResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated orcher.v1.RunStreamChunk chunks */ 1:
+                    message.chunks.push(RunStreamChunk.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* uint64 next_offset */ 2:
+                    message.nextOffset = reader.uint64().toString();
+                    break;
+                case /* bool closed */ 3:
+                    message.closed = reader.bool();
+                    break;
+                case /* string execution_id */ 4:
+                    message.executionId = reader.string();
+                    break;
+                case /* string successor_execution_id */ 5:
+                    message.successorExecutionId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ReadRunStreamResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated orcher.v1.RunStreamChunk chunks = 1; */
+        for (let i = 0; i < message.chunks.length; i++)
+            RunStreamChunk.internalBinaryWrite(message.chunks[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* uint64 next_offset = 2; */
+        if (message.nextOffset !== "0")
+            writer.tag(2, WireType.Varint).uint64(message.nextOffset);
+        /* bool closed = 3; */
+        if (message.closed !== false)
+            writer.tag(3, WireType.Varint).bool(message.closed);
+        /* string execution_id = 4; */
+        if (message.executionId !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.executionId);
+        /* string successor_execution_id = 5; */
+        if (message.successorExecutionId !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.successorExecutionId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.ReadRunStreamResponse
+ */
+export const ReadRunStreamResponse = new ReadRunStreamResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class RunStreamChunk$Type extends MessageType<RunStreamChunk> {
+    constructor() {
+        super("orcher.v1.RunStreamChunk", [
+            { no: 1, name: "offset", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 2, name: "data", kind: "message", T: () => Payload },
+            { no: 3, name: "task_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "attempt", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 5, name: "appended_at", kind: "message", T: () => Timestamp },
+            { no: 6, name: "operation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<RunStreamChunk>): RunStreamChunk {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.offset = "0";
+        message.taskId = "";
+        message.attempt = 0;
+        message.operationId = "";
+        if (value !== undefined)
+            reflectionMergePartial<RunStreamChunk>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RunStreamChunk): RunStreamChunk {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* uint64 offset */ 1:
+                    message.offset = reader.uint64().toString();
+                    break;
+                case /* orcher.v1.Payload data */ 2:
+                    message.data = Payload.internalBinaryRead(reader, reader.uint32(), options, message.data);
+                    break;
+                case /* string task_id */ 3:
+                    message.taskId = reader.string();
+                    break;
+                case /* int32 attempt */ 4:
+                    message.attempt = reader.int32();
+                    break;
+                case /* google.protobuf.Timestamp appended_at */ 5:
+                    message.appendedAt = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message.appendedAt);
+                    break;
+                case /* string operation_id */ 6:
+                    message.operationId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: RunStreamChunk, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* uint64 offset = 1; */
+        if (message.offset !== "0")
+            writer.tag(1, WireType.Varint).uint64(message.offset);
+        /* orcher.v1.Payload data = 2; */
+        if (message.data)
+            Payload.internalBinaryWrite(message.data, writer.tag(2, WireType.LengthDelimited).fork(), options).join();
+        /* string task_id = 3; */
+        if (message.taskId !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.taskId);
+        /* int32 attempt = 4; */
+        if (message.attempt !== 0)
+            writer.tag(4, WireType.Varint).int32(message.attempt);
+        /* google.protobuf.Timestamp appended_at = 5; */
+        if (message.appendedAt)
+            Timestamp.internalBinaryWrite(message.appendedAt, writer.tag(5, WireType.LengthDelimited).fork(), options).join();
+        /* string operation_id = 6; */
+        if (message.operationId !== "")
+            writer.tag(6, WireType.LengthDelimited).string(message.operationId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.RunStreamChunk
+ */
+export const RunStreamChunk = new RunStreamChunk$Type();
 /**
  * @generated ServiceType for protobuf service orcher.v1.WorkflowService
  */
@@ -3446,5 +3959,6 @@ export const WorkflowService = new ServiceType("orcher.v1.WorkflowService", [
     { name: "BatchCancelWorkflow", options: {}, I: BatchCancelWorkflowRequest, O: BatchCancelWorkflowResponse },
     { name: "BatchTerminateWorkflow", options: {}, I: BatchTerminateWorkflowRequest, O: BatchTerminateWorkflowResponse },
     { name: "BatchSendEvent", options: {}, I: BatchSendEventRequest, O: BatchSendEventResponse },
-    { name: "BatchStartWorkflow", options: {}, I: BatchStartWorkflowRequest, O: BatchStartWorkflowResponse }
+    { name: "BatchStartWorkflow", options: {}, I: BatchStartWorkflowRequest, O: BatchStartWorkflowResponse },
+    { name: "ReadRunStream", options: {}, I: ReadRunStreamRequest, O: ReadRunStreamResponse }
 ]);

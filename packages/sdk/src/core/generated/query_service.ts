@@ -14,6 +14,7 @@ import { reflectionMergePartial } from "@protobuf-ts/runtime";
 import { MessageType } from "@protobuf-ts/runtime";
 import { PollWorkflowExecutionResponse } from "./execution_service";
 import { RetryPolicy } from "./types";
+import { ActivationRefusal } from "./types";
 import { Duration } from "./google/protobuf/duration";
 import { JournalEntry } from "./types";
 import { Timestamp } from "./google/protobuf/timestamp";
@@ -857,6 +858,13 @@ export interface WorkflowExecutionInfo {
      * @generated from protobuf field: int64 state_transition_count = 18
      */
     stateTransitionCount: string;
+    /**
+     * Set while workers refuse the run's activations because their code does
+     * not replay its history: the run is blocked, not idle.
+     *
+     * @generated from protobuf field: orcher.v1.ActivationRefusal refusal = 19
+     */
+    refusal?: ActivationRefusal;
 }
 /**
  * ParentExecutionInfo identifies the parent of a child workflow.
@@ -2556,7 +2564,8 @@ class WorkflowExecutionInfo$Type extends MessageType<WorkflowExecutionInfo> {
             { no: 15, name: "started_by", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 16, name: "attempt", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
             { no: 17, name: "cron_schedule", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 18, name: "state_transition_count", kind: "scalar", T: 3 /*ScalarType.INT64*/ }
+            { no: 18, name: "state_transition_count", kind: "scalar", T: 3 /*ScalarType.INT64*/ },
+            { no: 19, name: "refusal", kind: "message", T: () => ActivationRefusal }
         ]);
     }
     override create(value?: PartialMessage<WorkflowExecutionInfo>): WorkflowExecutionInfo {
@@ -2637,6 +2646,9 @@ class WorkflowExecutionInfo$Type extends MessageType<WorkflowExecutionInfo> {
                     break;
                 case /* int64 state_transition_count */ 18:
                     message.stateTransitionCount = reader.int64().toString();
+                    break;
+                case /* orcher.v1.ActivationRefusal refusal */ 19:
+                    message.refusal = ActivationRefusal.internalBinaryRead(reader, reader.uint32(), options, message.refusal);
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2736,6 +2748,9 @@ class WorkflowExecutionInfo$Type extends MessageType<WorkflowExecutionInfo> {
         /* int64 state_transition_count = 18; */
         if (message.stateTransitionCount !== "0")
             writer.tag(18, WireType.Varint).int64(message.stateTransitionCount);
+        /* orcher.v1.ActivationRefusal refusal = 19; */
+        if (message.refusal)
+            ActivationRefusal.internalBinaryWrite(message.refusal, writer.tag(19, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
