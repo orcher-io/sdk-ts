@@ -182,6 +182,9 @@ export interface ScheduleTaskCommand extends WorkflowCommand {
   priority?: number;
   /** The provider rate limit the task runs under; omitted, none. */
   rateLimit?: RateLimit;
+  /** Headers sent with the task: each name with its value, JSON-encoded.
+   * Omitted, none. */
+  headers?: Record<string, string>;
   retryPolicy?: RetryPolicy;
 }
 

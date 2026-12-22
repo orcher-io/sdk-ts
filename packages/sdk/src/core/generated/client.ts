@@ -141,6 +141,12 @@ export interface ClientCall {
          */
         deleteNamespace: DeleteNamespace;
     } | {
+        oneofKind: "readStream";
+        /**
+         * @generated from protobuf field: orcher.client.v1.ReadStream read_stream = 20
+         */
+        readStream: ReadStream;
+    } | {
         oneofKind: undefined;
     };
     /**
@@ -240,6 +246,12 @@ export interface ClientAnswer {
          * @generated from protobuf field: orcher.client.v1.Done done = 11
          */
         done: Done;
+    } | {
+        oneofKind: "streamChunks";
+        /**
+         * @generated from protobuf field: orcher.client.v1.StreamChunks stream_chunks = 12
+         */
+        streamChunks: StreamChunks;
     } | {
         oneofKind: undefined;
     };
@@ -894,6 +906,180 @@ export interface InvokeActor {
     priority: number;
 }
 // ============================================================================
+// Streams
+// ============================================================================
+
+/**
+ * ReadStream reads chunks of a stream: a workflow run's, which its tasks
+ * write, or an actor instance's, which its operations write. Answered with
+ * StreamChunks.
+ *
+ * @generated from protobuf message orcher.client.v1.ReadStream
+ */
+export interface ReadStream {
+    /**
+     * Whose stream. Exactly one is set.
+     *
+     * @generated from protobuf oneof: owner
+     */
+    owner: {
+        oneofKind: "workflow";
+        /**
+         * A workflow run's. Without run_id, the workflow's latest run.
+         *
+         * @generated from protobuf field: orcher.client.v1.WorkflowRef workflow = 1
+         */
+        workflow: WorkflowRef;
+    } | {
+        oneofKind: "actor";
+        /**
+         * An actor instance's.
+         *
+         * @generated from protobuf field: orcher.client.v1.ActorRef actor = 2
+         */
+        actor: ActorRef;
+    } | {
+        oneofKind: undefined;
+    };
+    /**
+     * The stream's name. Empty: the stream named "default".
+     *
+     * @generated from protobuf field: string stream = 3
+     */
+    stream: string;
+    /**
+     * Offset of the first chunk to return, from 0.
+     *
+     * @generated from protobuf field: uint64 offset = 4
+     */
+    offset: string;
+    /**
+     * The most chunks to return. 0: the engine chooses. It may return fewer.
+     *
+     * @generated from protobuf field: uint32 max_chunks = 5
+     */
+    maxChunks: number;
+    /**
+     * How long to wait for a chunk when none is at offset yet. Unset or zero:
+     * answer at once. At most 5 minutes; a longer wait is shortened to that.
+     *
+     * @generated from protobuf field: google.protobuf.Duration wait = 6
+     */
+    wait?: Duration;
+}
+/**
+ * ActorRef names an actor instance, and optionally one operation on it.
+ *
+ * @generated from protobuf message orcher.client.v1.ActorRef
+ */
+export interface ActorRef {
+    /**
+     * @generated from protobuf field: string actor_name = 1
+     */
+    actorName: string;
+    /**
+     * @generated from protobuf field: string key = 2
+     */
+    key: string;
+    /**
+     * Read only the chunks this operation wrote. Empty: every operation's.
+     *
+     * @generated from protobuf field: string operation_id = 3
+     */
+    operationId: string;
+}
+/**
+ * StreamChunks is what a ReadStream read.
+ *
+ * @generated from protobuf message orcher.client.v1.StreamChunks
+ */
+export interface StreamChunks {
+    /**
+     * The chunks, in offset order, from the request's offset or after it.
+     *
+     * @generated from protobuf field: repeated orcher.client.v1.StreamChunkRead chunks = 1
+     */
+    chunks: StreamChunkRead[];
+    /**
+     * The offset to read from next.
+     *
+     * @generated from protobuf field: uint64 next_offset = 2
+     */
+    nextOffset: string;
+    /**
+     * Nothing more will be written where this read looked: the workflow run
+     * has finished, or, on a read narrowed to one actor operation, that
+     * operation has, and every chunk has been returned.
+     *
+     * @generated from protobuf field: bool closed = 3
+     */
+    closed: boolean;
+    /**
+     * The run that was read, which tells which run "latest" meant. Empty for
+     * an actor stream.
+     *
+     * @generated from protobuf field: string run_id = 4
+     */
+    runId: string;
+    /**
+     * Set when closed and the run was replaced by another run of the same
+     * workflow (restarted fresh, retried or reset): the run to read next, from
+     * offset 0, to follow the workflow's output.
+     *
+     * @generated from protobuf field: string successor_run_id = 5
+     */
+    successorRunId: string;
+    /**
+     * The lowest offset the stream still holds. Above the request's offset,
+     * the chunks between were trimmed and the read started here.
+     *
+     * @generated from protobuf field: uint64 first_available_offset = 6
+     */
+    firstAvailableOffset: string;
+}
+/**
+ * StreamChunkRead is one chunk of a stream.
+ *
+ * @generated from protobuf message orcher.client.v1.StreamChunkRead
+ */
+export interface StreamChunkRead {
+    /**
+     * @generated from protobuf field: uint64 offset = 1
+     */
+    offset: string;
+    /**
+     * The chunk's content, as it was written.
+     *
+     * @generated from protobuf field: bytes data = 2
+     */
+    data: Uint8Array;
+    /**
+     * The attempt of the task or actor operation that wrote it, from 1. A
+     * reader can tell from it when a retried writer started its output again.
+     *
+     * @generated from protobuf field: uint32 attempt = 3
+     */
+    attempt: number;
+    /**
+     * The task that wrote it. Empty for an actor stream's chunk.
+     *
+     * @generated from protobuf field: string task_id = 4
+     */
+    taskId: string;
+    /**
+     * The actor operation that wrote it. Empty for a run stream's chunk.
+     *
+     * @generated from protobuf field: string operation_id = 5
+     */
+    operationId: string;
+    /**
+     * When the engine stored it.
+     *
+     * @generated from protobuf field: google.protobuf.Timestamp written_at = 6
+     */
+    writtenAt?: Timestamp;
+}
+// ============================================================================
 // Namespaces
 // ============================================================================
 
@@ -1305,6 +1491,7 @@ class ClientCall$Type extends MessageType<ClientCall> {
             { no: 17, name: "update_namespace", kind: "message", oneof: "call", T: () => UpdateNamespace },
             { no: 18, name: "deprecate_namespace", kind: "message", oneof: "call", T: () => DeprecateNamespace },
             { no: 19, name: "delete_namespace", kind: "message", oneof: "call", T: () => DeleteNamespace },
+            { no: 20, name: "read_stream", kind: "message", oneof: "call", T: () => ReadStream },
             { no: 100, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 101, name: "timeout", kind: "message", T: () => Duration }
         ]);
@@ -1436,6 +1623,12 @@ class ClientCall$Type extends MessageType<ClientCall> {
                         deleteNamespace: DeleteNamespace.internalBinaryRead(reader, reader.uint32(), options, (message.call as any).deleteNamespace)
                     };
                     break;
+                case /* orcher.client.v1.ReadStream read_stream */ 20:
+                    message.call = {
+                        oneofKind: "readStream",
+                        readStream: ReadStream.internalBinaryRead(reader, reader.uint32(), options, (message.call as any).readStream)
+                    };
+                    break;
                 case /* string namespace */ 100:
                     message.namespace = reader.string();
                     break;
@@ -1511,6 +1704,9 @@ class ClientCall$Type extends MessageType<ClientCall> {
         /* orcher.client.v1.DeleteNamespace delete_namespace = 19; */
         if (message.call.oneofKind === "deleteNamespace")
             DeleteNamespace.internalBinaryWrite(message.call.deleteNamespace, writer.tag(19, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.client.v1.ReadStream read_stream = 20; */
+        if (message.call.oneofKind === "readStream")
+            ReadStream.internalBinaryWrite(message.call.readStream, writer.tag(20, WireType.LengthDelimited).fork(), options).join();
         /* string namespace = 100; */
         if (message.namespace !== "")
             writer.tag(100, WireType.LengthDelimited).string(message.namespace);
@@ -1541,7 +1737,8 @@ class ClientAnswer$Type extends MessageType<ClientAnswer> {
             { no: 8, name: "reset_to", kind: "message", oneof: "answer", T: () => WorkflowRef },
             { no: 9, name: "namespace", kind: "message", oneof: "answer", T: () => Namespace },
             { no: 10, name: "namespaces", kind: "message", oneof: "answer", T: () => NamespacePage },
-            { no: 11, name: "done", kind: "message", oneof: "answer", T: () => Done }
+            { no: 11, name: "done", kind: "message", oneof: "answer", T: () => Done },
+            { no: 12, name: "stream_chunks", kind: "message", oneof: "answer", T: () => StreamChunks }
         ]);
     }
     override create(value?: PartialMessage<ClientAnswer>): ClientAnswer {
@@ -1622,6 +1819,12 @@ class ClientAnswer$Type extends MessageType<ClientAnswer> {
                         done: Done.internalBinaryRead(reader, reader.uint32(), options, (message.answer as any).done)
                     };
                     break;
+                case /* orcher.client.v1.StreamChunks stream_chunks */ 12:
+                    message.answer = {
+                        oneofKind: "streamChunks",
+                        streamChunks: StreamChunks.internalBinaryRead(reader, reader.uint32(), options, (message.answer as any).streamChunks)
+                    };
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -1667,6 +1870,9 @@ class ClientAnswer$Type extends MessageType<ClientAnswer> {
         /* orcher.client.v1.Done done = 11; */
         if (message.answer.oneofKind === "done")
             Done.internalBinaryWrite(message.answer.done, writer.tag(11, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.client.v1.StreamChunks stream_chunks = 12; */
+        if (message.answer.oneofKind === "streamChunks")
+            StreamChunks.internalBinaryWrite(message.answer.streamChunks, writer.tag(12, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -3381,6 +3587,333 @@ class InvokeActor$Type extends MessageType<InvokeActor> {
  * @generated MessageType for protobuf message orcher.client.v1.InvokeActor
  */
 export const InvokeActor = new InvokeActor$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ReadStream$Type extends MessageType<ReadStream> {
+    constructor() {
+        super("orcher.client.v1.ReadStream", [
+            { no: 1, name: "workflow", kind: "message", oneof: "owner", T: () => WorkflowRef },
+            { no: 2, name: "actor", kind: "message", oneof: "owner", T: () => ActorRef },
+            { no: 3, name: "stream", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "offset", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 5, name: "max_chunks", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 6, name: "wait", kind: "message", T: () => Duration }
+        ]);
+    }
+    override create(value?: PartialMessage<ReadStream>): ReadStream {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.owner = { oneofKind: undefined };
+        message.stream = "";
+        message.offset = "0";
+        message.maxChunks = 0;
+        if (value !== undefined)
+            reflectionMergePartial<ReadStream>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ReadStream): ReadStream {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* orcher.client.v1.WorkflowRef workflow */ 1:
+                    message.owner = {
+                        oneofKind: "workflow",
+                        workflow: WorkflowRef.internalBinaryRead(reader, reader.uint32(), options, (message.owner as any).workflow)
+                    };
+                    break;
+                case /* orcher.client.v1.ActorRef actor */ 2:
+                    message.owner = {
+                        oneofKind: "actor",
+                        actor: ActorRef.internalBinaryRead(reader, reader.uint32(), options, (message.owner as any).actor)
+                    };
+                    break;
+                case /* string stream */ 3:
+                    message.stream = reader.string();
+                    break;
+                case /* uint64 offset */ 4:
+                    message.offset = reader.uint64().toString();
+                    break;
+                case /* uint32 max_chunks */ 5:
+                    message.maxChunks = reader.uint32();
+                    break;
+                case /* google.protobuf.Duration wait */ 6:
+                    message.wait = Duration.internalBinaryRead(reader, reader.uint32(), options, message.wait);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ReadStream, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* orcher.client.v1.WorkflowRef workflow = 1; */
+        if (message.owner.oneofKind === "workflow")
+            WorkflowRef.internalBinaryWrite(message.owner.workflow, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.client.v1.ActorRef actor = 2; */
+        if (message.owner.oneofKind === "actor")
+            ActorRef.internalBinaryWrite(message.owner.actor, writer.tag(2, WireType.LengthDelimited).fork(), options).join();
+        /* string stream = 3; */
+        if (message.stream !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.stream);
+        /* uint64 offset = 4; */
+        if (message.offset !== "0")
+            writer.tag(4, WireType.Varint).uint64(message.offset);
+        /* uint32 max_chunks = 5; */
+        if (message.maxChunks !== 0)
+            writer.tag(5, WireType.Varint).uint32(message.maxChunks);
+        /* google.protobuf.Duration wait = 6; */
+        if (message.wait)
+            Duration.internalBinaryWrite(message.wait, writer.tag(6, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.client.v1.ReadStream
+ */
+export const ReadStream = new ReadStream$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ActorRef$Type extends MessageType<ActorRef> {
+    constructor() {
+        super("orcher.client.v1.ActorRef", [
+            { no: 1, name: "actor_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "operation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<ActorRef>): ActorRef {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.actorName = "";
+        message.key = "";
+        message.operationId = "";
+        if (value !== undefined)
+            reflectionMergePartial<ActorRef>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ActorRef): ActorRef {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string actor_name */ 1:
+                    message.actorName = reader.string();
+                    break;
+                case /* string key */ 2:
+                    message.key = reader.string();
+                    break;
+                case /* string operation_id */ 3:
+                    message.operationId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ActorRef, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string actor_name = 1; */
+        if (message.actorName !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.actorName);
+        /* string key = 2; */
+        if (message.key !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.key);
+        /* string operation_id = 3; */
+        if (message.operationId !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.operationId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.client.v1.ActorRef
+ */
+export const ActorRef = new ActorRef$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class StreamChunks$Type extends MessageType<StreamChunks> {
+    constructor() {
+        super("orcher.client.v1.StreamChunks", [
+            { no: 1, name: "chunks", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => StreamChunkRead },
+            { no: 2, name: "next_offset", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 3, name: "closed", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 4, name: "run_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "successor_run_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "first_available_offset", kind: "scalar", T: 4 /*ScalarType.UINT64*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<StreamChunks>): StreamChunks {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.chunks = [];
+        message.nextOffset = "0";
+        message.closed = false;
+        message.runId = "";
+        message.successorRunId = "";
+        message.firstAvailableOffset = "0";
+        if (value !== undefined)
+            reflectionMergePartial<StreamChunks>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: StreamChunks): StreamChunks {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated orcher.client.v1.StreamChunkRead chunks */ 1:
+                    message.chunks.push(StreamChunkRead.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* uint64 next_offset */ 2:
+                    message.nextOffset = reader.uint64().toString();
+                    break;
+                case /* bool closed */ 3:
+                    message.closed = reader.bool();
+                    break;
+                case /* string run_id */ 4:
+                    message.runId = reader.string();
+                    break;
+                case /* string successor_run_id */ 5:
+                    message.successorRunId = reader.string();
+                    break;
+                case /* uint64 first_available_offset */ 6:
+                    message.firstAvailableOffset = reader.uint64().toString();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: StreamChunks, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated orcher.client.v1.StreamChunkRead chunks = 1; */
+        for (let i = 0; i < message.chunks.length; i++)
+            StreamChunkRead.internalBinaryWrite(message.chunks[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* uint64 next_offset = 2; */
+        if (message.nextOffset !== "0")
+            writer.tag(2, WireType.Varint).uint64(message.nextOffset);
+        /* bool closed = 3; */
+        if (message.closed !== false)
+            writer.tag(3, WireType.Varint).bool(message.closed);
+        /* string run_id = 4; */
+        if (message.runId !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.runId);
+        /* string successor_run_id = 5; */
+        if (message.successorRunId !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.successorRunId);
+        /* uint64 first_available_offset = 6; */
+        if (message.firstAvailableOffset !== "0")
+            writer.tag(6, WireType.Varint).uint64(message.firstAvailableOffset);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.client.v1.StreamChunks
+ */
+export const StreamChunks = new StreamChunks$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class StreamChunkRead$Type extends MessageType<StreamChunkRead> {
+    constructor() {
+        super("orcher.client.v1.StreamChunkRead", [
+            { no: 1, name: "offset", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 2, name: "data", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 3, name: "attempt", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 4, name: "task_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "operation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "written_at", kind: "message", T: () => Timestamp }
+        ]);
+    }
+    override create(value?: PartialMessage<StreamChunkRead>): StreamChunkRead {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.offset = "0";
+        message.data = new Uint8Array(0);
+        message.attempt = 0;
+        message.taskId = "";
+        message.operationId = "";
+        if (value !== undefined)
+            reflectionMergePartial<StreamChunkRead>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: StreamChunkRead): StreamChunkRead {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* uint64 offset */ 1:
+                    message.offset = reader.uint64().toString();
+                    break;
+                case /* bytes data */ 2:
+                    message.data = reader.bytes();
+                    break;
+                case /* uint32 attempt */ 3:
+                    message.attempt = reader.uint32();
+                    break;
+                case /* string task_id */ 4:
+                    message.taskId = reader.string();
+                    break;
+                case /* string operation_id */ 5:
+                    message.operationId = reader.string();
+                    break;
+                case /* google.protobuf.Timestamp written_at */ 6:
+                    message.writtenAt = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message.writtenAt);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: StreamChunkRead, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* uint64 offset = 1; */
+        if (message.offset !== "0")
+            writer.tag(1, WireType.Varint).uint64(message.offset);
+        /* bytes data = 2; */
+        if (message.data.length)
+            writer.tag(2, WireType.LengthDelimited).bytes(message.data);
+        /* uint32 attempt = 3; */
+        if (message.attempt !== 0)
+            writer.tag(3, WireType.Varint).uint32(message.attempt);
+        /* string task_id = 4; */
+        if (message.taskId !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.taskId);
+        /* string operation_id = 5; */
+        if (message.operationId !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.operationId);
+        /* google.protobuf.Timestamp written_at = 6; */
+        if (message.writtenAt)
+            Timestamp.internalBinaryWrite(message.writtenAt, writer.tag(6, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.client.v1.StreamChunkRead
+ */
+export const StreamChunkRead = new StreamChunkRead$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class Namespace$Type extends MessageType<Namespace> {
     constructor() {

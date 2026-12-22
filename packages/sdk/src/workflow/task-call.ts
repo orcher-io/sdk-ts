@@ -15,6 +15,7 @@ export interface TaskCallCommand {
   queueTimeoutMs?: number;
   priority?: number;
   rateLimit?: { key: string; cost: number };
+  headers?: Record<string, string>;
 }
 
 /**
@@ -94,6 +95,36 @@ export class TaskCall<O> implements Promise<O> {
         throw new TypeError(`rateLimit cost must be a whole number of 0 or more, got ${cost}`);
       }
       command.rateLimit = { key, cost };
+    });
+  }
+
+  /**
+   * Send a header with the task: `value` JSON-encoded under `name`. The task
+   * reads it, and the engine records it with the step. Setting the same name
+   * again replaces the value. A value that is not JSON throws here.
+   *
+   * @example
+   * ```typescript
+   * await ctx
+   *   .executeTask(tasks.askModel, { prompt })
+   *   .header('orcher.llm', { kind: 'llm', provider: 'openai', model: 'gpt-4o' });
+   * ```
+   */
+  header(name: string, value: unknown): this {
+    return this.set((command) => {
+      if (typeof name !== 'string' || name.trim() === '') {
+        throw new TypeError('A header needs a name');
+      }
+      let encoded: string | undefined;
+      try {
+        encoded = JSON.stringify(value);
+      } catch (error) {
+        throw new TypeError(`Header ${JSON.stringify(name)} is not JSON: ${String(error)}`);
+      }
+      if (encoded === undefined) {
+        throw new TypeError(`Header ${JSON.stringify(name)} is not JSON: ${String(value)}`);
+      }
+      command.headers = { ...command.headers, [name]: encoded };
     });
   }
 

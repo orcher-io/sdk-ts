@@ -7,6 +7,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- SDK interop with native Rust module requires dynamic typing */
 
+import { isEmptyUsage, newTaskUsage, type TaskUsage } from '../task/usage';
 import { EventEmitter } from 'events';
 import * as os from 'os';
 
@@ -1031,7 +1032,8 @@ export class Worker {
   private async handleTask(host: NativeHostHandle, bytes: Uint8Array): Promise<void> {
     const assignment = TaskAssignment.fromBinary(bytes);
     const rateLimitUse = { used: 0 };
-    const { result, rateLimitedForMs } = await this.runTask(host, assignment, rateLimitUse);
+    const usage = newTaskUsage();
+    const { result, rateLimitedForMs } = await this.runTask(host, assignment, rateLimitUse, usage);
     try {
       await getNativeModule().hostCompleteTask(
         host,
@@ -1040,6 +1042,16 @@ export class Worker {
           result,
           rateLimitUsedCost: String(rateLimitUse.used),
           rateLimitedFor: rateLimitedForMs !== undefined ? duration(rateLimitedForMs) : undefined,
+          usage: isEmptyUsage(usage)
+            ? undefined
+            : {
+                inputTokens: String(usage.inputTokens),
+                outputTokens: String(usage.outputTokens),
+                finishReason: usage.finishReason,
+                costMicroUsd: '0',
+                costMicros: String(usage.costMicros),
+                currency: usage.currency,
+              },
         })
       );
     } catch (error) {
@@ -1054,13 +1066,14 @@ export class Worker {
    * Run a task handler for an assignment: its value, or its failure with the
    * error type and retryability the engine's retry decision reads, and the
    * wait a provider asked for when it refused the call over its rate limit.
-   * What the task used against its rate limit lands in `rateLimitUse`. Never
-   * throws.
+   * What the task used against its rate limit lands in `rateLimitUse`, and
+   * what it used of a model in `usage`. Never throws.
    */
   private async runTask(
     host: NativeHostHandle,
     assignment: TaskAssignment,
-    rateLimitUse: { used: number }
+    rateLimitUse: { used: number },
+    usage: TaskUsage
   ): Promise<{ result: TaskOutcome['result']; rateLimitedForMs?: number }> {
     const failed = (message: string, errorType: string, nonRetryable: boolean) => ({
       oneofKind: 'failure' as const,
@@ -1107,6 +1120,7 @@ export class Worker {
           ? { key: assignment.rateLimit.key, cost: Number(assignment.rateLimit.cost) }
           : undefined,
         rateLimitUse,
+        usage,
       },
       cachedStepResults: [],
     };

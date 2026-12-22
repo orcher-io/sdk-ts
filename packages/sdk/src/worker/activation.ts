@@ -693,6 +693,16 @@ function satisfied(step: ReachedStep): Command {
   }
 }
 
+/** A task's headers, each value the bytes of its JSON encoding. */
+function headerPayloads(headers: Record<string, string> | undefined): Record<string, Payload> {
+  const encoder = new TextEncoder();
+  const out: Record<string, Payload> = {};
+  for (const [name, value] of Object.entries(headers ?? {})) {
+    out[name] = { data: encoder.encode(value), metadata: { encoding: encoder.encode('json') } };
+  }
+  return out;
+}
+
 /**
  * A new command, as the kernel protocol carries it. The values, and the
  * defaults for those the workflow left unset, are the ones the worker sends
@@ -723,6 +733,7 @@ function kernelCommand(command: any): Command {
           rateLimit: command.rateLimit
             ? { key: command.rateLimit.key, cost: String(command.rateLimit.cost) }
             : undefined,
+          headers: headerPayloads(command.headers),
         }),
       });
     }

@@ -364,6 +364,7 @@ export class TaskExecutor {
         heartbeatTimeout: (request.metadata as { heartbeatTimeoutMs?: number }).heartbeatTimeoutMs,
         rateLimit: request.metadata.rateLimit,
         rateLimitUse: request.metadata.rateLimitUse,
+        usage: request.metadata.usage,
       },
       cancellationToken
     );

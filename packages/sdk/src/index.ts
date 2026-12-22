@@ -117,6 +117,7 @@ export type {
 // ============================================================================
 
 export { TaskContext, CancellationToken } from './task/context';
+export { UsageRecord } from './task/usage';
 export type { TaskExecution, HeartbeatMessage } from './task/context';
 
 // Queries and events have no exports of their own. Query handlers are

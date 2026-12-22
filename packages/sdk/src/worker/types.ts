@@ -768,6 +768,12 @@ export interface ExecutionMetadata {
   rateLimitUse?: { used: number };
 
   /**
+   * Where a task records what it used of a model, for the worker to read
+   * once the task ends.
+   */
+  usage?: import('../task/usage').TaskUsage;
+
+  /**
    * Task queue
    */
   taskQueue: string;
