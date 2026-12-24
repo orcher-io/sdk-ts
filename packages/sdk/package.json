@@ -84,7 +84,7 @@
     "@protobuf-ts/plugin": "^2.11.1",
     "@types/node": "^20.10.6",
     "cargo-cp-artifact": "^0.1.8",
-    "rimraf": "^5.0.5",
+    "rimraf": "^6.1.2",
     "ts-patch": "^3.3.0",
     "typescript": "^5.3.3"
   },
