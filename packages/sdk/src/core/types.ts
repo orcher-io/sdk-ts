@@ -452,6 +452,8 @@ export enum WorkflowStatus {
   Cancelled = 'CANCELLED',
   Terminated = 'TERMINATED',
   TimedOut = 'TIMED_OUT',
+  /** The run ended by restarting itself as a fresh run of the same workflow. */
+  RestartedFresh = 'RESTARTED_FRESH',
   Unknown = 'UNKNOWN',
 }
 

@@ -120,6 +120,7 @@ const STATUSES: Partial<Record<ProtocolStatus, WorkflowStatus>> = {
   [ProtocolStatus.CANCELLED]: WorkflowStatus.Cancelled,
   [ProtocolStatus.TERMINATED]: WorkflowStatus.Terminated,
   [ProtocolStatus.TIMED_OUT]: WorkflowStatus.TimedOut,
+  [ProtocolStatus.RESTARTED_FRESH]: WorkflowStatus.RestartedFresh,
 };
 
 /** A protocol status as the SDK's; `undefined` for none. */
