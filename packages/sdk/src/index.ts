@@ -261,6 +261,7 @@ export type {
   ClientConfig,
   EncryptionOptions,
   PayloadCompression,
+  Transport,
   ServiceConfig as WorkerConfig,
   WorkflowStartOptions,
   WorkflowHandleOptions,

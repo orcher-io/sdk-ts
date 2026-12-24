@@ -79,6 +79,8 @@ export interface HostConfig {
   maxLiveRuns?: number;
   /** The limits over which the worker claims no new work. */
   pressureLimits?: PressureLimits;
+  /** How the worker takes work; `poll` when absent. */
+  transport?: Transport;
   sdkName?: string;
   sdkVersion?: string;
   /** `gzip`, to compress every payload. */
@@ -913,3 +915,13 @@ export function extractErrorMessage(message: string): string {
   const match = message.match(/\[([A-Z_]+)(?: [a-z_]+=[^\s\]]*)*\] (.+)/);
   return match ? match[2]! : message;
 }
+
+/**
+ * How a worker takes work from the engine.
+ *
+ * - `poll`: each poller long-polls the engine. The default.
+ * - `stream`: one stream per worker process, on which the engine pushes work
+ *   as the worker has room for it. A worker whose engine does not serve the
+ *   stream, or whose stream keeps failing, polls instead.
+ */
+export type Transport = 'poll' | 'stream';

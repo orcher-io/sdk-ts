@@ -17,7 +17,13 @@ import { PayloadEncryption, checkedCompression } from '../core/payload-options';
 import { durationToMillis } from '../workflow/types';
 import { toPayload } from '../core/bridge/payload';
 import { getNativeModule } from '../core/native';
-import type { ClientConfig, HostConfig, HostRegistrations, NativeHostHandle } from '../core/types';
+import type {
+  ClientConfig,
+  HostConfig,
+  HostRegistrations,
+  NativeHostHandle,
+  Transport,
+} from '../core/types';
 import { OrcherContainer } from '../di/container';
 import { globalRegistry as diGlobalRegistry } from '../di/registry';
 import { getWorkflowName } from '../di/decorators/workflow';
@@ -195,6 +201,7 @@ export class Worker {
       | 'heartbeatInterval'
       | 'maxLiveRuns'
       | 'pressureLimits'
+      | 'transport'
     >
   > &
     Pick<
@@ -206,6 +213,7 @@ export class Worker {
       | 'tls'
       | 'compression'
       | 'pressureLimits'
+      | 'transport'
     > & {
       workflows: WorkflowDefinition[];
       tasks: TaskDefinition[];
@@ -320,6 +328,7 @@ export class Worker {
       compression: checkedCompression(options.compression, invalidOption),
       encryption: PayloadEncryption.from(options.encryption, invalidOption),
       pressureLimits: checkedPressureLimits(options.pressureLimits, invalidOption),
+      transport: checkedTransport(options.transport, invalidOption),
       maxConcurrentActorOperations: options.maxConcurrentActorOperations ?? 100,
       actorPollerCount: options.actorPollerCount ?? 2,
     };
@@ -900,6 +909,7 @@ export class Worker {
       shutdownGraceMs: durationToMillis(o.shutdownGraceTime),
       maxLiveRuns: this.liveRuns?.maxRuns ?? 0,
       pressureLimits: o.pressureLimits,
+      transport: o.transport,
       sdkName: 'typescript',
       sdkVersion: SDK_VERSION,
       compression: o.compression,
@@ -1870,4 +1880,15 @@ function readWireMetrics(host: NativeHostHandle): WireMetrics {
       taskFailures: w['task_failures'] ?? 0,
     },
   };
+}
+
+/** `transport`, refused unless it is one the worker knows. */
+function checkedTransport(
+  transport: Transport | undefined,
+  invalid: (message: string) => Error
+): Transport | undefined {
+  if (transport === undefined || transport === 'poll' || transport === 'stream') {
+    return transport;
+  }
+  throw invalid(`transport must be 'poll' or 'stream', not ${JSON.stringify(transport)}`);
 }
