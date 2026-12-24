@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.5.26](https://github.com/orcher-io/sdk-ts/compare/v0.5.25...v0.5.26) (2026-12-24)
+
+
+### Features
+
+* **deps:** move to orcher-sdk-core 0.28 ([#147](https://github.com/orcher-io/sdk-ts/issues/147)) ([bc2902a](https://github.com/orcher-io/sdk-ts/commit/bc2902a3cd5c72526b47aca7e12e64955c5f8830))
+* record task usage and send headers with a task call ([#126](https://github.com/orcher-io/sdk-ts/issues/126)) ([aea1a90](https://github.com/orcher-io/sdk-ts/commit/aea1a90b644d146a0fba21d70e1c18650fac1c5a))
+* run a task call under a provider rate limit ([#124](https://github.com/orcher-io/sdk-ts/issues/124)) ([72fd911](https://github.com/orcher-io/sdk-ts/commit/72fd911ae11abb693d61805ac9a52613af671904))
+* **worker:** let a worker choose the stream transport ([#149](https://github.com/orcher-io/sdk-ts/issues/149)) ([56c0ef5](https://github.com/orcher-io/sdk-ts/commit/56c0ef59b432f36c91af5783807766dd2fdb0bca))
+* write and read streams ([#127](https://github.com/orcher-io/sdk-ts/issues/127)) ([a5ed11b](https://github.com/orcher-io/sdk-ts/commit/a5ed11b24b52fc1927054f399616bcee418443cc))
+
+
+### Bug Fixes
+
+* **client:** report a run that restarted fresh as RestartedFresh ([#148](https://github.com/orcher-io/sdk-ts/issues/148)) ([6e08f96](https://github.com/orcher-io/sdk-ts/commit/6e08f96f261211a9075a02790e3d0fabd84d0e83))
+
 ## [0.5.25](https://github.com/orcher-io/sdk-ts/compare/v0.5.24...v0.5.25) (2026-12-20)
 
 
