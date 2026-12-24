@@ -93,27 +93,6 @@
     "appsDir": "packages",
     "libsDir": "packages"
   },
-  "generators": {
-    "@nx/js:library": {
-      "buildable": true,
-      "publishable": true,
-      "importPath": "@orcher/{name}"
-    }
-  },
-  "plugins": [
-    {
-      "plugin": "@nx/eslint/plugin",
-      "options": {
-        "targetName": "lint"
-      }
-    },
-    {
-      "plugin": "@nx/jest/plugin",
-      "options": {
-        "targetName": "test"
-      }
-    }
-  ],
   "release": {
     "projects": ["packages/*"],
     "version": {

@@ -14,14 +14,23 @@ updates:
     commit-message:
       prefix: ci
 
-  # Security updates only: a limit of 0 turns the routine ones off.
+  # Security updates only: a limit of 0 turns the routine ones off. They come
+  # as one pull request for the build tools and one for what is shipped.
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 0
+    groups:
+      security-tools:
+        applies-to: security-updates
+        dependency-type: development
+      security-shipped:
+        applies-to: security-updates
+        dependency-type: production
     commit-message:
       prefix: fix(deps)
+      prefix-development: chore(deps)
 
   - package-ecosystem: cargo
     directory: /packages/sdk/native
