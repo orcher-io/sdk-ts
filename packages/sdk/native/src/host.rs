@@ -83,6 +83,8 @@ struct ConfigJson {
     sdk_version: Option<String>,
     /// `gzip`, to compress every payload.
     compression: Option<String>,
+    /// How the worker takes work: `poll` (the default) or `stream`.
+    transport: Option<String>,
     /// The keys every payload is encrypted and decrypted with, as base64.
     /// Its debug output holds no key.
     encryption: Option<EncryptionJson>,
@@ -257,6 +259,17 @@ impl ConfigJson {
         // what the worker reports (`worker/pressure`).
         if let Some(limits) = self.pressure_limits {
             config = config.with_pressure_limits(limits.into_limits());
+        }
+        match self.transport.as_deref() {
+            None | Some("poll") => {}
+            Some("stream") => config = config.with_transport(orcher_sdk_core::Transport::Stream),
+            Some(other) => {
+                return Err(tagged_as(
+                    "INVALID_ARGUMENT",
+                    format!("transport must be 'poll' or 'stream', not '{other}'"),
+                    "unknown transport",
+                ))
+            }
         }
         // The seal belongs to the connection, which every driver of the host
         // (workflows, tasks, actors and their state) is built from.
@@ -701,6 +714,31 @@ mod tests {
             (config.sdk_name.as_str(), config.sdk_version.as_str()),
             ("typescript", "1.2.3")
         );
+    }
+
+    #[test]
+    fn the_transport_is_poll_unless_stream_is_asked_for() {
+        let with = |transport: &str| {
+            let config: ConfigJson = serde_json::from_str(&format!(
+                r#"{{ "serverUrl": "http://x:1", "taskQueue": "q", "namespace": "n"{transport} }}"#
+            ))
+            .unwrap();
+            config.into_host_config()
+        };
+        assert_eq!(
+            with("").unwrap().transport,
+            orcher_sdk_core::Transport::Poll
+        );
+        assert_eq!(
+            with(r#", "transport": "poll""#).unwrap().transport,
+            orcher_sdk_core::Transport::Poll
+        );
+        assert_eq!(
+            with(r#", "transport": "stream""#).unwrap().transport,
+            orcher_sdk_core::Transport::Stream
+        );
+        let error = with(r#", "transport": "grpc""#).unwrap_err();
+        assert!(error.starts_with("[INVALID_ARGUMENT]"), "{error}");
     }
 
     #[test]

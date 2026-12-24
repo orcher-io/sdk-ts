@@ -7,6 +7,7 @@
  */
 
 import type { DurationInput } from '../workflow/types';
+import type { Transport } from '../core/types';
 import { Worker } from './worker';
 import type { PressureLimits, WorkerOptions } from './types';
 import { autoDiscover, type AutoDiscoverOptions, type AutoDiscoverResult } from './auto-discover';
@@ -180,6 +181,19 @@ export class WorkerBuilder {
    */
   pressureLimits(limits: PressureLimits): this {
     this.options.pressureLimits = limits;
+    return this;
+  }
+
+  /**
+   * Choose how the worker takes work from the engine (see
+   * `WorkerOptions.transport`): `'stream'`, one stream per process on which
+   * the engine pushes work, or `'poll'`, the default.
+   *
+   * @param transport - `'poll'` or `'stream'`
+   * @returns Builder instance for chaining
+   */
+  transport(transport: Transport): this {
+    this.options.transport = transport;
     return this;
   }
 

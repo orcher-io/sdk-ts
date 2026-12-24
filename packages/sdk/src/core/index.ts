@@ -27,6 +27,7 @@ export type {
   ClientConfig,
   EncryptionOptions,
   PayloadCompression,
+  Transport,
   ServiceConfig,
   ExecutionRequest,
   ExecutionResult,

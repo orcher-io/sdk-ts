@@ -232,6 +232,16 @@ export interface WorkerOptions {
   compression?: import('../core/types').PayloadCompression;
 
   /**
+   * How the worker takes work from the engine: `poll`, each poller
+   * long-polling, or `stream`, one stream per process on which the engine
+   * pushes work as the worker has room for it. A worker whose engine does
+   * not serve the stream polls instead.
+   *
+   * @default 'poll'
+   */
+  transport?: import('../core/types').Transport;
+
+  /**
    * Has no effect, and will be removed.
    *
    * The worker heartbeats every running task on its own, from the moment the
