@@ -198,7 +198,7 @@ export class Approval {
 Send the event from a client:
 
 ```typescript
-const handle = client.getWorkflowHandle({ workflowId: 'approval-42' });
+const handle = client.getWorkflowHandle('approval-42');
 await handle.sendEvent('approved', true);
 ```
 

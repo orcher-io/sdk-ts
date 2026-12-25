@@ -71,6 +71,7 @@
 export { WorkflowContext } from './workflow/context';
 export { TaskCall } from './workflow/task-call';
 export { ChildWorkflowCall } from './workflow/child-call';
+export type { Namespace, CreateNamespaceOptions, UpdateNamespaceOptions } from './client/types';
 
 export { StepType } from './workflow/context';
 
@@ -478,7 +479,7 @@ export type { TaskDefinition, WorkflowDefinition, WorkflowReference } from './di
  * }
  *
  * // Client-side typed invocation
- * const cart = client.actorRef(ShoppingCart, 'user-123');
+ * const cart = client.actor(ShoppingCart, 'user-123');
  * const result = await cart.addItem({ name: 'book', price: 10 });
  * ```
  */

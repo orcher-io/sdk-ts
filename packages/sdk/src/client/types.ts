@@ -190,3 +190,37 @@ export interface EventOptions {
   /** Whether to wait for the workflow to process the event. */
   waitForProcessing?: boolean;
 }
+
+/**
+ * A namespace, as `client.createNamespace`, `getNamespace` and
+ * `listNamespaces` give it.
+ */
+export interface Namespace {
+  /** The namespace's name. */
+  name: string;
+  /** Its state, as the engine reports it (whether it is deprecated, for one). */
+  status: string;
+  /** What the namespace is for. */
+  description: string;
+  /** Who owns it. */
+  ownerEmail: string;
+  /** How many days a finished workflow's history is kept. */
+  retentionDays: number;
+  /** When it was created, if the engine says. */
+  createdAt?: Date;
+  /** When it last changed, if the engine says. */
+  updatedAt?: Date;
+}
+
+/** What `client.createNamespace` may also set. */
+export interface CreateNamespaceOptions {
+  description?: string;
+  ownerEmail?: string;
+}
+
+/** What `client.updateNamespace` changes; what is left out stays as it is. */
+export interface UpdateNamespaceOptions {
+  description?: string;
+  ownerEmail?: string;
+  retentionDays?: number;
+}

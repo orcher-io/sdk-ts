@@ -53,10 +53,10 @@ describe('a child workflow call', () => {
     const ctx = fresh();
     const handle = await ctx.startChildWorkflow('ship', {});
     const [child] = children(ctx);
-    expect(child.workflowId).toBe(handle.id());
-    expect(child.taskQueue).toBe('q');
-    expect(child.timeout).toBeUndefined();
-    expect(child.parentClosePolicy).toBe(ParentClosePolicy.REQUEST_CANCEL);
+    expect(child?.workflowId).toBe(handle.id());
+    expect(child?.taskQueue).toBe('q');
+    expect(child?.timeout).toBeUndefined();
+    expect(child?.parentClosePolicy).toBe(ParentClosePolicy.REQUEST_CANCEL);
   });
 
   it('keeps its place among the steps, whenever it is awaited', async () => {

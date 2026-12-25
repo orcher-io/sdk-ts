@@ -35,6 +35,9 @@ export { WorkflowHandle } from './workflow-handle';
 export type {
   WorkflowStartOptions,
   WorkflowHandleOptions,
+  Namespace,
+  CreateNamespaceOptions,
+  UpdateNamespaceOptions,
   CancelOptions,
   QueryOptions,
   EventOptions,

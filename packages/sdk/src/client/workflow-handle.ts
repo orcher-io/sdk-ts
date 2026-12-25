@@ -12,7 +12,7 @@ import { WorkflowStatus } from '../core/types';
 import * as protocol from './protocol';
 import { DEFAULT_STREAM, StreamReader, type StreamReadOptions } from '../stream';
 import type { CancelOptions } from './types';
-import { durationToMillis } from '../workflow/types';
+import { durationToMillis, type DurationInput } from '../workflow/types';
 
 /**
  * Validation and serialization for event, query, and update names and payloads.
@@ -84,6 +84,14 @@ export class WorkflowHandle<T = unknown> implements Disposable {
     public readonly workflowId: string,
     public readonly runId?: string
   ) {}
+
+  /** A handle to one run of this workflow, rather than its latest. */
+  forRun(runId: string): WorkflowHandle<T> {
+    if (typeof runId !== 'string' || runId === '') {
+      throw new ClientError('forRun needs a run id');
+    }
+    return new WorkflowHandle<T>(this.client, this.workflowId, runId);
+  }
 
   /** The workflow, and its run when the handle names one. */
   private get ref(): { workflowId: string; runId: string } {
@@ -188,17 +196,18 @@ export class WorkflowHandle<T = unknown> implements Disposable {
    * The timeout only bounds how long this call waits; the workflow keeps
    * running.
    *
-   * @param timeoutMs - Timeout in milliseconds; must be positive
+   * @param timeout - How long to wait: a `Duration`, or a number of
+   *   milliseconds; must be positive
    * @returns Promise that resolves with the workflow result
    * @throws {TimeoutError} If the workflow does not complete within the timeout
-   * @throws {ClientError} If `timeoutMs` is not positive
+   * @throws {ClientError} If `timeout` is not positive
    * @throws {WorkflowOutcomeError} If the workflow ended without a result; the
    *   subclasses are those of {@link WorkflowHandle.result}
    *
    * @example
    * ```typescript
    * try {
-   *   const result = await handle.resultWithTimeout(5000);
+   *   const result = await handle.resultWithTimeout(Duration.fromSeconds(5));
    * } catch (err) {
    *   if (err instanceof TimeoutError) {
    *     console.log('Workflow did not complete within 5 seconds');
@@ -206,10 +215,11 @@ export class WorkflowHandle<T = unknown> implements Disposable {
    * }
    * ```
    */
-  async resultWithTimeout(timeoutMs: number): Promise<T> {
+  async resultWithTimeout(timeout: DurationInput): Promise<T> {
     this.ensureNotDisposed();
 
-    if (timeoutMs <= 0) {
+    const timeoutMs = durationToMillis(timeout);
+    if (!(timeoutMs > 0)) {
       throw new ClientError('Timeout must be a positive number');
     }
 

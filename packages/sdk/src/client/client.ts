@@ -26,7 +26,13 @@ import { getActorName } from '../di/decorators/actor';
 import { createActorProxy } from './actor-ref';
 import type { ActorRef } from './actor-ref';
 
-import type { WorkflowStartOptions, WorkflowHandleOptions } from './types';
+import type {
+  CreateNamespaceOptions,
+  Namespace,
+  UpdateNamespaceOptions,
+  WorkflowStartOptions,
+  WorkflowHandleOptions,
+} from './types';
 import { WorkflowIdReusePolicy } from './types';
 import { WorkflowHandle } from './workflow-handle';
 import * as protocol from './protocol';
@@ -330,28 +336,37 @@ export class Client implements Disposable {
   }
 
   /**
-   * Get a handle to an existing workflow.
+   * Get a handle to an existing workflow, by its id.
    *
-   * Omitting `runId` addresses the latest run of that workflow id, which is
-   * what a caller holding only a business key wants.
+   * The handle addresses the latest run of that workflow id, which is what a
+   * caller holding only a business key wants; `.forRun(runId)` gives a handle
+   * to one run. Nothing is sent until the handle is used.
    *
-   * @param options - Workflow handle options (workflowId and optional runId)
+   * @param workflowId - The workflow's id
    * @returns Workflow handle
    * @throws {OrcherError} If the handle cannot be created
    *
    * @example
    * ```typescript
-   * const handle = client.getWorkflowHandle({
-   *   workflowId: 'order-123'
-   * });
-   *
+   * const handle = client.getWorkflowHandle('order-123');
    * await handle.sendEvent('payment.status', { state: 'paid' });
+   *
+   * const firstRun = client.getWorkflowHandle('order-123').forRun(runId);
    * ```
    */
-  getWorkflowHandle<T = unknown>(options: WorkflowHandleOptions): WorkflowHandle<T> {
+  getWorkflowHandle<T = unknown>(workflowId: string): WorkflowHandle<T>;
+  /**
+   * @deprecated Pass the workflow id, and take one run with `.forRun(runId)`:
+   * `client.getWorkflowHandle(id).forRun(runId)`, as every SDK does.
+   */
+  getWorkflowHandle<T = unknown>(options: WorkflowHandleOptions): WorkflowHandle<T>;
+  getWorkflowHandle<T = unknown>(target: string | WorkflowHandleOptions): WorkflowHandle<T> {
     this.ensureConnected();
 
-    return new WorkflowHandle<T>(this.native!, options.workflowId, options.runId);
+    if (typeof target === 'string') {
+      return new WorkflowHandle<T>(this.native!, target);
+    }
+    return new WorkflowHandle<T>(this.native!, target.workflowId, target.runId);
   }
 
   /**
@@ -455,6 +470,107 @@ export class Client implements Disposable {
     }
   }
 
+  // Namespaces
+
+  /**
+   * Create a namespace. A namespace must exist before workflows can be
+   * started in it.
+   *
+   * @param name - The namespace's name
+   * @param retentionDays - How many days a finished workflow's history is kept
+   */
+  async createNamespace(
+    name: string,
+    retentionDays: number,
+    options: CreateNamespaceOptions = {}
+  ): Promise<Namespace> {
+    return this.namespaceCall(`create namespace ${name}`, {
+      oneofKind: 'createNamespace',
+      createNamespace: {
+        name,
+        retentionPeriodDays: retentionDays,
+        description: options.description ?? '',
+        ownerEmail: options.ownerEmail ?? '',
+      },
+    });
+  }
+
+  /** Fetch a namespace by its name. */
+  async getNamespace(name: string): Promise<Namespace> {
+    return this.namespaceCall(`get namespace ${name}`, {
+      oneofKind: 'getNamespace',
+      getNamespace: { name },
+    });
+  }
+
+  /** List namespaces: at most `pageSize` of them, from `offset`. */
+  async listNamespaces(options: { pageSize?: number; offset?: number } = {}): Promise<Namespace[]> {
+    this.ensureConnected();
+    try {
+      const answer = protocol.expect(
+        await protocol.call(this.native!, {
+          oneofKind: 'listNamespaces',
+          listNamespaces: { pageSize: options.pageSize ?? 100, pageOffset: options.offset ?? 0 },
+        }),
+        'namespaces'
+      );
+      return answer.namespaces.namespaces.map(protocol.namespace);
+    } catch (err) {
+      throw wrapError(err, 'Failed to list namespaces');
+    }
+  }
+
+  /** Change a namespace. What is left out stays as it is. */
+  async updateNamespace(name: string, options: UpdateNamespaceOptions): Promise<Namespace> {
+    if (options.retentionDays !== undefined && !(options.retentionDays > 0)) {
+      throw new ClientError('retentionDays must be positive');
+    }
+    return this.namespaceCall(`update namespace ${name}`, {
+      oneofKind: 'updateNamespace',
+      updateNamespace: {
+        name,
+        description: options.description ?? '',
+        ownerEmail: options.ownerEmail ?? '',
+        retentionPeriodDays: options.retentionDays ?? 0,
+      },
+    });
+  }
+
+  /** Deprecate a namespace, so no new workflows can be started in it. */
+  async deprecateNamespace(name: string): Promise<void> {
+    await this.namespaceDone(`deprecate namespace ${name}`, {
+      oneofKind: 'deprecateNamespace',
+      deprecateNamespace: { name },
+    });
+  }
+
+  /** Delete a namespace (the engine keeps it, marked deleted). */
+  async deleteNamespace(name: string): Promise<void> {
+    await this.namespaceDone(`delete namespace ${name}`, {
+      oneofKind: 'deleteNamespace',
+      deleteNamespace: { name },
+    });
+  }
+
+  private async namespaceCall(what: string, call: protocol.Call): Promise<Namespace> {
+    this.ensureConnected();
+    try {
+      const answer = protocol.expect(await protocol.call(this.native!, call), 'namespace');
+      return protocol.namespace(answer.namespace);
+    } catch (err) {
+      throw wrapError(err, `Failed to ${what}`);
+    }
+  }
+
+  private async namespaceDone(what: string, call: protocol.Call): Promise<void> {
+    this.ensureConnected();
+    try {
+      await protocol.call(this.native!, call);
+    } catch (err) {
+      throw wrapError(err, `Failed to ${what}`);
+    }
+  }
+
   // Actor operations
 
   /**
@@ -470,7 +586,7 @@ export class Client implements Disposable {
    *
    * @example
    * ```typescript
-   * const cart = client.actorRef(ShoppingCart, 'user-123');
+   * const cart = client.actor(ShoppingCart, 'user-123');
    * const result = await cart.addItem({ name: 'book', price: 10 });
    * // result is typed as Cart
    *
@@ -478,10 +594,15 @@ export class Client implements Disposable {
    * // total is typed as number
    * ```
    */
-  actorRef<T>(actorClass: Type<T>, key: string): ActorRef<T> {
+  actor<T>(actorClass: Type<T>, key: string): ActorRef<T> {
     this.ensureConnected();
     const actorName = getActorName(actorClass) ?? actorClass.name;
     return createActorProxy(actorClass, actorName, key, this);
+  }
+
+  /** @deprecated Use {@link Client.actor}, the name every SDK uses. */
+  actorRef<T>(actorClass: Type<T>, key: string): ActorRef<T> {
+    return this.actor(actorClass, key);
   }
 
   /**

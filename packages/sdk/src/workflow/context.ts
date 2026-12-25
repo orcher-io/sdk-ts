@@ -403,6 +403,7 @@ export class WorkflowContext {
 
   /** Query manager for handling workflow queries */
   private readonly queryManager: QueryManager;
+  private readonly updateHandlers = new Map<string, (input: any) => unknown>();
 
   /** Internal context state */
   private readonly state: ContextState;
@@ -2162,6 +2163,50 @@ export class WorkflowContext {
   registerQueryHandler<T>(name: string, handler: QueryHandler<T>, options?: QueryOptions): void {
     QueryHelpers.validateQueryName(name);
     this.queryManager.registerHandler(name, handler, options);
+  }
+
+  /**
+   * Register an update handler: a client's `update` of this name runs it with
+   * the update's argument, and gets what it returns. Unlike a query, an
+   * update may change the workflow's state. A handler registered with the
+   * `@Update()` decorator takes precedence over one of the same name here.
+   *
+   * @param name - Update name
+   * @param handler - Runs the update; it may be async
+   *
+   * @example
+   * ```typescript
+   * ctx.registerUpdateHandler('addItem', (item: Item) => {
+   *   items.push(item);
+   *   return items.length;
+   * });
+   * ```
+   */
+  registerUpdateHandler<I = any, R = any>(
+    name: string,
+    handler: (input: I) => R | Promise<R>
+  ): void {
+    if (typeof name !== 'string' || name.trim() === '') {
+      throw new TypeError('An update handler needs a name');
+    }
+    if (typeof handler !== 'function') {
+      throw new TypeError(`The update handler for '${name}' must be a function`);
+    }
+    this.updateHandlers.set(name, handler);
+  }
+
+  /** Whether an update handler of this name is registered. @internal */
+  hasUpdateHandler(name: string): boolean {
+    return this.updateHandlers.has(name);
+  }
+
+  /** Run the update handler of this name. @internal */
+  async executeUpdate(name: string, input: unknown): Promise<unknown> {
+    const handler = this.updateHandlers.get(name);
+    if (!handler) {
+      throw new Error(`No handler registered for update '${name}'`);
+    }
+    return handler(input);
   }
 
   /**

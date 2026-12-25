@@ -1522,7 +1522,8 @@ export class Worker {
 
   /**
    * Apply each update with its registered handler (via GlobalRegistry
-   * @Update() decorator), answering in the bridge format expected by Rust.
+   * @Update() decorator, or WorkflowContext.registerUpdateHandler), answering
+   * in the bridge format expected by Rust.
    */
   private async answerUpdates(
     asked: AskedUpdate[],
@@ -1532,6 +1533,30 @@ export class Worker {
     for (const { updateId, updateType, args } of asked) {
       try {
         const updateMeta = diGlobalRegistry.getUpdate(updateType);
+        const input =
+          args && args.length > 0 ? JSON.parse(new TextDecoder().decode(args)) : undefined;
+        if (!updateMeta && context?.hasUpdateHandler?.(updateType)) {
+          // Registered on the workflow's context with registerUpdateHandler.
+          const result = await context.executeUpdate(updateType, input);
+          const payload = toPayload(result);
+          updateResults.push({
+            update_id: updateId,
+            result: {
+              Completed: {
+                output: {
+                  data: Array.from(payload.data),
+                  metadata: Object.fromEntries(
+                    Object.entries(payload.metadata).map(([k, v]) => [
+                      k,
+                      Array.from(v as Uint8Array),
+                    ])
+                  ),
+                },
+              },
+            },
+          });
+          continue;
+        }
         if (!updateMeta) {
           updateResults.push({
             update_id: updateId,
@@ -1543,8 +1568,6 @@ export class Worker {
         // A handler takes the activation's context and the client's argument,
         // as `@Update` documents; the argument arrives as its JSON encoding.
         const instance = this.container.resolve(updateMeta.handlerClass);
-        const input =
-          args && args.length > 0 ? JSON.parse(new TextDecoder().decode(args)) : undefined;
         const result = await instance[updateMeta.methodName](context, input);
 
         // Serialize result to Payload format for Rust bridge
