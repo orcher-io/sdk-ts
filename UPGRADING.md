@@ -21,8 +21,8 @@ what to use in place of anything deprecated.
   cancelled, was terminated or timed out. It was true for all of these.
 - Errors from a client call, such as `UnavailableError` or
   `UnauthenticatedError`, now have `isRetryable()` and a `retryable` field too:
-  true for an unreachable or unavailable engine, false for a refused key, a
-  missing scope or an invalid argument.
+  true for an unreachable or unavailable engine and a timeout, false for a
+  refused key, a missing scope or an invalid argument.
 
 Error codes and classes are unchanged.
 

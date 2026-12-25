@@ -48,7 +48,7 @@ export class OrcherError extends Error {
     this.code = code;
     this.cause = cause;
     if (cause !== undefined) {
-      const retryable = retryableTag(cause.message);
+      const retryable = retryableOf(cause);
       if (retryable !== undefined) {
         this.retryable = retryable;
       }
@@ -110,11 +110,12 @@ export class OrcherError extends Error {
 
   /**
    * Whether the call could succeed if made again. For an error from sdk-core
-   * this is sdk-core's judgement, as in the Go and Java SDKs; any other error
-   * is not retryable.
+   * this is sdk-core's judgement, as in the Go and Java SDKs. An error made
+   * here follows sdk-core's rule: an unreachable or unavailable engine, a
+   * timeout, an exhausted resource and an aborted call are retryable.
    */
   isRetryable(): boolean {
-    return this.retryable ?? false;
+    return this.retryable ?? TRANSIENT_CODES.has(this.code);
   }
 
   /**
@@ -294,10 +295,32 @@ export class ClientError extends OrcherError {
 
 
 
+/** The codes sdk-core counts as worth trying again for. */
+const TRANSIENT_CODES: ReadonlySet<string> = new Set<string>([
+  ErrorCode.ConnectionFailed,
+  ErrorCode.Timeout,
+  ErrorCode.Unavailable,
+  ErrorCode.ResourceExhausted,
+  ErrorCode.Aborted,
+]);
+
 /**
- * sdk-core's retry judgement from a native error's `[CODE … retryable=true]`
- * tag: true when the tag says so, false for a tag without it, and undefined
- * for a message with no tag.
+ * sdk-core's retry judgement for the error a call failed with: the refusal's
+ * own flag when the call was answered with one, and otherwise the native
+ * error's `[CODE … retryable=true]` tag. Undefined for an error that carries
+ * neither.
+ */
+function retryableOf(cause: Error): boolean | undefined {
+  const refusal = (cause as { refusal?: { retryable?: unknown } }).refusal;
+  if (typeof refusal?.retryable === 'boolean') {
+    return refusal.retryable;
+  }
+  return retryableTag(cause.message);
+}
+
+/**
+ * The retry judgement in a native error's tag: true when the tag says so,
+ * false for a tag without it, and undefined for a message with no tag.
  */
 function retryableTag(message: string): boolean | undefined {
   const match = /^\[[A-Z_]+((?: [a-z_]+=[^\s\]]*)*)\]/.exec(message);

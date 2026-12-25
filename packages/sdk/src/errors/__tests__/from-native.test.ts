@@ -8,7 +8,12 @@
 
 import { wrapWorkflowError, wrapWorkflowResultError } from '../from-native';
 import { ErrorCode, WorkflowError } from '../index';
-import { NotFoundError, UnavailableError } from '../../core/errors';
+import { NotFoundError, TimeoutError, UnavailableError } from '../../core/errors';
+import { RefusedCall } from '../../client/protocol';
+import {
+  ClientError as ProtocolClientError,
+  ErrorCode as ProtocolErrorCode,
+} from '../../core/generated/client';
 
 const tagged = (code: string, message: string) => new Error(`[${code}] ${message}`);
 
@@ -117,5 +122,33 @@ describe('retrying, as sdk-core judges it', () => {
       const err = wrapWorkflowResultError(tagged(code, 'ended'), outcome, 'FAILED');
       expect(err.isRetryable()).toBe(false);
     }
+  });
+});
+
+describe('retrying a refused client call', () => {
+  const refusedCall = (code: ProtocolErrorCode, retryable: boolean) =>
+    new RefusedCall(ProtocolClientError.create({ code, message: 'refused', retryable }), undefined);
+
+  it('reads the refusal’s own flag, as for an unreachable engine', () => {
+    const err = wrapWorkflowError(
+      refusedCall(ProtocolErrorCode.UNAVAILABLE, true),
+      'Failed to start workflow',
+      'wf-1'
+    );
+    expect(err).toBeInstanceOf(UnavailableError);
+    expect(err.isRetryable()).toBe(true);
+  });
+
+  it('is not retryable when sdk-core says so', () => {
+    const err = wrapWorkflowError(
+      refusedCall(ProtocolErrorCode.UNAUTHENTICATED, false),
+      'Failed to start workflow',
+      'wf-1'
+    );
+    expect(err.isRetryable()).toBe(false);
+  });
+
+  it('counts a timeout made here as retryable, as sdk-core does', () => {
+    expect(new TimeoutError('Timed out waiting for workflow result').isRetryable()).toBe(true);
   });
 });
