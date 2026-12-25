@@ -34,7 +34,7 @@ function sentCleanupMs(): number | undefined {
 async function handle() {
   const client = new Client({ serverUrl: 'http://localhost:50051', namespace: 'default' });
   await client.connect();
-  return client.getWorkflowHandle({ workflowId: 'order-123' });
+  return client.getWorkflowHandle('order-123');
 }
 
 describe('WorkflowHandle.cancel', () => {

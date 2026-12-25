@@ -652,7 +652,7 @@ export interface OperationMetadata {
  * }
  *
  * // From a client:
- * const cart = client.actorRef(ShoppingCart, 'user-123');
+ * const cart = client.actor(ShoppingCart, 'user-123');
  * const result = await cart.addItem({ name: 'book', price: 10 });
  * // result is typed as Cart
  * ```

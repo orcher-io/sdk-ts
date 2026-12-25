@@ -1,0 +1,60 @@
+# Upgrading
+
+This file lists what changes for your code from one release to the next, and
+what to use in place of anything deprecated.
+
+## How deprecation works
+
+- A deprecated item is marked `@deprecated` with what to use instead, so your
+  editor strikes it through and says why. It is listed here and in the
+  changelog.
+- It keeps working for at least two minor releases and six months, whichever is
+  longer.
+- It is removed only in a major release. Before 1.0 that means a release that
+  says so here; nothing deprecated is removed in 0.x without one.
+
+## 0.6.0
+
+The TypeScript SDK now uses the names the other Orcher SDKs use. Each old name
+still works.
+
+| Deprecated                                                                                                  | Use instead                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `ctx.executeChildWorkflow(name, input, { workflowId, taskQueue, timeout, parentClosePolicy, retryPolicy })` | `ctx.executeChildWorkflow(name, input).workflowId(..).taskQueue(..).executionTimeout(..).orphanPolicy(..).retryPolicy(..)` |
+| `ctx.startChildWorkflow(name, input, { ... })`                                                              | `ctx.startChildWorkflow(name, input)` with the same chained options                                                        |
+| `ctx.cancelChildWorkflow(id)`                                                                               | `await handle.cancel()` on the handle `startChildWorkflow` gives                                                           |
+| `ctx.sendEventToChild(id, name, payload)`                                                                   | `await handle.sendEvent(name, payload)`                                                                                    |
+| `client.getWorkflowHandle({ workflowId })`                                                                  | `client.getWorkflowHandle(workflowId)`                                                                                     |
+| `client.getWorkflowHandle({ workflowId, runId })`                                                           | `client.getWorkflowHandle(workflowId).forRun(runId)`                                                                       |
+| `client.actorRef(Actor, key)`                                                                               | `client.actor(Actor, key)`                                                                                                 |
+| `WorkerBuilder.workflowPollInterval(..)` and `.taskPollInterval(..)`                                        | Nothing: they never had an effect, since workers hold long polls open. Remove the call.                                    |
+
+New:
+
+- `ctx.registerUpdateHandler(name, handler)` registers an update handler from
+  the workflow's code, as `ctx.registerQueryHandler` does for queries. A
+  handler registered with `@Update()` takes precedence over one of the same
+  name.
+- `handle.resultWithTimeout(..)` takes a `Duration` as well as a number of
+  milliseconds.
+- The client manages namespaces: `createNamespace`, `getNamespace`,
+  `listNamespaces`, `updateNamespace`, `deprecateNamespace` and
+  `deleteNamespace`.
+
+Your code still builds as it is: `executeChildWorkflow` and
+`startChildWorkflow` now return a call that you can chain options onto, and
+awaiting it gives the same result as before. The child is started where the
+call is made, so its place among the workflow's steps is unchanged for runs
+already in flight.
+
+```typescript
+// Before
+const receipt = await ctx.executeChildWorkflow<Receipt>('charge', order, {
+  workflowId: `charge-${order.id}`,
+});
+
+// Now
+const receipt = await ctx
+  .executeChildWorkflow<Receipt>('charge', order)
+  .workflowId(`charge-${order.id}`);
+```

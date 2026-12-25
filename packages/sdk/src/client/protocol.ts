@@ -32,6 +32,8 @@ import type {
   WorkflowListPage,
 } from '../core/types';
 import { WorkflowStatus } from '../core/types';
+import type { Namespace as NamespaceMessage } from '../core/generated/client';
+import type { Namespace } from './types';
 import { parseJson } from '../core/json-text';
 
 /** A call, without the envelope fields every call may leave out. */
@@ -241,5 +243,20 @@ export function description(d: WorkflowDescription): WorkflowExecutionDescriptio
           cronSchedule: config.cronSchedule,
         }
       : undefined,
+  };
+}
+
+/** A namespace from its protocol message. */
+export function namespace(message: NamespaceMessage): Namespace {
+  const date = (t: Timestamp | undefined) =>
+    t ? new Date(Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6)) : undefined;
+  return {
+    name: message.name,
+    status: message.status,
+    description: message.description,
+    ownerEmail: message.ownerEmail,
+    retentionDays: message.retentionPeriodDays,
+    createdAt: date(message.createdAt),
+    updatedAt: date(message.updatedAt),
   };
 }

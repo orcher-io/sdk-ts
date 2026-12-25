@@ -23,6 +23,7 @@ import { ChildWorkflowHandle, ChildWorkflowFailedError } from './child-handle';
 import type { TaskReference } from '../di/types';
 import { checkPriority } from '../di/priority';
 import { TaskCall } from './task-call';
+import { ChildWorkflowCall, type ChildCallStart } from './child-call';
 import { Duration, ParentClosePolicy } from './types';
 import type { RetryPolicy, ChildWorkflowOptions, RestartFreshOptions } from './types';
 import { WorkflowError, TASK_FAILED_SENTINEL_KEY } from '../errors';
@@ -402,6 +403,7 @@ export class WorkflowContext {
 
   /** Query manager for handling workflow queries */
   private readonly queryManager: QueryManager;
+  private readonly updateHandlers = new Map<string, (input: any) => unknown>();
 
   /** Internal context state */
   private readonly state: ContextState;
@@ -1138,45 +1140,88 @@ export class WorkflowContext {
    * });
    * ```
    */
-  async executeChildWorkflow<T = any>(
+  executeChildWorkflow<T = any>(
     workflowName: string,
     input: any,
+    /** @deprecated Chain the options on the call: `.workflowId(..)`, `.taskQueue(..)`, ... */
     options?: ChildWorkflowOptions
-  ): Promise<T> {
+  ): ChildWorkflowCall<T> {
+    let child: ChildStarted;
+    try {
+      child = this.beginChild(workflowName, input, options);
+    } catch (error) {
+      return new ChildWorkflowCall<T>(undefined, () => undefined as T, error);
+    }
+    // The child's result from the shared cache, or a suspension until it
+    // completes, under the id it has once its options are set. The handle
+    // path uses the same resolver.
+    return new ChildWorkflowCall<T>(child.start, () =>
+      this.resolveChildWorkflowResult<T>(child.workflowType, child.workflowId)
+    );
+  }
+
+  /**
+   * Start a child: take its number, reach its step and issue its command,
+   * unless the journal already has its outcome. A call's chained options
+   * change the command, or the id, before the call is awaited.
+   */
+  private beginChild(
+    workflowName: string,
+    input: any,
+    options: ChildWorkflowOptions | undefined
+  ): ChildStarted {
     const workflowType = this.getWorkflowName(workflowName);
     // Derive a deterministic ID from the step sequence (child_{sequence}), like
     // executeTask and the Rust and Python SDKs. The sequence is consumed
     // unconditionally, before the cache check, so it stays in lockstep across
     // replays whether or not the child has completed. The ID round-trips: the
-    // engine echoes it back for correlation. A caller-supplied workflowId
-    // overrides it, to address the child by a known ID; the sequence is still
-    // consumed so ordering stays stable.
+    // engine echoes it back for correlation. A chosen workflowId overrides it,
+    // to address the child by a known ID; the sequence is still consumed so
+    // ordering stays stable.
     const sequence = this.nextSequence();
-    const workflowId = options?.workflowId || this.defaultChildId(sequence);
-    this.reachStep(workflowId, 'child', { workType: workflowType });
-
-    // Emit StartChildWorkflow unless the child has already completed, in which
-    // case its outcome is cached under `child:{id}`.
-    if (!this.state.pendingTaskResults.has(`child:${workflowId}`)) {
-      const taskQueue = options?.taskQueue || this.execution.taskQueue;
-      const parentClosePolicy = options?.parentClosePolicy || ParentClosePolicy.REQUEST_CANCEL;
-      const command: StartChildWorkflowCommand = {
-        type: WorkflowCommandType.START_CHILD_WORKFLOW,
-        sequence,
-        workflowId,
-        workflowType,
-        taskQueue,
-        input,
-        timeout: childTimeoutMillis(options),
-        parentClosePolicy,
-        retryPolicy: options?.retryPolicy,
-      };
-      this.addCommand(command);
-    }
-
-    // Return the child's result from the shared cache, or suspend until it
-    // completes. The handle path uses the same resolver.
-    return this.resolveChildWorkflowResult<T>(workflowType, workflowId);
+    const child: ChildStarted = {
+      workflowType,
+      workflowId: options?.workflowId || this.defaultChildId(sequence),
+      start: undefined as unknown as ChildCallStart,
+    };
+    const step = this.reachStep(child.workflowId, 'child', { workType: workflowType });
+    // Where the command goes among this activation's commands, so one issued
+    // after a rename keeps the place the call has in the code.
+    const at = this.state.commands.length;
+    const command: StartChildWorkflowCommand = {
+      type: WorkflowCommandType.START_CHILD_WORKFLOW,
+      sequence,
+      workflowId: child.workflowId,
+      workflowType,
+      taskQueue: options?.taskQueue || this.execution.taskQueue,
+      input,
+      timeout: childTimeoutMillis(options),
+      parentClosePolicy: options?.parentClosePolicy || ParentClosePolicy.REQUEST_CANCEL,
+      retryPolicy: options?.retryPolicy,
+    };
+    // Issued unless the child has already completed, in which case its
+    // outcome is cached under `child:{id}`.
+    const issue = () => {
+      const issued = this.state.commands.indexOf(command);
+      const due = !this.state.pendingTaskResults.has(`child:${child.workflowId}`);
+      if (due && issued < 0) {
+        this.progress += 1;
+        this.state.commands.splice(Math.min(at, this.state.commands.length), 0, command);
+      } else if (!due && issued >= 0) {
+        this.state.commands.splice(issued, 1);
+      }
+    };
+    issue();
+    child.start = {
+      rename: (workflowId) => {
+        child.workflowId = workflowId;
+        command.workflowId = workflowId;
+        step.id = workflowId;
+        issue();
+      },
+      change: (apply) => apply(command),
+    };
+    return child;
   }
 
   /**
@@ -1253,47 +1298,39 @@ export class WorkflowContext {
    * });
    * ```
    */
-  async startChildWorkflow<T = any>(
+  startChildWorkflow<T = any>(
     workflowName: string,
     input: any,
+    /** @deprecated Chain the options on the call: `.workflowId(..)`, `.taskQueue(..)`, ... */
     options?: ChildWorkflowOptions
-  ): Promise<ChildWorkflowHandle<T>> {
-    const workflowType = this.getWorkflowName(workflowName);
-    // Derive a deterministic ID from the step sequence (child_{sequence}),
-    // consumed unconditionally so it stays in lockstep across replays, like
-    // executeChildWorkflow and the Rust and Python SDKs. runId is derived from
-    // it (informational only) so it does not consume values from ctx.random.
-    const sequence = this.nextSequence();
-    const workflowId = options?.workflowId || this.defaultChildId(sequence);
-    this.reachStep(workflowId, 'child', { workType: workflowType });
-    const runId = `run_${workflowId}`;
-
-    // Emit StartChildWorkflow unless the child has already completed. This does
-    // not suspend: the handle's result() suspends later, so several children
-    // can be started before any is awaited.
-    if (!this.state.pendingTaskResults.has(`child:${workflowId}`)) {
-      const taskQueue = options?.taskQueue || this.execution.taskQueue;
-      const parentClosePolicy = options?.parentClosePolicy || ParentClosePolicy.REQUEST_CANCEL;
-      const command: StartChildWorkflowCommand = {
-        type: WorkflowCommandType.START_CHILD_WORKFLOW,
-        sequence,
-        workflowId,
-        workflowType,
-        taskQueue,
-        input,
-        timeout: childTimeoutMillis(options),
-        parentClosePolicy,
-        retryPolicy: options?.retryPolicy,
-      };
-      this.addCommand(command);
+  ): ChildWorkflowCall<ChildWorkflowHandle<T>> {
+    let child: ChildStarted;
+    try {
+      child = this.beginChild(workflowName, input, options);
+    } catch (error) {
+      return new ChildWorkflowCall<ChildWorkflowHandle<T>>(
+        undefined,
+        () => undefined as unknown as ChildWorkflowHandle<T>,
+        error
+      );
     }
-
-    // The handle shares this context, so its result() resolves from the same
-    // `child:{id}` cache entry as executeChildWorkflow, and suspends if the
-    // child has not completed.
-    const handle = new ChildWorkflowHandle<T>(workflowId, runId, workflowType, this);
-    this.state.childWorkflows.set(workflowId, handle);
-    return handle;
+    // Starting does not suspend: the handle's result() suspends later, so
+    // several children can be started before any is awaited. The handle
+    // shares this context, so its result() resolves from the same
+    // `child:{id}` cache entry as executeChildWorkflow. runId is derived from
+    // the id (informational only) so it does not consume values from
+    // ctx.random.
+    return new ChildWorkflowCall<ChildWorkflowHandle<T>>(child.start, () => {
+      const { workflowId, workflowType } = child;
+      const handle = new ChildWorkflowHandle<T>(
+        workflowId,
+        `run_${workflowId}`,
+        workflowType,
+        this
+      );
+      this.state.childWorkflows.set(workflowId, handle);
+      return handle;
+    });
   }
 
   /**
@@ -1303,9 +1340,15 @@ export class WorkflowContext {
    * an inline step: the first run issues the command and journals the step,
    * and a replay returns the journaled step without issuing it again.
    *
-   * @internal Used by `ChildWorkflowHandle.sendEvent()`
+   * @deprecated Use `handle.sendEvent(..)` on the handle `startChildWorkflow`
+   * gives, as every SDK does.
    */
   async sendEventToChild(workflowId: string, eventName: string, payload: unknown): Promise<void> {
+    return this.sendChildEvent(workflowId, eventName, payload);
+  }
+
+  /** @internal Used by `ChildWorkflowHandle.sendEvent()` */
+  async sendChildEvent(workflowId: string, eventName: string, payload: unknown): Promise<void> {
     EventHelpers.validateEventName(eventName);
     await this.execute(`send_event:${workflowId}:${eventName}`, async () => {
       const command: SendEventCommand = {
@@ -1324,9 +1367,15 @@ export class WorkflowContext {
    * Cancel a child this workflow started, once across replays; see
    * `sendEventToChild`.
    *
-   * @internal Used by `ChildWorkflowHandle.cancel()`
+   * @deprecated Use `handle.cancel()` on the handle `startChildWorkflow`
+   * gives, as every SDK does.
    */
   async cancelChildWorkflow(workflowId: string): Promise<void> {
+    return this.cancelChild(workflowId);
+  }
+
+  /** @internal Used by `ChildWorkflowHandle.cancel()` */
+  async cancelChild(workflowId: string): Promise<void> {
     await this.execute(`cancel_child:${workflowId}`, async () => {
       const command: CancelChildWorkflowCommand = {
         type: WorkflowCommandType.CANCEL_CHILD_WORKFLOW,
@@ -2117,6 +2166,50 @@ export class WorkflowContext {
   }
 
   /**
+   * Register an update handler: a client's `update` of this name runs it with
+   * the update's argument, and gets what it returns. Unlike a query, an
+   * update may change the workflow's state. A handler registered with the
+   * `@Update()` decorator takes precedence over one of the same name here.
+   *
+   * @param name - Update name
+   * @param handler - Runs the update; it may be async
+   *
+   * @example
+   * ```typescript
+   * ctx.registerUpdateHandler('addItem', (item: Item) => {
+   *   items.push(item);
+   *   return items.length;
+   * });
+   * ```
+   */
+  registerUpdateHandler<I = any, R = any>(
+    name: string,
+    handler: (input: I) => R | Promise<R>
+  ): void {
+    if (typeof name !== 'string' || name.trim() === '') {
+      throw new TypeError('An update handler needs a name');
+    }
+    if (typeof handler !== 'function') {
+      throw new TypeError(`The update handler for '${name}' must be a function`);
+    }
+    this.updateHandlers.set(name, handler);
+  }
+
+  /** Whether an update handler of this name is registered. @internal */
+  hasUpdateHandler(name: string): boolean {
+    return this.updateHandlers.has(name);
+  }
+
+  /** Run the update handler of this name. @internal */
+  async executeUpdate(name: string, input: unknown): Promise<unknown> {
+    const handler = this.updateHandlers.get(name);
+    if (!handler) {
+      throw new Error(`No handler registered for update '${name}'`);
+    }
+    return handler(input);
+  }
+
+  /**
    * Execute a registered query.
    *
    * The executor calls this when a client queries the workflow.
@@ -2221,9 +2314,11 @@ export class WorkflowContext {
     stepId: string,
     kind: StepKind,
     called: { workType?: string; durationMs?: number } = {}
-  ): void {
+  ): ReachedStep {
     this.progress += 1;
-    this.reachedSteps.push({ id: stepId, kind, ...called });
+    const step: ReachedStep = { id: stepId, kind, ...called };
+    this.reachedSteps.push(step);
+    return step;
   }
 
   /**
@@ -2689,6 +2784,13 @@ function throwIfTaskFailed(taskType: string, cached: unknown, fallbackMessage: s
  * A child's execution timeout in milliseconds: `timeout` when set, else the
  * deprecated `executionTimeout`.
  */
+/** A child begun by a call, under the id it has now. */
+interface ChildStarted {
+  workflowType: string;
+  workflowId: string;
+  start: ChildCallStart;
+}
+
 function childTimeoutMillis(options?: ChildWorkflowOptions): number | undefined {
   if (options?.timeout !== undefined) return durationToMillis(options.timeout);
   return options?.executionTimeout;

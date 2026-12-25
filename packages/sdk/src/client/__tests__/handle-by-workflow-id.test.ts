@@ -1,7 +1,7 @@
 /**
  * A caller that knows only the workflow id must still get a handle.
  *
- * `client.getWorkflowHandle({ workflowId }).sendEvent(...)` is the documented
+ * `client.getWorkflowHandle(workflowId).sendEvent(...)` is the documented
  * way to signal a running workflow, so it must work without a run id and without
  * first listing executions to find the run. These tests pin what the native
  * layer is given.
@@ -42,7 +42,7 @@ describe('getWorkflowHandle', () => {
   it('addresses a workflow by id alone', async () => {
     const client = await connectedClient();
 
-    const handle = client.getWorkflowHandle({ workflowId: 'order-fulfilment:abc' });
+    const handle = client.getWorkflowHandle('order-fulfilment:abc');
 
     expect(handle.workflowId).toBe('order-fulfilment:abc');
     expect(handle.runId).toBeUndefined();
@@ -54,9 +54,18 @@ describe('getWorkflowHandle', () => {
   it('passes a run id through when the caller has one', async () => {
     const client = await connectedClient();
 
-    const handle = client.getWorkflowHandle({ workflowId: 'order-123', runId: 'run-9' });
+    const handle = client.getWorkflowHandle('order-123').forRun('run-9');
 
     expect(handle.runId).toBe('run-9');
+    await handle.status();
+    expect(sentWorkflow()).toEqual({ workflowId: 'order-123', runId: 'run-9' });
+  });
+
+  it('still takes the deprecated options object', async () => {
+    const client = await connectedClient();
+
+    const handle = client.getWorkflowHandle({ workflowId: 'order-123', runId: 'run-9' });
+
     await handle.status();
     expect(sentWorkflow()).toEqual({ workflowId: 'order-123', runId: 'run-9' });
   });

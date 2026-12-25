@@ -115,10 +115,10 @@ export class WorkerBuilder {
   }
 
   /**
-   * Set workflow polling interval
+   * Has no effect: the worker host long-polls the engine, so there is no
+   * interval between polls. Kept so existing code builds.
    *
-   * @param interval - Polling interval in milliseconds
-   * @returns Builder instance for chaining
+   * @deprecated Remove the call; it never had an effect.
    */
   workflowPollInterval(interval: number): this {
     this.options.workflowPollInterval = interval;
@@ -126,10 +126,10 @@ export class WorkerBuilder {
   }
 
   /**
-   * Set task polling interval
+   * Has no effect: the worker host long-polls the engine, so there is no
+   * interval between polls. Kept so existing code builds.
    *
-   * @param interval - Polling interval in milliseconds
-   * @returns Builder instance for chaining
+   * @deprecated Remove the call; it never had an effect.
    */
   taskPollInterval(interval: number): this {
     this.options.taskPollInterval = interval;
