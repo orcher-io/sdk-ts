@@ -29,6 +29,13 @@ export class OrcherError extends Error {
   public override readonly cause?: Error;
 
   /**
+   * Whether the call could succeed if made again, as sdk-core judged it: the
+   * same flag as the Go and Java SDKs' client error. Unset for an error that
+   * did not come from sdk-core.
+   */
+  public readonly retryable?: boolean;
+
+  /**
    * Create a new OrcherError
    *
    * @param message - Error message
@@ -40,6 +47,12 @@ export class OrcherError extends Error {
     this.name = 'OrcherError';
     this.code = code;
     this.cause = cause;
+    if (cause !== undefined) {
+      const retryable = retryableOf(cause);
+      if (retryable !== undefined) {
+        this.retryable = retryable;
+      }
+    }
 
     // Start the stack trace at the throw site rather than inside this constructor (V8 only).
     if (Error.captureStackTrace) {
@@ -93,6 +106,16 @@ export class OrcherError extends Error {
       default:
         return new OrcherError(message, code, nativeError);
     }
+  }
+
+  /**
+   * Whether the call could succeed if made again. For an error from sdk-core
+   * this is sdk-core's judgement, as in the Go and Java SDKs. An error made
+   * here follows sdk-core's rule: an unreachable or unavailable engine, a
+   * timeout, an exhausted resource and an aborted call are retryable.
+   */
+  isRetryable(): boolean {
+    return this.retryable ?? TRANSIENT_CODES.has(this.code);
   }
 
   /**
@@ -271,6 +294,41 @@ export class ClientError extends OrcherError {
 
 
 
+
+/** The codes sdk-core counts as worth trying again for. */
+const TRANSIENT_CODES: ReadonlySet<string> = new Set<string>([
+  ErrorCode.ConnectionFailed,
+  ErrorCode.Timeout,
+  ErrorCode.Unavailable,
+  ErrorCode.ResourceExhausted,
+  ErrorCode.Aborted,
+]);
+
+/**
+ * sdk-core's retry judgement for the error a call failed with: the refusal's
+ * own flag when the call was answered with one, and otherwise the native
+ * error's `[CODE … retryable=true]` tag. Undefined for an error that carries
+ * neither.
+ */
+function retryableOf(cause: Error): boolean | undefined {
+  const refusal = (cause as { refusal?: { retryable?: unknown } }).refusal;
+  if (typeof refusal?.retryable === 'boolean') {
+    return refusal.retryable;
+  }
+  return retryableTag(cause.message);
+}
+
+/**
+ * The retry judgement in a native error's tag: true when the tag says so,
+ * false for a tag without it, and undefined for a message with no tag.
+ */
+function retryableTag(message: string): boolean | undefined {
+  const match = /^\[[A-Z_]+((?: [a-z_]+=[^\s\]]*)*)\]/.exec(message);
+  if (!match) {
+    return undefined;
+  }
+  return / retryable=true(?= |$)/.test(match[1] ?? '');
+}
 
 /**
  * Whether an error is an OrcherError.

@@ -13,6 +13,19 @@ what to use in place of anything deprecated.
 - It is removed only in a major release. Before 1.0 that means a release that
   says so here; nothing deprecated is removed in 0.x without one.
 
+## 0.7.0
+
+`isRetryable()` now says what sdk-core says, as in the Go and Java SDKs.
+
+- It is false for a taken workflow id and for a run that failed, was
+  cancelled, was terminated or timed out. It was true for all of these.
+- Errors from a client call, such as `UnavailableError` or
+  `UnauthenticatedError`, now have `isRetryable()` and a `retryable` field too:
+  true for an unreachable or unavailable engine and a timeout, false for a
+  refused key, a missing scope or an invalid argument.
+
+Error codes and classes are unchanged.
+
 ## 0.6.0
 
 The TypeScript SDK now uses the names the other Orcher SDKs use. Each old name

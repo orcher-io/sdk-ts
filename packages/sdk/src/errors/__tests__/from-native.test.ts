@@ -6,9 +6,14 @@
  * written once and read across languages.
  */
 
-import { wrapWorkflowError } from '../from-native';
+import { wrapWorkflowError, wrapWorkflowResultError } from '../from-native';
 import { ErrorCode, WorkflowError } from '../index';
-import { NotFoundError, UnavailableError } from '../../core/errors';
+import { NotFoundError, TimeoutError, UnavailableError } from '../../core/errors';
+import { RefusedCall } from '../../client/protocol';
+import {
+  ClientError as ProtocolClientError,
+  ErrorCode as ProtocolErrorCode,
+} from '../../core/generated/client';
 
 const tagged = (code: string, message: string) => new Error(`[${code}] ${message}`);
 
@@ -74,5 +79,76 @@ describe('wrapWorkflowError', () => {
 
     expect(err).not.toBeInstanceOf(WorkflowError);
     expect(err.message).toContain('something else');
+  });
+});
+
+describe('retrying, as sdk-core judges it', () => {
+  it('is retryable when the tag says so, as an unavailable engine is', () => {
+    const err = wrapWorkflowError(
+      new Error('[UNAVAILABLE retryable=true] Failed to start workflow: engine down'),
+      'Failed to start workflow',
+      'wf-1'
+    );
+    expect(err).toBeInstanceOf(UnavailableError);
+    expect(err.isRetryable()).toBe(true);
+  });
+
+  it('is not retryable for a refused key or a missing scope', () => {
+    for (const code of ['UNAUTHENTICATED', 'PERMISSION_DENIED', 'INVALID_ARGUMENT']) {
+      const err = wrapWorkflowError(tagged(code, 'refused'), 'Failed to start workflow', 'wf-1');
+      expect(err.code).toBe(code);
+      expect(err.isRetryable()).toBe(false);
+    }
+  });
+
+  it('is not retryable for a taken id', () => {
+    const err = wrapWorkflowError(
+      tagged('WORKFLOW_ALREADY_EXISTS run_id=run-1', 'exists'),
+      'Failed to start workflow',
+      'wf-1'
+    );
+    expect(err.code).toBe(ErrorCode.WORKFLOW_ALREADY_EXISTS);
+    expect(err.isRetryable()).toBe(false);
+  });
+
+  it('is not retryable for a run that ended without a result', () => {
+    const outcome = { workflowId: 'wf-1' };
+    for (const code of [
+      'WORKFLOW_EXECUTION_FAILED',
+      'WORKFLOW_CANCELED',
+      'WORKFLOW_TERMINATED',
+      'WORKFLOW_TIMEOUT',
+    ]) {
+      const err = wrapWorkflowResultError(tagged(code, 'ended'), outcome, 'FAILED');
+      expect(err.isRetryable()).toBe(false);
+    }
+  });
+});
+
+describe('retrying a refused client call', () => {
+  const refusedCall = (code: ProtocolErrorCode, retryable: boolean) =>
+    new RefusedCall(ProtocolClientError.create({ code, message: 'refused', retryable }), undefined);
+
+  it('reads the refusal’s own flag, as for an unreachable engine', () => {
+    const err = wrapWorkflowError(
+      refusedCall(ProtocolErrorCode.UNAVAILABLE, true),
+      'Failed to start workflow',
+      'wf-1'
+    );
+    expect(err).toBeInstanceOf(UnavailableError);
+    expect(err.isRetryable()).toBe(true);
+  });
+
+  it('is not retryable when sdk-core says so', () => {
+    const err = wrapWorkflowError(
+      refusedCall(ProtocolErrorCode.UNAUTHENTICATED, false),
+      'Failed to start workflow',
+      'wf-1'
+    );
+    expect(err.isRetryable()).toBe(false);
+  });
+
+  it('counts a timeout made here as retryable, as sdk-core does', () => {
+    expect(new TimeoutError('Timed out waiting for workflow result').isRetryable()).toBe(true);
   });
 });
