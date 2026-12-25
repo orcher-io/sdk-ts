@@ -88,6 +88,7 @@ import {
   TaskOutcome,
 } from '../core/generated/host';
 import { ActorOperation as ActorServiceOperation } from '../core/generated/actor_service';
+import { parseJson } from '../core/json-text';
 
 /**
  * How long shutdown waits for the pull loops to end once the worker host has
@@ -1544,7 +1545,9 @@ export class Worker {
         // as `@Update` documents; the argument arrives as its JSON encoding.
         const instance = this.container.resolve(updateMeta.handlerClass);
         const input =
-          args && args.length > 0 ? JSON.parse(new TextDecoder().decode(args)) : undefined;
+          args && args.length > 0
+            ? parseJson(new TextDecoder().decode(args), "a query's arguments")
+            : undefined;
         const result = await instance[updateMeta.methodName](context, input);
 
         // Serialize result to Payload format for Rust bridge

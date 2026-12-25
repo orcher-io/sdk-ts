@@ -32,6 +32,7 @@ import type {
   WorkflowListPage,
 } from '../core/types';
 import { WorkflowStatus } from '../core/types';
+import { parseJson } from '../core/json-text';
 
 /** A call, without the envelope fields every call may leave out. */
 export type Call = ClientCall['call'];
@@ -102,7 +103,7 @@ export function encodeJson(value: unknown): Uint8Array {
 
 /** A JSON value as it came back; `null` for nothing at all. */
 export function decodeJson(data: Uint8Array): unknown {
-  return data.length === 0 ? null : JSON.parse(new TextDecoder().decode(data));
+  return data.length === 0 ? null : parseJson(new TextDecoder().decode(data));
 }
 
 /** `ms` milliseconds as a protocol duration. */

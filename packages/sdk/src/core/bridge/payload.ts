@@ -25,6 +25,8 @@
  * @module @orcher/sdk/core/bridge/payload
  */
 
+import { parseJson } from '../json-text';
+
 /**
  * Payload representation matching the Rust `Payload` struct.
  *
@@ -191,7 +193,7 @@ export class PayloadConverter {
    */
   private fromJsonPayload(payload: Payload): unknown {
     const json = this.textDecoder.decode(payload.data);
-    return JSON.parse(json);
+    return parseJson(json);
   }
 
   /**

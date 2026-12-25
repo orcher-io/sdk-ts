@@ -10,6 +10,7 @@
 
 import { WorkflowCommandType } from './context';
 import { hasValidNameCharacters, NAME_RULE } from '../core/names';
+import { parseJson } from '../core/json-text';
 
 /**
  * Command emitted when a workflow waits for an event.
@@ -288,7 +289,7 @@ export class EventHelpers {
    */
   static deserialize<T>(payload: any): T {
     if (typeof payload === 'string') {
-      return JSON.parse(payload) as T;
+      return parseJson(payload, 'an event') as T;
     }
     return payload as T;
   }
