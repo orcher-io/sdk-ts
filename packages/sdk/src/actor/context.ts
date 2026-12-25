@@ -7,6 +7,7 @@
 
 import { DEFAULT_STREAM, StreamWriter, type AppendStream } from '../stream';
 import type { OperationMode } from '../di/types';
+import { parseJson } from '../core/json-text';
 
 /**
  * Access to an actor's server-side state.
@@ -63,7 +64,7 @@ function serialize(value: unknown): Uint8Array {
 }
 
 function deserialize<T>(bytes: Uint8Array): T {
-  return JSON.parse(decoder.decode(bytes)) as T;
+  return parseJson(decoder.decode(bytes), 'an actor value') as T;
 }
 
 /**

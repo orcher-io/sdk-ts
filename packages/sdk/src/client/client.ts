@@ -32,6 +32,7 @@ import { WorkflowHandle } from './workflow-handle';
 import * as protocol from './protocol';
 import { IdReusePolicy, ListOrder } from '../core/generated/client';
 import type { StartWorkflow } from '../core/generated/client';
+import { parseJson } from '../core/json-text';
 
 /**
  * Start options that are declared on {@link WorkflowStartOptions} but do not
@@ -536,7 +537,7 @@ export class Client implements Disposable {
       );
       const resultBytes = answer.value;
       if (resultBytes.length > 0) {
-        return JSON.parse(new TextDecoder().decode(resultBytes));
+        return parseJson(new TextDecoder().decode(resultBytes), "a workflow's result");
       }
       return undefined;
     } catch (err) {

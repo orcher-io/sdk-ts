@@ -16,6 +16,7 @@ import type { ActorOperation as ActorOperationProto } from '../core/generated/ac
 import { OperationMode as ProtoOperationMode } from '../core/generated/actor_service';
 import { ActorNotFoundError, OperationNotFoundError } from '../di/errors';
 import type { OperationMode } from '../di/types';
+import { parseJson } from '../core/json-text';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -151,7 +152,7 @@ export class ActorExecutor {
               ? raw
               : Uint8Array.from(raw as ArrayLike<number>);
         try {
-          input = JSON.parse(decoder.decode(payloadBytes));
+          input = parseJson(decoder.decode(payloadBytes), "an operation's input");
         } catch {
           // Not valid JSON: a binary payload is passed as raw bytes.
           input = payloadBytes;
