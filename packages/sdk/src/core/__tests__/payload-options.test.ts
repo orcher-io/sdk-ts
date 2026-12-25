@@ -94,6 +94,26 @@ describe('encryption option', () => {
     });
   });
 
+  it('reads unencrypted payloads unless told to refuse them', () => {
+    const lenient = PayloadEncryption.from({ key: KEY }, fail);
+    expect(lenient?.rejectUnencrypted).toBe(false);
+    expect(lenient?.toHostConfig()).not.toHaveProperty('rejectUnencrypted');
+    const strict = PayloadEncryption.from({ key: KEY, rejectUnencrypted: true }, fail);
+    expect(strict?.rejectUnencrypted).toBe(true);
+    expect(strict?.toClientConfig()).toEqual({ key: KEY, rejectUnencrypted: true });
+    expect(strict?.toHostConfig()).toEqual({
+      key: Buffer.from(KEY).toString('base64'),
+      rejectUnencrypted: true,
+    });
+    expect(JSON.parse(JSON.stringify(strict))).toMatchObject({ rejectUnencrypted: true });
+  });
+
+  it.each([1, 'yes', {}])('refuses a rejectUnencrypted of %p', (value) => {
+    expect(() =>
+      PayloadEncryption.from({ key: KEY, rejectUnencrypted: value as unknown as boolean }, fail)
+    ).toThrow('encryption.rejectUnencrypted must be a boolean');
+  });
+
   it('keeps its own copy of the keys', () => {
     const key = Uint8Array.from(KEY);
     const encryption = PayloadEncryption.from({ key }, fail);
@@ -125,6 +145,7 @@ describe('encryption option', () => {
       key: '<redacted>',
       keyId: 'k2',
       decryptionKeys: ['k1'],
+      rejectUnencrypted: false,
     });
   });
 
