@@ -11,6 +11,7 @@ import type { WorkflowFunction, DurationInput } from '../workflow/types';
 import { durationToMillis } from '../workflow/types';
 import type { TaskReference } from '../di/types';
 import { ExecutionTrace } from './trace';
+import { ChildWorkflowCall } from '../workflow/child-call';
 import type { TestWorkflowOptions } from './types';
 
 /**
@@ -319,38 +320,40 @@ export class TestExecutor {
 
       // Runs the function registered with `registerChildWorkflow` in a context of
       // its own, with its own trace. An unregistered type throws.
-      executeChildWorkflow: async <TInput, TResult>(
+      // Options chained on the call are taken and have no effect here.
+      executeChildWorkflow: <TInput, TResult>(
         workflowType: string,
         input: TInput
-      ): Promise<TResult> => {
-        const childWorkflowId = self.generateWorkflowId();
-        trace.recordChildWorkflow(childWorkflowId, workflowType, input);
+      ): ChildWorkflowCall<TResult> =>
+        new ChildWorkflowCall<TResult>(undefined, async (): Promise<TResult> => {
+          const childWorkflowId = self.generateWorkflowId();
+          trace.recordChildWorkflow(childWorkflowId, workflowType, input);
 
-        const childFn = self.childWorkflowRegistry.get(workflowType);
-        if (!childFn) {
-          throw new Error(
-            `Child workflow '${workflowType}' is not registered in TestExecutor. ` +
-            `Call executor.registerChildWorkflow('${workflowType}', fn) before running.`
-          );
-        }
+          const childFn = self.childWorkflowRegistry.get(workflowType);
+          if (!childFn) {
+            throw new Error(
+              `Child workflow '${workflowType}' is not registered in TestExecutor. ` +
+              `Call executor.registerChildWorkflow('${workflowType}', fn) before running.`
+            );
+          }
 
-        const childTrace = new ExecutionTrace(childWorkflowId, workflowType);
-        self.traces.set(childWorkflowId, childTrace);
-        const childContext = self.createMockContext(childWorkflowId, childTrace, {
-          taskQueue: options.taskQueue,
-        });
+          const childTrace = new ExecutionTrace(childWorkflowId, workflowType);
+          self.traces.set(childWorkflowId, childTrace);
+          const childContext = self.createMockContext(childWorkflowId, childTrace, {
+            taskQueue: options.taskQueue,
+          });
 
-        childTrace.markRunning();
-        try {
-          const result = await childFn(childContext, input);
-          childTrace.markCompleted(result);
-          return result as TResult;
-        } catch (error) {
-          const err = error instanceof Error ? error : new Error(String(error));
-          childTrace.markFailed(err);
-          throw err;
-        }
-      },
+          childTrace.markRunning();
+          try {
+            const result = await childFn(childContext, input);
+            childTrace.markCompleted(result);
+            return result as TResult;
+          } catch (error) {
+            const err = error instanceof Error ? error : new Error(String(error));
+            childTrace.markFailed(err);
+            throw err;
+          }
+        }),
 
       // Not supported yet: `restartFresh` always throws in the test executor.
       restartFresh: async <TNewInput>(_newInput: TNewInput): Promise<never> => {

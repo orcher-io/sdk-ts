@@ -194,7 +194,7 @@ export class ChildWorkflowHandle<T = any> {
    * ```
    */
   async sendEvent(eventName: string, data: any): Promise<void> {
-    await this.parent.sendEventToChild(this._workflowId, eventName, data);
+    await this.parent.sendChildEvent(this._workflowId, eventName, data);
   }
 
   /**
@@ -215,7 +215,7 @@ export class ChildWorkflowHandle<T = any> {
    * ```
    */
   async cancel(): Promise<void> {
-    await this.parent.cancelChildWorkflow(this._workflowId);
+    await this.parent.cancelChild(this._workflowId);
   }
 }
 
@@ -229,8 +229,8 @@ export class ChildWorkflowHandle<T = any> {
  */
 export interface ChildWorkflowParent {
   resolveChildWorkflowResult<T = any>(workflowType: string, workflowId: string): T | Promise<T>;
-  sendEventToChild(workflowId: string, eventName: string, payload: unknown): Promise<void>;
-  cancelChildWorkflow(workflowId: string): Promise<void>;
+  sendChildEvent(workflowId: string, eventName: string, payload: unknown): Promise<void>;
+  cancelChild(workflowId: string): Promise<void>;
 }
 
 /**

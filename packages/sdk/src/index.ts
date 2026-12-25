@@ -70,6 +70,7 @@
 
 export { WorkflowContext } from './workflow/context';
 export { TaskCall } from './workflow/task-call';
+export { ChildWorkflowCall } from './workflow/child-call';
 
 export { StepType } from './workflow/context';
 
