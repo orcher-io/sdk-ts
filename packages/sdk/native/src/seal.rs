@@ -21,7 +21,7 @@ use orcher_sdk_core::payload::codec::{CodecChain, EncryptionPayloadCodec, GzipPa
 use orcher_sdk_core::payload::PayloadSeal;
 
 use crate::error_code::tagged_as;
-use crate::types::get_optional_string_property;
+use crate::types::{get_optional_bool_property, get_optional_string_property};
 
 /// The length of an AES-256-GCM key.
 const KEY_BYTES: usize = 32;
@@ -34,12 +34,14 @@ pub struct SealSettings {
     pub encryption: Option<EncryptionSettings>,
 }
 
-/// The `encryption` option: the key to encrypt with, its name, and keys kept
-/// for reading what was encrypted before a rotation.
+/// The `encryption` option: the key to encrypt with, its name, keys kept
+/// for reading what was encrypted before a rotation, and whether a payload
+/// that was not encrypted is refused.
 pub struct EncryptionSettings {
     key: Vec<u8>,
     key_id: Option<String>,
     decryption_keys: Vec<(String, Vec<u8>)>,
+    reject_unencrypted: bool,
 }
 
 // Written by hand so that debug output can never print key material.
@@ -49,6 +51,7 @@ impl std::fmt::Debug for EncryptionSettings {
             .field("key", &"<redacted>")
             .field("key_id", &self.key_id)
             .field("decryption_keys", &self.decryption_keys.len())
+            .field("reject_unencrypted", &self.reject_unencrypted)
             .finish()
     }
 }
@@ -83,7 +86,9 @@ impl SealSettings {
                 )))
             }
         }
+        let mut reject_unencrypted = false;
         if let Some(encryption) = self.encryption {
+            reject_unencrypted = encryption.reject_unencrypted;
             let mut codec =
                 EncryptionPayloadCodec::new(&key_array("encryption.key", &encryption.key)?);
             if let Some(key_id) = encryption.key_id {
@@ -95,12 +100,20 @@ impl SealSettings {
             }
             chain = chain.with_codec(codec);
         }
-        Ok((!chain.is_empty()).then(|| PayloadSeal::new(chain)))
+        Ok((!chain.is_empty()).then(|| {
+            let seal = PayloadSeal::new(chain);
+            if reject_unencrypted {
+                seal.sealed_only()
+            } else {
+                seal
+            }
+        }))
     }
 
     /// Reads the settings from a JavaScript config object: `compression`, a
     /// string, and `encryption`, an object holding `key` (a `Uint8Array`),
-    /// `keyId` and `decryptionKeys` (an object of `Uint8Array`s by key id).
+    /// `keyId`, `decryptionKeys` (an object of `Uint8Array`s by key id) and
+    /// `rejectUnencrypted`, a boolean.
     pub fn from_js<'a, C: Context<'a>>(cx: &mut C, obj: Handle<'a, JsObject>) -> NeonResult<Self> {
         let compression = get_optional_string_property(cx, obj, "compression")?;
         let Some(encryption) = optional_object(cx, obj, "encryption")? else {
@@ -124,12 +137,15 @@ impl SealSettings {
                 decryption_keys.push((key_id, key));
             }
         }
+        let reject_unencrypted =
+            get_optional_bool_property(cx, encryption, "rejectUnencrypted")?.unwrap_or(false);
         Ok(Self {
             compression,
             encryption: Some(EncryptionSettings {
                 key,
                 key_id,
                 decryption_keys,
+                reject_unencrypted,
             }),
         })
     }
@@ -175,6 +191,8 @@ pub struct EncryptionJson {
     key_id: Option<String>,
     #[serde(default)]
     decryption_keys: BTreeMap<String, String>,
+    #[serde(default)]
+    reject_unencrypted: bool,
 }
 
 // Written by hand so that debug output can never print key material.
@@ -184,6 +202,7 @@ impl std::fmt::Debug for EncryptionJson {
             .field("key", &"<redacted>")
             .field("key_id", &self.key_id)
             .field("decryption_keys", &self.decryption_keys.len())
+            .field("reject_unencrypted", &self.reject_unencrypted)
             .finish()
     }
 }
@@ -207,6 +226,7 @@ impl EncryptionJson {
             key,
             key_id: self.key_id,
             decryption_keys,
+            reject_unencrypted: self.reject_unencrypted,
         })
     }
 }
@@ -220,7 +240,52 @@ mod tests {
             key,
             key_id: None,
             decryption_keys: Vec::new(),
+            reject_unencrypted: false,
         }
+    }
+
+    #[test]
+    fn rejecting_unencrypted_payloads_refuses_a_plain_one() {
+        let mut settings = encryption(vec![7; 32]);
+        settings.reject_unencrypted = true;
+        let seal = SealSettings {
+            compression: None,
+            encryption: Some(settings),
+        }
+        .into_seal()
+        .unwrap()
+        .unwrap();
+        assert!(seal.is_sealed_only());
+        assert!(
+            seal.open(br#"{"plain":true}"#).is_err(),
+            "a plain payload was read"
+        );
+        let wrapped = seal.seal(br#"{"plain":true}"#).unwrap();
+        assert_eq!(
+            seal.open(&wrapped).unwrap().as_deref(),
+            Some(&br#"{"plain":true}"#[..])
+        );
+
+        let lenient = SealSettings {
+            compression: None,
+            encryption: Some(encryption(vec![7; 32])),
+        }
+        .into_seal()
+        .unwrap()
+        .unwrap();
+        assert!(!lenient.is_sealed_only());
+    }
+
+    #[test]
+    fn the_worker_json_carries_reject_unencrypted() {
+        let key = BASE64.encode([7u8; 32]);
+        let strict: EncryptionJson =
+            serde_json::from_str(&format!(r#"{{"key":"{key}","rejectUnencrypted":true}}"#))
+                .unwrap();
+        assert!(strict.into_settings().unwrap().reject_unencrypted);
+        let lenient: EncryptionJson =
+            serde_json::from_str(&format!(r#"{{"key":"{key}"}}"#)).unwrap();
+        assert!(!lenient.into_settings().unwrap().reject_unencrypted);
     }
 
     fn sealed(seal: &PayloadSeal, plain: &[u8]) -> serde_json::Value {

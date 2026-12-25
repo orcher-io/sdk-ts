@@ -41,6 +41,20 @@ export interface EncryptionOptions {
    * keeps payloads written before a rotation readable.
    */
   decryptionKeys?: Record<string, Uint8Array>;
+
+  /**
+   * Refuse every payload received that is not encrypted (an empty one
+   * excepted), rather than reading it as it is. Without it, a plain payload
+   * is read as it is, which keeps runs started before encryption was turned
+   * on readable, but also lets whoever can write to the engine's storage
+   * replace an encrypted value with a plain one unnoticed. Turn it on once
+   * every run, and every client and worker that writes payloads, encrypts
+   * with this key. A refused payload fails the workflow step or task it
+   * belongs to, as one that cannot be decrypted does.
+   *
+   * @defaultValue false
+   */
+  rejectUnencrypted?: boolean;
 }
 
 /** Compression of payloads. `gzip` is the only kind. */
@@ -51,6 +65,7 @@ export interface HostEncryptionConfig {
   key: string;
   keyId?: string;
   decryptionKeys?: Record<string, string>;
+  rejectUnencrypted?: boolean;
 }
 
 function isKey(value: unknown): value is Uint8Array {
@@ -78,13 +93,20 @@ function keyProblem(name: string, value: unknown): string | null {
  */
 export class PayloadEncryption {
   readonly keyId?: string;
+  readonly rejectUnencrypted: boolean;
   readonly #key: Uint8Array;
   readonly #decryptionKeys: Map<string, Uint8Array>;
 
-  private constructor(key: Uint8Array, keyId: string | undefined, keys: Map<string, Uint8Array>) {
+  private constructor(
+    key: Uint8Array,
+    keyId: string | undefined,
+    keys: Map<string, Uint8Array>,
+    rejectUnencrypted: boolean
+  ) {
     this.#key = key;
     this.keyId = keyId;
     this.#decryptionKeys = keys;
+    this.rejectUnencrypted = rejectUnencrypted;
   }
 
   /**
@@ -131,7 +153,20 @@ export class PayloadEncryption {
         keys.set(id, Uint8Array.from(key as Uint8Array));
       }
     }
-    return new PayloadEncryption(Uint8Array.from(options.key), options.keyId, keys);
+    const rejectUnencrypted: unknown = options.rejectUnencrypted;
+    if (
+      rejectUnencrypted !== undefined &&
+      rejectUnencrypted !== null &&
+      typeof rejectUnencrypted !== 'boolean'
+    ) {
+      throw fail('encryption.rejectUnencrypted must be a boolean');
+    }
+    return new PayloadEncryption(
+      Uint8Array.from(options.key),
+      options.keyId,
+      keys,
+      rejectUnencrypted === true
+    );
   }
 
   /** The option as the native client reads it: keys as bytes. */
@@ -144,6 +179,9 @@ export class PayloadEncryption {
       options.decryptionKeys = Object.fromEntries(
         [...this.#decryptionKeys].map(([id, key]) => [id, Uint8Array.from(key)])
       );
+    }
+    if (this.rejectUnencrypted) {
+      options.rejectUnencrypted = true;
     }
     return options;
   }
@@ -159,15 +197,24 @@ export class PayloadEncryption {
         [...this.#decryptionKeys].map(([id, key]) => [id, Buffer.from(key).toString('base64')])
       );
     }
+    if (this.rejectUnencrypted) {
+      config.rejectUnencrypted = true;
+    }
     return config;
   }
 
   /** What may be shown of this: the ids, never a key. */
-  private describe(): { key: string; keyId?: string; decryptionKeys: string[] } {
+  private describe(): {
+    key: string;
+    keyId?: string;
+    decryptionKeys: string[];
+    rejectUnencrypted: boolean;
+  } {
     return {
       key: '<redacted>',
       ...(this.keyId !== undefined ? { keyId: this.keyId } : {}),
       decryptionKeys: [...this.#decryptionKeys.keys()],
+      rejectUnencrypted: this.rejectUnencrypted,
     };
   }
 
