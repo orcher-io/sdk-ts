@@ -23,14 +23,19 @@ pub fn code_for(error: &CoreError) -> &'static str {
 /// An error that names something the caller needs to act on carries it in the
 /// tag as `key=value`, so the TypeScript side reads it rather than parsing the
 /// message: `[WORKFLOW_ALREADY_EXISTS run_id=…]` names the run holding the id.
+/// `retryable=true` says that sdk-core judges the call could succeed if made
+/// again, as the Go and Java SDKs' client error does.
 pub fn tagged(error: &CoreError, context: &str) -> String {
-    let attributes = match error {
+    let mut attributes = match error {
         CoreError::WorkflowAlreadyExists {
             run_id: Some(run_id),
             ..
         } if !run_id.is_empty() && !run_id.contains([' ', ']']) => format!(" run_id={run_id}"),
         _ => String::new(),
     };
+    if error.is_retryable() {
+        attributes.push_str(" retryable=true");
+    }
     format!("[{}{}] {}: {}", code_for(error), attributes, context, error)
 }
 
@@ -41,4 +46,26 @@ pub fn tagged(error: &CoreError, context: &str) -> String {
 /// accurate instead of defaulting everything to UNKNOWN.
 pub fn tagged_as(code: &str, error: impl std::fmt::Display, context: &str) -> String {
     format!("[{}] {}: {}", code, context, error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// sdk-core's retry judgement crosses with the code, so JavaScript reads
+    /// the same flag as the Go and Java SDKs' client error.
+    #[test]
+    fn the_tag_says_when_a_call_is_retryable() {
+        let down = tagged(&CoreError::Connection("refused".into()), "Failed to start");
+        assert!(
+            down.starts_with("[CONNECTION_FAILED retryable=true] "),
+            "{down}"
+        );
+
+        let refused = tagged(
+            &CoreError::Authentication("bad key".into()),
+            "Failed to start",
+        );
+        assert!(refused.starts_with("[UNAUTHENTICATED] "), "{refused}");
+    }
 }

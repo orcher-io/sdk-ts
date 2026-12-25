@@ -161,7 +161,7 @@ export class OrchestrationError extends OrcherError {
    *
    * @returns True if the operation should be retried
    */
-  isRetryable(): boolean {
+  override isRetryable(): boolean {
     return !this.isPermanent();
   }
 
@@ -169,7 +169,10 @@ export class OrchestrationError extends OrcherError {
    * Whether this error is permanent, meaning a retry cannot succeed.
    *
    * Configuration, invalid-input, not-found, and determinism errors are
-   * permanent, as is any error with `CRITICAL` severity.
+   * permanent, as is a taken workflow id, a run that ended without a result
+   * (failed, cancelled, terminated or timed out) and any error with
+   * `CRITICAL` severity: the same judgement sdk-core gives the Go and Java
+   * SDKs.
    *
    * @returns True if the error is fatal and should not be retried
    */
@@ -184,6 +187,11 @@ export class OrchestrationError extends OrcherError {
       ErrorCode.CLIENT_UNAUTHORIZED,
       ErrorCode.CLIENT_NOT_FOUND,
       ErrorCode.WORKFLOW_NOT_FOUND,
+      ErrorCode.WORKFLOW_ALREADY_EXISTS,
+      ErrorCode.WORKFLOW_EXECUTION_FAILED,
+      ErrorCode.WORKFLOW_CANCELED,
+      ErrorCode.WORKFLOW_TERMINATED,
+      ErrorCode.WORKFLOW_TIMEOUT,
       ErrorCode.TASK_NOT_FOUND,
     ];
 

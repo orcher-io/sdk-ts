@@ -29,6 +29,13 @@ export class OrcherError extends Error {
   public override readonly cause?: Error;
 
   /**
+   * Whether the call could succeed if made again, as sdk-core judged it: the
+   * same flag as the Go and Java SDKs' client error. Unset for an error that
+   * did not come from sdk-core.
+   */
+  public readonly retryable?: boolean;
+
+  /**
    * Create a new OrcherError
    *
    * @param message - Error message
@@ -40,6 +47,12 @@ export class OrcherError extends Error {
     this.name = 'OrcherError';
     this.code = code;
     this.cause = cause;
+    if (cause !== undefined) {
+      const retryable = retryableTag(cause.message);
+      if (retryable !== undefined) {
+        this.retryable = retryable;
+      }
+    }
 
     // Start the stack trace at the throw site rather than inside this constructor (V8 only).
     if (Error.captureStackTrace) {
@@ -93,6 +106,15 @@ export class OrcherError extends Error {
       default:
         return new OrcherError(message, code, nativeError);
     }
+  }
+
+  /**
+   * Whether the call could succeed if made again. For an error from sdk-core
+   * this is sdk-core's judgement, as in the Go and Java SDKs; any other error
+   * is not retryable.
+   */
+  isRetryable(): boolean {
+    return this.retryable ?? false;
   }
 
   /**
@@ -271,6 +293,19 @@ export class ClientError extends OrcherError {
 
 
 
+
+/**
+ * sdk-core's retry judgement from a native error's `[CODE … retryable=true]`
+ * tag: true when the tag says so, false for a tag without it, and undefined
+ * for a message with no tag.
+ */
+function retryableTag(message: string): boolean | undefined {
+  const match = /^\[[A-Z_]+((?: [a-z_]+=[^\s\]]*)*)\]/.exec(message);
+  if (!match) {
+    return undefined;
+  }
+  return / retryable=true(?= |$)/.test(match[1] ?? '');
+}
 
 /**
  * Whether an error is an OrcherError.
