@@ -13,6 +13,7 @@
 
 import { StreamAppend, StreamAppended } from './core/generated/host';
 import type { ReadStream, StreamChunks } from './core/generated/client';
+import { parseJson } from './core/json-text';
 
 /** The stream a `stream()` call without a name writes or reads. */
 export const DEFAULT_STREAM = 'default';
@@ -200,7 +201,7 @@ export class StreamReader implements AsyncIterable<StreamChunk> {
         (c): StreamChunk => ({
           offset: Number(c.offset),
           data: c.data,
-          value: c.data.length === 0 ? null : JSON.parse(decoder.decode(c.data)),
+          value: c.data.length === 0 ? null : parseJson(decoder.decode(c.data), 'a stream chunk'),
           attempt: c.attempt,
           taskId: c.taskId,
           operationId: c.operationId,

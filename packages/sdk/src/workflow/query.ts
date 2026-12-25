@@ -9,6 +9,7 @@
  */
 
 import { hasValidNameCharacters, NAME_RULE } from '../core/names';
+import { parseJson } from '../core/json-text';
 
 /**
  * Signature of a query handler.
@@ -230,10 +231,7 @@ export class QueryHelpers {
     }
 
     if (!hasValidNameCharacters(name)) {
-      throw new QueryError(
-        `Query name must contain only ${NAME_RULE}`,
-        name
-      );
+      throw new QueryError(`Query name must contain only ${NAME_RULE}`, name);
     }
   }
 
@@ -276,10 +274,10 @@ export class QueryHelpers {
    * @returns Query result
    */
   static deserialize<T>(serialized: string): QueryResult<T> {
-    const parsed = JSON.parse(serialized);
+    const parsed = parseJson(serialized, "a query's result") as QueryResult<T>;
     return {
       name: parsed.name,
-      value: parsed.value as T,
+      value: parsed.value,
       cached: parsed.cached,
       timestamp: parsed.timestamp,
     };

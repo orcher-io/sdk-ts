@@ -7,6 +7,7 @@
  */
 
 import { Payload } from '../generated/types';
+import { parseJson } from '../json-text';
 
 /** Thrown when a value cannot be encoded into, or decoded from, a payload. */
 export class PayloadError extends Error {
@@ -88,7 +89,7 @@ export function fromPayload<T = unknown>(payload: Payload): T {
     }
 
     const json = new TextDecoder().decode(payload.data);
-    return JSON.parse(json) as T;
+    return parseJson(json) as T;
   } catch (error) {
     throw new PayloadError(
       `Failed to decode payload: ${error instanceof Error ? error.message : String(error)}`,

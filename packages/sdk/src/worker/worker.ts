@@ -88,6 +88,7 @@ import {
   TaskOutcome,
 } from '../core/generated/host';
 import { ActorOperation as ActorServiceOperation } from '../core/generated/actor_service';
+import { parseJson } from '../core/json-text';
 
 /**
  * How long shutdown waits for the pull loops to end once the worker host has
@@ -1534,7 +1535,9 @@ export class Worker {
       try {
         const updateMeta = diGlobalRegistry.getUpdate(updateType);
         const input =
-          args && args.length > 0 ? JSON.parse(new TextDecoder().decode(args)) : undefined;
+          args && args.length > 0
+            ? parseJson(new TextDecoder().decode(args), "an update's arguments")
+            : undefined;
         if (!updateMeta && context?.hasUpdateHandler?.(updateType)) {
           // Registered on the workflow's context with registerUpdateHandler.
           const result = await context.executeUpdate(updateType, input);
