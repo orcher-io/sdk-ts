@@ -13,7 +13,17 @@ what to use in place of anything deprecated.
 - It is removed only in a major release. Before 1.0 that means a release that
   says so here; nothing deprecated is removed in 0.x without one.
 
-## 0.6.1
+## 0.7.0
+
+`ctx.version()` is removed, along with the built-in `version` query and the
+`version` field of the built-in `workflow_info` query. The value always read
+"1.0.0", a workflow had no way to set it, and it played no part in replay. The
+other Orcher SDKs have no such value.
+
+- To name the code release a worker runs, set the worker's `versionId`.
+- To change a workflow's code safely while runs are open, use `ctx.patched`.
+
+### Parallel branches
 
 Branches that run at the same time (`Promise.all`, `Promise.race`, calls
 started and awaited later) now keep the same step ids on every replay, however

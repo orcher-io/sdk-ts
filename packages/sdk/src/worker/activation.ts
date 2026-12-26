@@ -183,7 +183,6 @@ export function loadActivation(activation: RunActivation, namespace: string): Lo
       taskQueue: run.taskQueue,
     },
     replaying,
-    '1.0.0',
     // The workflow's clock starts when the engine recorded the start; an
     // activation that records none starts it now.
     startedAt ? millis(startedAt) : Date.now()

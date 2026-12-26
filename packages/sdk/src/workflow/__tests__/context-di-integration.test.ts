@@ -44,7 +44,7 @@ const createLogger = (): Logger => ({
 });
 
 function createWorkflowContext(replaying = false): WorkflowContext {
-  return new WorkflowContext(execution, replaying, '1.0.0', Date.now());
+  return new WorkflowContext(execution, replaying, Date.now());
 }
 
 /**
@@ -156,9 +156,9 @@ describe('WorkflowContext DI Integration', () => {
       // On replay the workflow receives exactly what the task returned.
       const replay = createWorkflowContext(true);
       replay.injectStepResult(command.taskId, result.result);
-      await expect(replay.executeTask(testTasks.execute, { value: 'test-data' })).resolves.toEqual(
-        { result: 'Processed: test-data' }
-      );
+      await expect(replay.executeTask(testTasks.execute, { value: 'test-data' })).resolves.toEqual({
+        result: 'Processed: test-data',
+      });
     });
 
     it('should resolve dependencies for task handlers', async () => {

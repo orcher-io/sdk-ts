@@ -38,7 +38,7 @@ const encoded = (value: unknown) => new TextEncoder().encode(JSON.stringify(valu
 
 describe('ctx.registerUpdateHandler', () => {
   it('answers an update with what the handler returns', async () => {
-    const ctx = new WorkflowContext(execution as any, false, '1.0.0', 0);
+    const ctx = new WorkflowContext(execution as any, false, 0);
     const items: string[] = [];
     ctx.registerUpdateHandler('addItem', async (item: string) => {
       items.push(item);
@@ -57,7 +57,7 @@ describe('ctx.registerUpdateHandler', () => {
   });
 
   it('reports a handler that throws as failed', async () => {
-    const ctx = new WorkflowContext(execution as any, false, '1.0.0', 0);
+    const ctx = new WorkflowContext(execution as any, false, 0);
     ctx.registerUpdateHandler('fail', () => {
       throw new Error('no');
     });
@@ -70,7 +70,7 @@ describe('ctx.registerUpdateHandler', () => {
   });
 
   it('rejects an update nothing handles', async () => {
-    const ctx = new WorkflowContext(execution as any, false, '1.0.0', 0);
+    const ctx = new WorkflowContext(execution as any, false, 0);
     const [answer] = await (worker() as any).answerUpdates(
       [{ updateId: 'u-3', updateType: 'missing', args: new Uint8Array() }],
       ctx
@@ -79,7 +79,7 @@ describe('ctx.registerUpdateHandler', () => {
   });
 
   it('refuses a handler that is not a function', () => {
-    const ctx = new WorkflowContext(execution as any, false, '1.0.0', 0);
+    const ctx = new WorkflowContext(execution as any, false, 0);
     expect(() => ctx.registerUpdateHandler('x', 5 as any)).toThrow(TypeError);
   });
 });

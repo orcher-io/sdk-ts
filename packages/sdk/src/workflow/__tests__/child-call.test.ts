@@ -17,7 +17,7 @@ const execution = {
 };
 
 function fresh(): WorkflowContext {
-  return new WorkflowContext(execution as any, false, '1.0.0', 0);
+  return new WorkflowContext(execution as any, false, 0);
 }
 
 function children(ctx: WorkflowContext): StartChildWorkflowCommand[] {

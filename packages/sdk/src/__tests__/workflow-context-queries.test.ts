@@ -27,7 +27,7 @@ describe('WorkflowContext Query Methods', () => {
       taskQueue: 'test-queue',
     };
 
-    ctx = new WorkflowContext(execution, false, '1.0.0', Date.now());
+    ctx = new WorkflowContext(execution, false, Date.now());
   });
 
   describe('registerQueryHandler', () => {
@@ -50,13 +50,9 @@ describe('WorkflowContext Query Methods', () => {
     });
 
     it('should reject invalid query names', () => {
-      const invalidNames = [
-        'invalid name',
-        'query@name',
-        'query/name',
-      ];
+      const invalidNames = ['invalid name', 'query@name', 'query/name'];
 
-      invalidNames.forEach(name => {
+      invalidNames.forEach((name) => {
         expect(() => {
           ctx.registerQueryHandler(name, () => 'value');
         }).toThrow(QueryError);
@@ -64,14 +60,9 @@ describe('WorkflowContext Query Methods', () => {
     });
 
     it('should accept valid query names', () => {
-      const validNames = [
-        'getStatus',
-        'get_order_total',
-        'order-status',
-        'Query123',
-      ];
+      const validNames = ['getStatus', 'get_order_total', 'order-status', 'Query123'];
 
-      validNames.forEach(name => {
+      validNames.forEach((name) => {
         expect(() => {
           ctx.registerQueryHandler(name, () => 'value');
         }).not.toThrow();
@@ -102,11 +93,7 @@ describe('WorkflowContext Query Methods', () => {
 
     it('should register handler with options', () => {
       expect(() => {
-        ctx.registerQueryHandler(
-          'cachedQuery',
-          () => 'value',
-          { cacheTtl: 60000 }
-        );
+        ctx.registerQueryHandler('cachedQuery', () => 'value', { cacheTtl: 60000 });
       }).not.toThrow();
 
       expect(ctx.hasQueryHandler('cachedQuery')).toBe(true);
@@ -114,11 +101,9 @@ describe('WorkflowContext Query Methods', () => {
 
     it('should register handler with description', () => {
       expect(() => {
-        ctx.registerQueryHandler(
-          'describedQuery',
-          () => 'value',
-          { description: 'Returns the current status' }
-        );
+        ctx.registerQueryHandler('describedQuery', () => 'value', {
+          description: 'Returns the current status',
+        });
       }).not.toThrow();
     });
   });
@@ -236,7 +221,7 @@ describe('WorkflowContext Query Methods', () => {
       expect(names).toContain('run_id');
       expect(names).toContain('is_replaying');
       expect(names).toContain('attempt');
-      expect(names).toContain('version');
+      expect(names).not.toContain('version');
       expect(names).toContain('namespace');
       expect(names).toContain('task_queue');
       expect(names).toContain('workflow_info');
@@ -286,11 +271,6 @@ describe('WorkflowContext Query Methods', () => {
       expect(attempt).toBe(1);
     });
 
-    it('should provide version query', () => {
-      const version = ctx.executeQuery<string>('version');
-      expect(version).toBe('1.0.0');
-    });
-
     it('should provide namespace query', () => {
       const namespace = ctx.executeQuery<string>('namespace');
       expect(namespace).toBe('default');
@@ -310,7 +290,7 @@ describe('WorkflowContext Query Methods', () => {
       expect(info.namespace).toBe('default');
       expect(info.taskQueue).toBe('test-queue');
       expect(info.attempt).toBe(1);
-      expect(info.version).toBe('1.0.0');
+      expect(info.version).toBeUndefined();
       expect(info.isReplaying).toBe(false);
     });
 
