@@ -614,6 +614,9 @@ export class WorkflowExecutor {
       // activation ends when the code has nothing left to run.
       // A run the worker holds keeps running the code its first activation
       // started: a continuation only lets it go on.
+      // The code is handed the run's outcomes one at a time, in the order
+      // the engine recorded them; see WorkflowContext.handNext.
+      context.stepOutcomes();
       const handler = run?.handler ?? Promise.resolve().then(() => workflowDef(context, ...args));
       if (run) {
         run.handler = handler;
@@ -670,6 +673,11 @@ export class WorkflowExecutor {
       await new Promise<void>((resolve) => nextTurn(resolve));
       const now = context.activity();
       if (now.progress === before && !now.closuresRunning) {
+        // The code went as far as it could with what it was handed: hand it
+        // the next outcome the run holds, and let it run on.
+        if (context.handNext()) {
+          continue;
+        }
         break;
       }
     }
