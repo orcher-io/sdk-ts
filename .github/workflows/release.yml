@@ -61,10 +61,10 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  # One binding per platform package. macOS builds on macOS; every Linux
-  # binding is cross-compiled on one Ubuntu runner with zig as linker and C
-  # compiler (cargo-zigbuild), then loaded by Node in a container of its own
-  # platform before it is uploaded.
+  # One binding per Linux platform package, each cross-compiled on an Ubuntu
+  # runner with zig as linker and C compiler (cargo-zigbuild), then loaded by
+  # Node in a container of its own platform before it is uploaded. The macOS
+  # bindings are built in macos-bindings below.
   bindings:
     name: binding (${{ matrix.target }})
     needs: release-please
@@ -77,14 +77,6 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - target: darwin-arm64
-            runner: macos-latest
-            rust_target: aarch64-apple-darwin
-            lib: liborcher_core.dylib
-          - target: darwin-x64
-            runner: macos-latest
-            rust_target: x86_64-apple-darwin
-            lib: liborcher_core.dylib
           # `.2.17` is cargo-zigbuild's glibc floor for the link: the binding
           # loads on any glibc from 2.17 on, not just the builder's.
           - target: linux-x64-gnu
@@ -137,11 +129,9 @@ jobs:
 
       # zig and cargo-zigbuild come from PyPI, into a throwaway venv.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: matrix.zig_target
         with:
           python-version: '3.12'
       - name: Install zig
-        if: matrix.zig_target
         run: |
           python -m venv "$RUNNER_TEMP/zig"
           "$RUNNER_TEMP/zig/bin/pip" install --disable-pip-version-check ziglang cargo-zigbuild
@@ -152,11 +142,7 @@ jobs:
           ZIG_TARGET: ${{ matrix.zig_target }}
           RUST_TARGET: ${{ matrix.rust_target }}
         run: |
-          if [ -n "$ZIG_TARGET" ]; then
-            cargo zigbuild --release --manifest-path packages/sdk/native/Cargo.toml --target "$ZIG_TARGET"
-          else
-            cargo build --release --manifest-path packages/sdk/native/Cargo.toml --target "$RUST_TARGET"
-          fi
+          cargo zigbuild --release --manifest-path packages/sdk/native/Cargo.toml --target "$ZIG_TARGET"
           mkdir -p out
           cp "packages/sdk/native/target/$RUST_TARGET/release/${{ matrix.lib }}" out/orcher_core.node
           file out/orcher_core.node
@@ -165,19 +151,10 @@ jobs:
       # it linked. The arm64 containers run under QEMU.
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         if: matrix.smoke_platform == 'linux/arm64'
-      - name: Load the binding (Linux)
-        if: matrix.smoke_image
+      - name: Load the binding
         run: |
           docker run --rm --platform ${{ matrix.smoke_platform }} -v "$PWD/out:/b:ro" ${{ matrix.smoke_image }} \
             node -e 'const m = require("/b/orcher_core.node"); console.log(process.platform, process.arch, "binding", m.version())'
-      - name: Load the binding (macOS arm64)
-        if: matrix.target == 'darwin-arm64'
-        run: node -e 'const m = require("./out/orcher_core.node"); console.log(process.platform, process.arch, "binding", m.version())'
-      # The hosted macOS runners are Apple silicon and cannot be relied on to
-      # run x64 Node, so the Intel binding is checked for its architecture.
-      - name: Check the binding's architecture (macOS x64)
-        if: matrix.target == 'darwin-x64'
-        run: test "$(lipo -archs out/orcher_core.node)" = x86_64
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -185,11 +162,65 @@ jobs:
           path: out/orcher_core.node
           if-no-files-found: error
 
+  # Both macOS bindings, on one Mac: GitHub is often short of Macs, and a
+  # release waits for each job that needs one. The Intel binding is
+  # cross-compiled there. The hosted macOS runners are Apple silicon, so the
+  # arm64 binding is loaded by Node, and the Intel one, which they cannot be
+  # relied on to run, is checked for its architecture. A job GitHub cancels
+  # for want of a Mac is re-run by retry.yml until it finds one.
+  macos-bindings:
+    name: binding (darwin-arm64, darwin-x64)
+    needs: release-please
+    if: >-
+      always() &&
+      (needs.release-please.outputs.released == 'true' ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag || github.ref }}
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update \
+            --target aarch64-apple-darwin --target x86_64-apple-darwin
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: packages/sdk/native
+          key: darwin
+      - name: Build
+        run: |
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --manifest-path packages/sdk/native/Cargo.toml --target "$target"
+          done
+          mkdir -p out/darwin-arm64 out/darwin-x64
+          cp packages/sdk/native/target/aarch64-apple-darwin/release/liborcher_core.dylib out/darwin-arm64/orcher_core.node
+          cp packages/sdk/native/target/x86_64-apple-darwin/release/liborcher_core.dylib out/darwin-x64/orcher_core.node
+          file out/*/orcher_core.node
+      - name: Load the binding (arm64)
+        run: node -e 'const m = require("./out/darwin-arm64/orcher_core.node"); console.log(process.platform, process.arch, "binding", m.version())'
+      - name: Check the binding's architecture (x64)
+        run: test "$(lipo -archs out/darwin-x64/orcher_core.node)" = x86_64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: darwin-arm64
+          path: out/darwin-arm64/orcher_core.node
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: darwin-x64
+          path: out/darwin-x64/orcher_core.node
+          if-no-files-found: error
+
   # Builds the TypeScript and packs every package. It runs the dependencies'
   # code, so it cannot publish.
   pack:
-    needs: [release-please, bindings]
-    if: always() && needs.bindings.result == 'success'
+    needs: [release-please, bindings, macos-bindings]
+    if: >-
+      always() &&
+      needs.bindings.result == 'success' &&
+      needs.macos-bindings.result == 'success'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
