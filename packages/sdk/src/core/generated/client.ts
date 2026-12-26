@@ -1108,6 +1108,8 @@ export interface Namespace {
      */
     ownerEmail: string;
     /**
+     * Deprecated: read retention_days. The period last stored.
+     *
      * @generated from protobuf field: int32 retention_period_days = 5
      */
     retentionPeriodDays: number;
@@ -1125,6 +1127,12 @@ export interface Namespace {
      * @generated from protobuf field: google.protobuf.Timestamp updated_at = 8
      */
     updatedAt?: Timestamp;
+    /**
+     * Days ended runs and tasks are kept. Unset: the engine's own period.
+     *
+     * @generated from protobuf field: optional int32 retention_days = 9
+     */
+    retentionDays?: number;
 }
 /**
  * CreateNamespace creates a namespace. Answered with it.
@@ -1141,6 +1149,8 @@ export interface CreateNamespace {
      */
     description: string;
     /**
+     * Deprecated: set retention_days. Stored, not applied.
+     *
      * @generated from protobuf field: int32 retention_period_days = 3
      */
     retentionPeriodDays: number;
@@ -1148,6 +1158,13 @@ export interface CreateNamespace {
      * @generated from protobuf field: string owner_email = 4
      */
     ownerEmail: string;
+    /**
+     * Days ended runs and tasks are kept (more than 0). Unset: the engine's
+     * own period.
+     *
+     * @generated from protobuf field: optional int32 retention_days = 5
+     */
+    retentionDays?: number;
 }
 /**
  * GetNamespace asks for a namespace. Answered with it.
@@ -1194,8 +1211,8 @@ export interface NamespacePage {
     total: string;
 }
 /**
- * UpdateNamespace changes a namespace. An empty field or a 0 leaves that
- * part as it is. Answered with the namespace.
+ * UpdateNamespace changes a namespace. An empty field, a 0 or an unset
+ * field leaves that part as it is. Answered with the namespace.
  *
  * @generated from protobuf message orcher.client.v1.UpdateNamespace
  */
@@ -1213,9 +1230,18 @@ export interface UpdateNamespace {
      */
     ownerEmail: string;
     /**
+     * Deprecated: set retention_days. More than 0 sets it; 0, no change.
+     *
      * @generated from protobuf field: int32 retention_period_days = 4
      */
     retentionPeriodDays: number;
+    /**
+     * Unset: no change. More than 0 sets the namespace's own period; 0 makes
+     * it follow the engine's period again.
+     *
+     * @generated from protobuf field: optional int32 retention_days = 5
+     */
+    retentionDays?: number;
 }
 /**
  * DeprecateNamespace stops new workflows starting in a namespace. Answered
@@ -1398,7 +1424,26 @@ export enum WorkflowStatus {
     /**
      * @generated from protobuf enum value: WORKFLOW_STATUS_RESTARTED_FRESH = 7;
      */
-    RESTARTED_FRESH = 7
+    RESTARTED_FRESH = 7,
+    /**
+     * Terminal: the run was reset, and the workflow carries on in a new run.
+     *
+     * @generated from protobuf enum value: WORKFLOW_STATUS_RESET = 8;
+     */
+    RESET = 8,
+    /**
+     * Submitted and not yet claimed by a worker. Not terminal.
+     *
+     * @generated from protobuf enum value: WORKFLOW_STATUS_PENDING = 9;
+     */
+    PENDING = 9,
+    /**
+     * The engine reported a status this client does not know. Neither terminal
+     * nor running. UNSPECIFIED, by contrast, means no status was given.
+     *
+     * @generated from protobuf enum value: WORKFLOW_STATUS_UNKNOWN = 10;
+     */
+    UNKNOWN = 10
 }
 /**
  * IdReusePolicy is what a start does when its workflow id is already in use.
@@ -3925,7 +3970,8 @@ class Namespace$Type extends MessageType<Namespace> {
             { no: 5, name: "retention_period_days", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
             { no: 6, name: "data", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
             { no: 7, name: "created_at", kind: "message", T: () => Timestamp },
-            { no: 8, name: "updated_at", kind: "message", T: () => Timestamp }
+            { no: 8, name: "updated_at", kind: "message", T: () => Timestamp },
+            { no: 9, name: "retention_days", kind: "scalar", opt: true, T: 5 /*ScalarType.INT32*/ }
         ]);
     }
     override create(value?: PartialMessage<Namespace>): Namespace {
@@ -3968,6 +4014,9 @@ class Namespace$Type extends MessageType<Namespace> {
                     break;
                 case /* google.protobuf.Timestamp updated_at */ 8:
                     message.updatedAt = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message.updatedAt);
+                    break;
+                case /* optional int32 retention_days */ 9:
+                    message.retentionDays = reader.int32();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -4021,6 +4070,9 @@ class Namespace$Type extends MessageType<Namespace> {
         /* google.protobuf.Timestamp updated_at = 8; */
         if (message.updatedAt)
             Timestamp.internalBinaryWrite(message.updatedAt, writer.tag(8, WireType.LengthDelimited).fork(), options).join();
+        /* optional int32 retention_days = 9; */
+        if (message.retentionDays !== undefined)
+            writer.tag(9, WireType.Varint).int32(message.retentionDays);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -4038,7 +4090,8 @@ class CreateNamespace$Type extends MessageType<CreateNamespace> {
             { no: 1, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "description", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "retention_period_days", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
-            { no: 4, name: "owner_email", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 4, name: "owner_email", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "retention_days", kind: "scalar", opt: true, T: 5 /*ScalarType.INT32*/ }
         ]);
     }
     override create(value?: PartialMessage<CreateNamespace>): CreateNamespace {
@@ -4068,6 +4121,9 @@ class CreateNamespace$Type extends MessageType<CreateNamespace> {
                 case /* string owner_email */ 4:
                     message.ownerEmail = reader.string();
                     break;
+                case /* optional int32 retention_days */ 5:
+                    message.retentionDays = reader.int32();
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -4092,6 +4148,9 @@ class CreateNamespace$Type extends MessageType<CreateNamespace> {
         /* string owner_email = 4; */
         if (message.ownerEmail !== "")
             writer.tag(4, WireType.LengthDelimited).string(message.ownerEmail);
+        /* optional int32 retention_days = 5; */
+        if (message.retentionDays !== undefined)
+            writer.tag(5, WireType.Varint).int32(message.retentionDays);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -4266,7 +4325,8 @@ class UpdateNamespace$Type extends MessageType<UpdateNamespace> {
             { no: 1, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "description", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "owner_email", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 4, name: "retention_period_days", kind: "scalar", T: 5 /*ScalarType.INT32*/ }
+            { no: 4, name: "retention_period_days", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 5, name: "retention_days", kind: "scalar", opt: true, T: 5 /*ScalarType.INT32*/ }
         ]);
     }
     override create(value?: PartialMessage<UpdateNamespace>): UpdateNamespace {
@@ -4296,6 +4356,9 @@ class UpdateNamespace$Type extends MessageType<UpdateNamespace> {
                 case /* int32 retention_period_days */ 4:
                     message.retentionPeriodDays = reader.int32();
                     break;
+                case /* optional int32 retention_days */ 5:
+                    message.retentionDays = reader.int32();
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -4320,6 +4383,9 @@ class UpdateNamespace$Type extends MessageType<UpdateNamespace> {
         /* int32 retention_period_days = 4; */
         if (message.retentionPeriodDays !== 0)
             writer.tag(4, WireType.Varint).int32(message.retentionPeriodDays);
+        /* optional int32 retention_days = 5; */
+        if (message.retentionDays !== undefined)
+            writer.tag(5, WireType.Varint).int32(message.retentionDays);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

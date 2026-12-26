@@ -3960,5 +3960,5 @@ export const WorkflowService = new ServiceType("orcher.v1.WorkflowService", [
     { name: "BatchTerminateWorkflow", options: {}, I: BatchTerminateWorkflowRequest, O: BatchTerminateWorkflowResponse },
     { name: "BatchSendEvent", options: {}, I: BatchSendEventRequest, O: BatchSendEventResponse },
     { name: "BatchStartWorkflow", options: {}, I: BatchStartWorkflowRequest, O: BatchStartWorkflowResponse },
-    { name: "ReadRunStream", options: {}, I: ReadRunStreamRequest, O: ReadRunStreamResponse }
+    { name: "ReadRunStream", options: { "orcher.v1.experimental_method": true }, I: ReadRunStreamRequest, O: ReadRunStreamResponse }
 ]);

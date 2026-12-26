@@ -44,7 +44,8 @@ export interface NamespaceInfo {
      */
     ownerEmail: string;
     /**
-     * How long completed workflow data is retained (in days).
+     * Deprecated: read retention_days. The period last stored for the
+     * namespace, whether or not it applies.
      *
      * @generated from protobuf field: int32 retention_period_days = 5
      */
@@ -69,6 +70,14 @@ export interface NamespaceInfo {
      * @generated from protobuf field: google.protobuf.Timestamp updated_at = 8
      */
     updatedAt?: Timestamp;
+    /**
+     * How many days ended runs, their journals and ended tasks are kept in
+     * this namespace. Unset means the namespace follows the engine's own
+     * retention period.
+     *
+     * @generated from protobuf field: optional int32 retention_days = 9
+     */
+    retentionDays?: number;
 }
 /**
  * CreateNamespaceRequest registers a new namespace.
@@ -89,7 +98,9 @@ export interface CreateNamespaceRequest {
      */
     description: string;
     /**
-     * How long completed workflow data is retained (in days, must be > 0).
+     * Deprecated: set retention_days. Stored, but a namespace created with
+     * only this field follows the engine's retention period, because clients
+     * filled it with a default the person never chose.
      *
      * @generated from protobuf field: int32 retention_period_days = 3
      */
@@ -108,6 +119,14 @@ export interface CreateNamespaceRequest {
     data: {
         [key: string]: string;
     };
+    /**
+     * How many days ended runs, their journals and ended tasks are kept in
+     * this namespace (more than 0). Unset means the engine's own retention
+     * period.
+     *
+     * @generated from protobuf field: optional int32 retention_days = 6
+     */
+    retentionDays?: number;
 }
 /**
  * CreateNamespaceResponse confirms namespace creation.
@@ -211,19 +230,47 @@ export interface UpdateNamespaceRequest {
      */
     ownerEmail: string;
     /**
-     * Updated retention period (0 means no change).
+     * Deprecated: set retention_days. More than 0 sets the namespace's own
+     * period; 0 means no change.
      *
      * @generated from protobuf field: int32 retention_period_days = 4
      */
     retentionPeriodDays: number;
     /**
-     * Updated key-value data (replaces existing data).
+     * Deprecated: use set_data and remove_data. Non-empty replaces all of
+     * the namespace's data, so a key it leaves out is removed; empty means no
+     * change. Refused together with set_data or remove_data.
      *
      * @generated from protobuf field: map<string, string> data = 5
      */
     data: {
         [key: string]: string;
     };
+    /**
+     * Unset means no change. More than 0 sets the namespace's own retention
+     * period, in days; 0 makes it follow the engine's period again.
+     *
+     * @generated from protobuf field: optional int32 retention_days = 6
+     */
+    retentionDays?: number;
+    /**
+     * Settings to add or change, merged into the namespace's data: every other
+     * key keeps its value. A setting the engine reads, such as
+     * `rate_limit.<key>.max_in_flight`, must hold a value it takes, or the
+     * update is refused.
+     *
+     * @generated from protobuf field: map<string, string> set_data = 7
+     */
+    setData: {
+        [key: string]: string;
+    };
+    /**
+     * Settings to remove from the namespace's data. A key not set is ignored;
+     * a key also in set_data is refused.
+     *
+     * @generated from protobuf field: repeated string remove_data = 8
+     */
+    removeData: string[];
 }
 /**
  * UpdateNamespaceResponse confirms the update.
@@ -295,7 +342,8 @@ class NamespaceInfo$Type extends MessageType<NamespaceInfo> {
             { no: 5, name: "retention_period_days", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
             { no: 6, name: "data", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
             { no: 7, name: "created_at", kind: "message", T: () => Timestamp },
-            { no: 8, name: "updated_at", kind: "message", T: () => Timestamp }
+            { no: 8, name: "updated_at", kind: "message", T: () => Timestamp },
+            { no: 9, name: "retention_days", kind: "scalar", opt: true, T: 5 /*ScalarType.INT32*/ }
         ]);
     }
     override create(value?: PartialMessage<NamespaceInfo>): NamespaceInfo {
@@ -338,6 +386,9 @@ class NamespaceInfo$Type extends MessageType<NamespaceInfo> {
                     break;
                 case /* google.protobuf.Timestamp updated_at */ 8:
                     message.updatedAt = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message.updatedAt);
+                    break;
+                case /* optional int32 retention_days */ 9:
+                    message.retentionDays = reader.int32();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -391,6 +442,9 @@ class NamespaceInfo$Type extends MessageType<NamespaceInfo> {
         /* google.protobuf.Timestamp updated_at = 8; */
         if (message.updatedAt)
             Timestamp.internalBinaryWrite(message.updatedAt, writer.tag(8, WireType.LengthDelimited).fork(), options).join();
+        /* optional int32 retention_days = 9; */
+        if (message.retentionDays !== undefined)
+            writer.tag(9, WireType.Varint).int32(message.retentionDays);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -409,7 +463,8 @@ class CreateNamespaceRequest$Type extends MessageType<CreateNamespaceRequest> {
             { no: 2, name: "description", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "retention_period_days", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
             { no: 4, name: "owner_email", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 5, name: "data", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } }
+            { no: 5, name: "data", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
+            { no: 6, name: "retention_days", kind: "scalar", opt: true, T: 5 /*ScalarType.INT32*/ }
         ]);
     }
     override create(value?: PartialMessage<CreateNamespaceRequest>): CreateNamespaceRequest {
@@ -442,6 +497,9 @@ class CreateNamespaceRequest$Type extends MessageType<CreateNamespaceRequest> {
                     break;
                 case /* map<string, string> data */ 5:
                     this.binaryReadMap5(message.data, reader, options);
+                    break;
+                case /* optional int32 retention_days */ 6:
+                    message.retentionDays = reader.int32();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -486,6 +544,9 @@ class CreateNamespaceRequest$Type extends MessageType<CreateNamespaceRequest> {
         /* map<string, string> data = 5; */
         for (let k of globalThis.Object.keys(message.data))
             writer.tag(5, WireType.LengthDelimited).fork().tag(1, WireType.LengthDelimited).string(k).tag(2, WireType.LengthDelimited).string(message.data[k]).join();
+        /* optional int32 retention_days = 6; */
+        if (message.retentionDays !== undefined)
+            writer.tag(6, WireType.Varint).int32(message.retentionDays);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -753,7 +814,10 @@ class UpdateNamespaceRequest$Type extends MessageType<UpdateNamespaceRequest> {
             { no: 2, name: "description", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "owner_email", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "retention_period_days", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
-            { no: 5, name: "data", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } }
+            { no: 5, name: "data", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
+            { no: 6, name: "retention_days", kind: "scalar", opt: true, T: 5 /*ScalarType.INT32*/ },
+            { no: 7, name: "set_data", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
+            { no: 8, name: "remove_data", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<UpdateNamespaceRequest>): UpdateNamespaceRequest {
@@ -763,6 +827,8 @@ class UpdateNamespaceRequest$Type extends MessageType<UpdateNamespaceRequest> {
         message.ownerEmail = "";
         message.retentionPeriodDays = 0;
         message.data = {};
+        message.setData = {};
+        message.removeData = [];
         if (value !== undefined)
             reflectionMergePartial<UpdateNamespaceRequest>(this, message, value!);
         return message;
@@ -786,6 +852,15 @@ class UpdateNamespaceRequest$Type extends MessageType<UpdateNamespaceRequest> {
                     break;
                 case /* map<string, string> data */ 5:
                     this.binaryReadMap5(message.data, reader, options);
+                    break;
+                case /* optional int32 retention_days */ 6:
+                    message.retentionDays = reader.int32();
+                    break;
+                case /* map<string, string> set_data */ 7:
+                    this.binaryReadMap7(message.setData, reader, options);
+                    break;
+                case /* repeated string remove_data */ 8:
+                    message.removeData.push(reader.string());
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -814,6 +889,22 @@ class UpdateNamespaceRequest$Type extends MessageType<UpdateNamespaceRequest> {
         }
         map[key ?? ""] = val ?? "";
     }
+    private binaryReadMap7(map: UpdateNamespaceRequest["setData"], reader: IBinaryReader, options: BinaryReadOptions): void {
+        let len = reader.uint32(), end = reader.pos + len, key: keyof UpdateNamespaceRequest["setData"] | undefined, val: UpdateNamespaceRequest["setData"][any] | undefined;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case 1:
+                    key = reader.string();
+                    break;
+                case 2:
+                    val = reader.string();
+                    break;
+                default: throw new globalThis.Error("unknown map entry field for orcher.v1.UpdateNamespaceRequest.set_data");
+            }
+        }
+        map[key ?? ""] = val ?? "";
+    }
     override internalBinaryWrite(message: UpdateNamespaceRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
         /* string name = 1; */
         if (message.name !== "")
@@ -830,6 +921,15 @@ class UpdateNamespaceRequest$Type extends MessageType<UpdateNamespaceRequest> {
         /* map<string, string> data = 5; */
         for (let k of globalThis.Object.keys(message.data))
             writer.tag(5, WireType.LengthDelimited).fork().tag(1, WireType.LengthDelimited).string(k).tag(2, WireType.LengthDelimited).string(message.data[k]).join();
+        /* optional int32 retention_days = 6; */
+        if (message.retentionDays !== undefined)
+            writer.tag(6, WireType.Varint).int32(message.retentionDays);
+        /* map<string, string> set_data = 7; */
+        for (let k of globalThis.Object.keys(message.setData))
+            writer.tag(7, WireType.LengthDelimited).fork().tag(1, WireType.LengthDelimited).string(k).tag(2, WireType.LengthDelimited).string(message.setData[k]).join();
+        /* repeated string remove_data = 8; */
+        for (let i = 0; i < message.removeData.length; i++)
+            writer.tag(8, WireType.LengthDelimited).string(message.removeData[i]);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

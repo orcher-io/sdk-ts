@@ -5,6 +5,12 @@
 import type { RpcTransport } from "@protobuf-ts/runtime-rpc";
 import type { ServiceInfo } from "@protobuf-ts/runtime-rpc";
 import { ReleaseService } from "./release_service";
+import type { MoveRunsResponse } from "./release_service";
+import type { MoveRunsRequest } from "./release_service";
+import type { SetMovePolicyResponse } from "./release_service";
+import type { SetMovePolicyRequest } from "./release_service";
+import type { GetMovePolicyResponse } from "./release_service";
+import type { GetMovePolicyRequest } from "./release_service";
 import type { GetReleaseCheckResponse } from "./release_service";
 import type { GetReleaseCheckRequest } from "./release_service";
 import type { StartReleaseCheckResponse } from "./release_service";
@@ -25,7 +31,10 @@ import type { RpcOptions } from "@protobuf-ts/runtime-rpc";
  * release that first activated it and stays there. A release check asks a
  * release's workers to replay each open run bound to another release, without
  * running anything, and keeps one verdict per run. Promoting a release makes it
- * the queue's current release.
+ * the queue's current release. The queue's move policy then says whether runs
+ * bound to older releases move to it: under the default, CHECKED, each such
+ * run moves at its next activation if the current release's code replays its
+ * history, and stays where it is if not.
  *
  * A request with no namespace means the `default` namespace.
  *
@@ -60,6 +69,30 @@ export interface IReleaseServiceClient {
      * @generated from protobuf rpc: GetReleaseCheck
      */
     getReleaseCheck(input: GetReleaseCheckRequest, options?: RpcOptions): UnaryCall<GetReleaseCheckRequest, GetReleaseCheckResponse>;
+    /**
+     * GetMovePolicy returns whether open runs on a task queue move to its
+     * current release: the queue's policy, and the workflow types that override
+     * it.
+     *
+     * @generated from protobuf rpc: GetMovePolicy
+     */
+    getMovePolicy(input: GetMovePolicyRequest, options?: RpcOptions): UnaryCall<GetMovePolicyRequest, GetMovePolicyResponse>;
+    /**
+     * SetMovePolicy sets the move policy of a task queue, or of one workflow
+     * type on it.
+     *
+     * @generated from protobuf rpc: SetMovePolicy
+     */
+    setMovePolicy(input: SetMovePolicyRequest, options?: RpcOptions): UnaryCall<SetMovePolicyRequest, SetMovePolicyResponse>;
+    /**
+     * MoveRuns moves to a release the runs its latest check found it replays,
+     * whatever the queue's move policy: for a queue under MANUAL, which moves
+     * runs only this way. A run that has recorded anything since it was checked
+     * is not moved, and is counted.
+     *
+     * @generated from protobuf rpc: MoveRuns
+     */
+    moveRuns(input: MoveRunsRequest, options?: RpcOptions): UnaryCall<MoveRunsRequest, MoveRunsResponse>;
 }
 /**
  * ReleaseService is the operator's side of workflow versioning: which release
@@ -70,7 +103,10 @@ export interface IReleaseServiceClient {
  * release that first activated it and stays there. A release check asks a
  * release's workers to replay each open run bound to another release, without
  * running anything, and keeps one verdict per run. Promoting a release makes it
- * the queue's current release.
+ * the queue's current release. The queue's move policy then says whether runs
+ * bound to older releases move to it: under the default, CHECKED, each such
+ * run moves at its next activation if the current release's code replays its
+ * history, and stays where it is if not.
  *
  * A request with no namespace means the `default` namespace.
  *
@@ -121,5 +157,38 @@ export class ReleaseServiceClient implements IReleaseServiceClient, ServiceInfo 
     getReleaseCheck(input: GetReleaseCheckRequest, options?: RpcOptions): UnaryCall<GetReleaseCheckRequest, GetReleaseCheckResponse> {
         const method = this.methods[3]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<GetReleaseCheckRequest, GetReleaseCheckResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * GetMovePolicy returns whether open runs on a task queue move to its
+     * current release: the queue's policy, and the workflow types that override
+     * it.
+     *
+     * @generated from protobuf rpc: GetMovePolicy
+     */
+    getMovePolicy(input: GetMovePolicyRequest, options?: RpcOptions): UnaryCall<GetMovePolicyRequest, GetMovePolicyResponse> {
+        const method = this.methods[4]!, opt = this._transport.mergeOptions(options);
+        return stackIntercept<GetMovePolicyRequest, GetMovePolicyResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * SetMovePolicy sets the move policy of a task queue, or of one workflow
+     * type on it.
+     *
+     * @generated from protobuf rpc: SetMovePolicy
+     */
+    setMovePolicy(input: SetMovePolicyRequest, options?: RpcOptions): UnaryCall<SetMovePolicyRequest, SetMovePolicyResponse> {
+        const method = this.methods[5]!, opt = this._transport.mergeOptions(options);
+        return stackIntercept<SetMovePolicyRequest, SetMovePolicyResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * MoveRuns moves to a release the runs its latest check found it replays,
+     * whatever the queue's move policy: for a queue under MANUAL, which moves
+     * runs only this way. A run that has recorded anything since it was checked
+     * is not moved, and is counted.
+     *
+     * @generated from protobuf rpc: MoveRuns
+     */
+    moveRuns(input: MoveRunsRequest, options?: RpcOptions): UnaryCall<MoveRunsRequest, MoveRunsResponse> {
+        const method = this.methods[6]!, opt = this._transport.mergeOptions(options);
+        return stackIntercept<MoveRunsRequest, MoveRunsResponse>("unary", this._transport, method, opt, input);
     }
 }

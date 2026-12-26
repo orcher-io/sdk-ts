@@ -141,6 +141,18 @@ export interface PollWorkflowExecutionRequest {
      * @generated from protobuf field: bool renews_claims = 14
      */
     renewsClaims: boolean;
+    /**
+     * This worker answers candidate activations (candidate_from on the
+     * response): when the run's code does not replay its history, it hands the
+     * activation back at once, with ReleaseWorkflowExecutionRequest.refused,
+     * instead of waiting out a backoff first. Only then is it sent any, and so
+     * only then can a run bound to an older release move to this worker's
+     * release. False, the default and every worker from before it: the worker
+     * is sent runs bound to its own release, and unbound ones, as before.
+     *
+     * @generated from protobuf field: bool candidate_activations = 15
+     */
+    candidateActivations: boolean;
 }
 /**
  * HeldRuns lists the runs a worker holds live.
@@ -347,6 +359,22 @@ export interface PollWorkflowExecutionResponse {
      * @generated from protobuf field: string verify_token = 22
      */
     verifyToken: string;
+    /**
+     * Set: this is a candidate activation, sent to a poll with
+     * candidate_activations. The run is bound to the release named here, and
+     * the queue's move policy offers it to the polling worker's release, which
+     * is the queue's current one. The activation is ordinary in every other
+     * way, and its journal is always whole. If the worker's code replays the
+     * history and it completes the activation, the run moves to the worker's
+     * release with that completion. If the code does not replay it, the worker
+     * releases the activation at once with `refused`: the run stays on the
+     * release named here, is never offered to the worker's release again, and
+     * is handed to a worker of its own release straight away. Empty: the run is
+     * bound to the worker's own release, or to none.
+     *
+     * @generated from protobuf field: string candidate_from = 23
+     */
+    candidateFrom: string;
 }
 /**
  * CompleteWorkflowExecutionRequest completes a workflow execution step.
@@ -447,6 +475,16 @@ export interface CompleteWorkflowExecutionRequest {
      * @generated from protobuf field: uint32 eager_task_slots = 14
      */
     eagerTaskSlots: number;
+    /**
+     * Identifies this process of the service; see
+     * PollWorkflowExecutionRequest.worker_instance_id. The tasks handed back in
+     * eager_tasks are started under it, so when this process dies they are
+     * retried as soon as the engine sees it gone, as polled tasks are, rather
+     * than at their heartbeat timeout. Empty: they are retried at that timeout.
+     *
+     * @generated from protobuf field: string worker_instance_id = 15
+     */
+    workerInstanceId: string;
 }
 /**
  * CompleteWorkflowExecutionResponse acknowledges completion and may hand back
@@ -1635,7 +1673,7 @@ export interface RespondUpdateTaskResponse {
  */
 export interface AppendRunStreamRequest {
     /**
-     * Namespace of the task.
+     * Namespace of the task, or of the actor instance when actor is set.
      *
      * @generated from protobuf field: string namespace = 1
      */
@@ -1663,9 +1701,8 @@ export interface AppendRunStreamRequest {
     appends: RunStreamAppend[];
     /**
      * Set instead of task_token by an actor operation, to append to the
-     * streams of the actor instance it runs on. namespace is not used then:
-     * actor instances belong to the caller's organization, as every actor
-     * call does.
+     * streams of the actor instance it runs on, in namespace (empty means
+     * "default"), within the caller's organization.
      *
      * @generated from protobuf field: orcher.v1.ActorWriter actor = 5
      */
@@ -1808,7 +1845,8 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
             { no: 11, name: "history_cached", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 12, name: "verify_activations", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 13, name: "only_held_runs", kind: "message", T: () => HeldRuns },
-            { no: 14, name: "renews_claims", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+            { no: 14, name: "renews_claims", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 15, name: "candidate_activations", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     override create(value?: PartialMessage<PollWorkflowExecutionRequest>): PollWorkflowExecutionRequest {
@@ -1822,6 +1860,7 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
         message.historyCached = false;
         message.verifyActivations = false;
         message.renewsClaims = false;
+        message.candidateActivations = false;
         if (value !== undefined)
             reflectionMergePartial<PollWorkflowExecutionRequest>(this, message, value!);
         return message;
@@ -1867,6 +1906,9 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
                     break;
                 case /* bool renews_claims */ 14:
                     message.renewsClaims = reader.bool();
+                    break;
+                case /* bool candidate_activations */ 15:
+                    message.candidateActivations = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1917,6 +1959,9 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
         /* bool renews_claims = 14; */
         if (message.renewsClaims !== false)
             writer.tag(14, WireType.Varint).bool(message.renewsClaims);
+        /* bool candidate_activations = 15; */
+        if (message.candidateActivations !== false)
+            writer.tag(15, WireType.Varint).bool(message.candidateActivations);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2007,7 +2052,8 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
             { no: 19, name: "client_workflow_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 20, name: "claim_term", kind: "message", T: () => Duration },
             { no: 21, name: "checkpoint_commands_accepted", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
-            { no: 22, name: "verify_token", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 22, name: "verify_token", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 23, name: "candidate_from", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<PollWorkflowExecutionResponse>): PollWorkflowExecutionResponse {
@@ -2031,6 +2077,7 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
         message.clientWorkflowId = "";
         message.checkpointCommandsAccepted = false;
         message.verifyToken = "";
+        message.candidateFrom = "";
         if (value !== undefined)
             reflectionMergePartial<PollWorkflowExecutionResponse>(this, message, value!);
         return message;
@@ -2105,6 +2152,9 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
                     break;
                 case /* string verify_token */ 22:
                     message.verifyToken = reader.string();
+                    break;
+                case /* string candidate_from */ 23:
+                    message.candidateFrom = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2184,6 +2234,9 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
         /* string verify_token = 22; */
         if (message.verifyToken !== "")
             writer.tag(22, WireType.LengthDelimited).string(message.verifyToken);
+        /* string candidate_from = 23; */
+        if (message.candidateFrom !== "")
+            writer.tag(23, WireType.LengthDelimited).string(message.candidateFrom);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2211,7 +2264,8 @@ class CompleteWorkflowExecutionRequest$Type extends MessageType<CompleteWorkflow
             { no: 11, name: "update_results", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => UpdateResult },
             { no: 12, name: "eager_task_capabilities", kind: "message", T: () => TaskCapabilities },
             { no: 13, name: "protocol_version", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
-            { no: 14, name: "eager_task_slots", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+            { no: 14, name: "eager_task_slots", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 15, name: "worker_instance_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<CompleteWorkflowExecutionRequest>): CompleteWorkflowExecutionRequest {
@@ -2229,6 +2283,7 @@ class CompleteWorkflowExecutionRequest$Type extends MessageType<CompleteWorkflow
         message.updateResults = [];
         message.protocolVersion = 0;
         message.eagerTaskSlots = 0;
+        message.workerInstanceId = "";
         if (value !== undefined)
             reflectionMergePartial<CompleteWorkflowExecutionRequest>(this, message, value!);
         return message;
@@ -2279,6 +2334,9 @@ class CompleteWorkflowExecutionRequest$Type extends MessageType<CompleteWorkflow
                     break;
                 case /* uint32 eager_task_slots */ 14:
                     message.eagerTaskSlots = reader.uint32();
+                    break;
+                case /* string worker_instance_id */ 15:
+                    message.workerInstanceId = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2334,6 +2392,9 @@ class CompleteWorkflowExecutionRequest$Type extends MessageType<CompleteWorkflow
         /* uint32 eager_task_slots = 14; */
         if (message.eagerTaskSlots !== 0)
             writer.tag(14, WireType.Varint).uint32(message.eagerTaskSlots);
+        /* string worker_instance_id = 15; */
+        if (message.workerInstanceId !== "")
+            writer.tag(15, WireType.LengthDelimited).string(message.workerInstanceId);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -5231,5 +5292,5 @@ export const ExecutionService = new ServiceType("orcher.v1.ExecutionService", [
     { name: "ReleaseWorkflowExecution", options: {}, I: ReleaseWorkflowExecutionRequest, O: ReleaseWorkflowExecutionResponse },
     { name: "ShutdownWorker", options: {}, I: ShutdownWorkerRequest, O: ShutdownWorkerResponse },
     { name: "RecordReplayVerdict", options: {}, I: RecordReplayVerdictRequest, O: RecordReplayVerdictResponse },
-    { name: "AppendRunStream", options: {}, I: AppendRunStreamRequest, O: AppendRunStreamResponse }
+    { name: "AppendRunStream", options: { "orcher.v1.experimental_method": true }, I: AppendRunStreamRequest, O: AppendRunStreamResponse }
 ]);

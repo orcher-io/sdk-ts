@@ -15,6 +15,113 @@ import { MessageType } from "@protobuf-ts/runtime";
 import { ReplayDiverged } from "./types";
 import { Timestamp } from "./google/protobuf/timestamp";
 /**
+ * @generated from protobuf message orcher.v1.GetMovePolicyRequest
+ */
+export interface GetMovePolicyRequest {
+    /**
+     * @generated from protobuf field: string namespace = 1
+     */
+    namespace: string;
+    /**
+     * @generated from protobuf field: string task_queue = 2
+     */
+    taskQueue: string;
+}
+/**
+ * @generated from protobuf message orcher.v1.GetMovePolicyResponse
+ */
+export interface GetMovePolicyResponse {
+    /**
+     * The queue's policy: CHECKED unless set otherwise.
+     *
+     * @generated from protobuf field: orcher.v1.MovePolicy policy = 1
+     */
+    policy: MovePolicy;
+    /**
+     * The workflow types on the queue whose policy differs from it.
+     *
+     * @generated from protobuf field: map<string, orcher.v1.MovePolicy> workflow_types = 2
+     */
+    workflowTypes: {
+        [key: string]: MovePolicy;
+    };
+}
+/**
+ * @generated from protobuf message orcher.v1.SetMovePolicyRequest
+ */
+export interface SetMovePolicyRequest {
+    /**
+     * @generated from protobuf field: string namespace = 1
+     */
+    namespace: string;
+    /**
+     * @generated from protobuf field: string task_queue = 2
+     */
+    taskQueue: string;
+    /**
+     * Set: the policy of this workflow type on the queue. Empty: the queue's.
+     *
+     * @generated from protobuf field: string workflow_type = 3
+     */
+    workflowType: string;
+    /**
+     * UNSPECIFIED clears a workflow type's policy, so the queue's applies; for
+     * a queue, it sets CHECKED.
+     *
+     * @generated from protobuf field: orcher.v1.MovePolicy policy = 4
+     */
+    policy: MovePolicy;
+}
+/**
+ * @generated from protobuf message orcher.v1.SetMovePolicyResponse
+ */
+export interface SetMovePolicyResponse {
+    /**
+     * The queue's policy and its workflow types', as stored.
+     *
+     * @generated from protobuf field: orcher.v1.GetMovePolicyResponse policy = 1
+     */
+    policy?: GetMovePolicyResponse;
+}
+/**
+ * @generated from protobuf message orcher.v1.MoveRunsRequest
+ */
+export interface MoveRunsRequest {
+    /**
+     * @generated from protobuf field: string namespace = 1
+     */
+    namespace: string;
+    /**
+     * @generated from protobuf field: string task_queue = 2
+     */
+    taskQueue: string;
+    /**
+     * The release to move runs to. Its latest check on the queue must be
+     * complete.
+     *
+     * @generated from protobuf field: string version_id = 3
+     */
+    versionId: string;
+}
+/**
+ * @generated from protobuf message orcher.v1.MoveRunsResponse
+ */
+export interface MoveRunsResponse {
+    /**
+     * Runs moved to the release.
+     *
+     * @generated from protobuf field: uint32 moved = 1
+     */
+    moved: number;
+    /**
+     * Runs the check found replay, but that recorded more history since, so
+     * were not moved. A new check judges them again.
+     *
+     * @generated from protobuf field: uint32 changed_since_check = 2
+     */
+    changedSinceCheck: number;
+}
+/**
  * @generated from protobuf message orcher.v1.GetCurrentReleaseRequest
  */
 export interface GetCurrentReleaseRequest {
@@ -331,6 +438,46 @@ export interface ReleaseCheckRun {
     judgedAt?: Timestamp;
 }
 /**
+ * MovePolicy is whether a run bound to an older release moves to the task
+ * queue's current release.
+ *
+ * @generated from protobuf enum orcher.v1.MovePolicy
+ */
+export enum MovePolicy {
+    /**
+     * Not set: for a workflow type, the queue's policy applies; for a queue,
+     * CHECKED.
+     *
+     * @generated from protobuf enum value: MOVE_POLICY_UNSPECIFIED = 0;
+     */
+    UNSPECIFIED = 0,
+    /**
+     * A run moves at its next activation if the current release's code replays
+     * its whole history: the activation goes to a worker of the current
+     * release, and the run is rebound with its completion. If the code does not
+     * replay it, the run stays on its release for good (it is pinned there) and
+     * a worker of its own release takes the activation at once. While no worker
+     * of the current release that answers candidate activations is polling, the
+     * run's own release keeps serving it.
+     *
+     * @generated from protobuf enum value: MOVE_POLICY_CHECKED = 1;
+     */
+    CHECKED = 1,
+    /**
+     * Runs finish on the release they are bound to, even when newer code
+     * replays them.
+     *
+     * @generated from protobuf enum value: MOVE_POLICY_PINNED = 2;
+     */
+    PINNED = 2,
+    /**
+     * Runs move only with MoveRuns, after a release check.
+     *
+     * @generated from protobuf enum value: MOVE_POLICY_MANUAL = 3;
+     */
+    MANUAL = 3
+}
+/**
  * What a release check found for a run.
  *
  * @generated from protobuf enum orcher.v1.ReleaseRunVerdict
@@ -367,6 +514,367 @@ export enum ReleaseRunVerdict {
      */
     ENDED = 4
 }
+// @generated message type with reflection information, may provide speed optimized methods
+class GetMovePolicyRequest$Type extends MessageType<GetMovePolicyRequest> {
+    constructor() {
+        super("orcher.v1.GetMovePolicyRequest", [
+            { no: 1, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "task_queue", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<GetMovePolicyRequest>): GetMovePolicyRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.namespace = "";
+        message.taskQueue = "";
+        if (value !== undefined)
+            reflectionMergePartial<GetMovePolicyRequest>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: GetMovePolicyRequest): GetMovePolicyRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string namespace */ 1:
+                    message.namespace = reader.string();
+                    break;
+                case /* string task_queue */ 2:
+                    message.taskQueue = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: GetMovePolicyRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string namespace = 1; */
+        if (message.namespace !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.namespace);
+        /* string task_queue = 2; */
+        if (message.taskQueue !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.taskQueue);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.GetMovePolicyRequest
+ */
+export const GetMovePolicyRequest = new GetMovePolicyRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class GetMovePolicyResponse$Type extends MessageType<GetMovePolicyResponse> {
+    constructor() {
+        super("orcher.v1.GetMovePolicyResponse", [
+            { no: 1, name: "policy", kind: "enum", T: () => ["orcher.v1.MovePolicy", MovePolicy, "MOVE_POLICY_"] },
+            { no: 2, name: "workflow_types", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "enum", T: () => ["orcher.v1.MovePolicy", MovePolicy, "MOVE_POLICY_"] } }
+        ]);
+    }
+    override create(value?: PartialMessage<GetMovePolicyResponse>): GetMovePolicyResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.policy = 0;
+        message.workflowTypes = {};
+        if (value !== undefined)
+            reflectionMergePartial<GetMovePolicyResponse>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: GetMovePolicyResponse): GetMovePolicyResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* orcher.v1.MovePolicy policy */ 1:
+                    message.policy = reader.int32();
+                    break;
+                case /* map<string, orcher.v1.MovePolicy> workflow_types */ 2:
+                    this.binaryReadMap2(message.workflowTypes, reader, options);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    private binaryReadMap2(map: GetMovePolicyResponse["workflowTypes"], reader: IBinaryReader, options: BinaryReadOptions): void {
+        let len = reader.uint32(), end = reader.pos + len, key: keyof GetMovePolicyResponse["workflowTypes"] | undefined, val: GetMovePolicyResponse["workflowTypes"][any] | undefined;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case 1:
+                    key = reader.string();
+                    break;
+                case 2:
+                    val = reader.int32();
+                    break;
+                default: throw new globalThis.Error("unknown map entry field for orcher.v1.GetMovePolicyResponse.workflow_types");
+            }
+        }
+        map[key ?? ""] = val ?? 0;
+    }
+    override internalBinaryWrite(message: GetMovePolicyResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* orcher.v1.MovePolicy policy = 1; */
+        if (message.policy !== 0)
+            writer.tag(1, WireType.Varint).int32(message.policy);
+        /* map<string, orcher.v1.MovePolicy> workflow_types = 2; */
+        for (let k of globalThis.Object.keys(message.workflowTypes))
+            writer.tag(2, WireType.LengthDelimited).fork().tag(1, WireType.LengthDelimited).string(k).tag(2, WireType.Varint).int32(message.workflowTypes[k]).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.GetMovePolicyResponse
+ */
+export const GetMovePolicyResponse = new GetMovePolicyResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SetMovePolicyRequest$Type extends MessageType<SetMovePolicyRequest> {
+    constructor() {
+        super("orcher.v1.SetMovePolicyRequest", [
+            { no: 1, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "task_queue", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "workflow_type", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "policy", kind: "enum", T: () => ["orcher.v1.MovePolicy", MovePolicy, "MOVE_POLICY_"] }
+        ]);
+    }
+    override create(value?: PartialMessage<SetMovePolicyRequest>): SetMovePolicyRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.namespace = "";
+        message.taskQueue = "";
+        message.workflowType = "";
+        message.policy = 0;
+        if (value !== undefined)
+            reflectionMergePartial<SetMovePolicyRequest>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SetMovePolicyRequest): SetMovePolicyRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string namespace */ 1:
+                    message.namespace = reader.string();
+                    break;
+                case /* string task_queue */ 2:
+                    message.taskQueue = reader.string();
+                    break;
+                case /* string workflow_type */ 3:
+                    message.workflowType = reader.string();
+                    break;
+                case /* orcher.v1.MovePolicy policy */ 4:
+                    message.policy = reader.int32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: SetMovePolicyRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string namespace = 1; */
+        if (message.namespace !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.namespace);
+        /* string task_queue = 2; */
+        if (message.taskQueue !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.taskQueue);
+        /* string workflow_type = 3; */
+        if (message.workflowType !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.workflowType);
+        /* orcher.v1.MovePolicy policy = 4; */
+        if (message.policy !== 0)
+            writer.tag(4, WireType.Varint).int32(message.policy);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.SetMovePolicyRequest
+ */
+export const SetMovePolicyRequest = new SetMovePolicyRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SetMovePolicyResponse$Type extends MessageType<SetMovePolicyResponse> {
+    constructor() {
+        super("orcher.v1.SetMovePolicyResponse", [
+            { no: 1, name: "policy", kind: "message", T: () => GetMovePolicyResponse }
+        ]);
+    }
+    override create(value?: PartialMessage<SetMovePolicyResponse>): SetMovePolicyResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        if (value !== undefined)
+            reflectionMergePartial<SetMovePolicyResponse>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SetMovePolicyResponse): SetMovePolicyResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* orcher.v1.GetMovePolicyResponse policy */ 1:
+                    message.policy = GetMovePolicyResponse.internalBinaryRead(reader, reader.uint32(), options, message.policy);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: SetMovePolicyResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* orcher.v1.GetMovePolicyResponse policy = 1; */
+        if (message.policy)
+            GetMovePolicyResponse.internalBinaryWrite(message.policy, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.SetMovePolicyResponse
+ */
+export const SetMovePolicyResponse = new SetMovePolicyResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class MoveRunsRequest$Type extends MessageType<MoveRunsRequest> {
+    constructor() {
+        super("orcher.v1.MoveRunsRequest", [
+            { no: 1, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "task_queue", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "version_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<MoveRunsRequest>): MoveRunsRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.namespace = "";
+        message.taskQueue = "";
+        message.versionId = "";
+        if (value !== undefined)
+            reflectionMergePartial<MoveRunsRequest>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: MoveRunsRequest): MoveRunsRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string namespace */ 1:
+                    message.namespace = reader.string();
+                    break;
+                case /* string task_queue */ 2:
+                    message.taskQueue = reader.string();
+                    break;
+                case /* string version_id */ 3:
+                    message.versionId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: MoveRunsRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string namespace = 1; */
+        if (message.namespace !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.namespace);
+        /* string task_queue = 2; */
+        if (message.taskQueue !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.taskQueue);
+        /* string version_id = 3; */
+        if (message.versionId !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.versionId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.MoveRunsRequest
+ */
+export const MoveRunsRequest = new MoveRunsRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class MoveRunsResponse$Type extends MessageType<MoveRunsResponse> {
+    constructor() {
+        super("orcher.v1.MoveRunsResponse", [
+            { no: 1, name: "moved", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 2, name: "changed_since_check", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<MoveRunsResponse>): MoveRunsResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.moved = 0;
+        message.changedSinceCheck = 0;
+        if (value !== undefined)
+            reflectionMergePartial<MoveRunsResponse>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: MoveRunsResponse): MoveRunsResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* uint32 moved */ 1:
+                    message.moved = reader.uint32();
+                    break;
+                case /* uint32 changed_since_check */ 2:
+                    message.changedSinceCheck = reader.uint32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: MoveRunsResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* uint32 moved = 1; */
+        if (message.moved !== 0)
+            writer.tag(1, WireType.Varint).uint32(message.moved);
+        /* uint32 changed_since_check = 2; */
+        if (message.changedSinceCheck !== 0)
+            writer.tag(2, WireType.Varint).uint32(message.changedSinceCheck);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.MoveRunsResponse
+ */
+export const MoveRunsResponse = new MoveRunsResponse$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class GetCurrentReleaseRequest$Type extends MessageType<GetCurrentReleaseRequest> {
     constructor() {
@@ -1267,5 +1775,8 @@ export const ReleaseService = new ServiceType("orcher.v1.ReleaseService", [
     { name: "GetCurrentRelease", options: {}, I: GetCurrentReleaseRequest, O: GetCurrentReleaseResponse },
     { name: "SetCurrentRelease", options: {}, I: SetCurrentReleaseRequest, O: SetCurrentReleaseResponse },
     { name: "StartReleaseCheck", options: {}, I: StartReleaseCheckRequest, O: StartReleaseCheckResponse },
-    { name: "GetReleaseCheck", options: {}, I: GetReleaseCheckRequest, O: GetReleaseCheckResponse }
+    { name: "GetReleaseCheck", options: {}, I: GetReleaseCheckRequest, O: GetReleaseCheckResponse },
+    { name: "GetMovePolicy", options: {}, I: GetMovePolicyRequest, O: GetMovePolicyResponse },
+    { name: "SetMovePolicy", options: {}, I: SetMovePolicyRequest, O: SetMovePolicyResponse },
+    { name: "MoveRuns", options: {}, I: MoveRunsRequest, O: MoveRunsResponse }
 ]);
