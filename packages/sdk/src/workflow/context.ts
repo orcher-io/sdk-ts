@@ -383,7 +383,6 @@ export class WorkflowContext {
   private readonly execution: WorkflowExecution;
 
   /** Workflow version string */
-  private readonly _version: string;
 
   /** Deterministic random helper (property access) */
   private _random: WorkflowRandom;
@@ -457,7 +456,6 @@ export class WorkflowContext {
    *
    * @param execution - Workflow execution metadata
    * @param replaying - Whether the workflow is replaying from history
-   * @param version - Workflow version string
    * @param startTimeMs - Workflow start time in milliseconds
    *
    * @internal
@@ -465,11 +463,9 @@ export class WorkflowContext {
   constructor(
     execution: WorkflowExecution,
     replaying: boolean = false,
-    version: string = '1.0.0',
     startTimeMs: number = Date.now()
   ) {
     this.execution = execution;
-    this._version = version;
     this._random = new WorkflowRandom(execution.workflowId);
     this._time = new WorkflowTime(startTimeMs);
     this.eventManager = new EventManager();
@@ -1952,21 +1948,6 @@ export class WorkflowContext {
   /** Each patch id asked in this activation, with its first answer. */
   private readonly patchAnswers = new Map<string, boolean>();
 
-  /**
-   * The workflow's version string, a metadata label only.
-   *
-   * It is a plain identifier for metrics and inventory, not a replay-safety
-   * mechanism: the engine does not gate or route replay by version. To change
-   * workflow logic safely, guard the change with `patched`, run the new code
-   * under a new workflow name (side by side) or reset the execution. Do not
-   * branch on this value.
-   *
-   * @returns Workflow version string
-   */
-  version(): string {
-    return this._version;
-  }
-
   // ============================================================================
   // Event Methods
   // ============================================================================
@@ -2666,7 +2647,6 @@ export class WorkflowContext {
     this.registerQueryHandler('run_id', () => this.runId());
     this.registerQueryHandler('is_replaying', () => this.isReplaying());
     this.registerQueryHandler('attempt', () => this.attempt());
-    this.registerQueryHandler('version', () => this.version());
     this.registerQueryHandler('namespace', () => this.namespace());
     this.registerQueryHandler('task_queue', () => this.taskQueue());
 
@@ -2678,7 +2658,6 @@ export class WorkflowContext {
       namespace: this.namespace(),
       taskQueue: this.taskQueue(),
       attempt: this.attempt(),
-      version: this.version(),
       isReplaying: this.isReplaying(),
       restartFreshCalled: this.state.restartFreshCalled,
     }));

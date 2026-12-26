@@ -28,7 +28,7 @@ describe('WorkflowContext Event Methods', () => {
       taskQueue: 'test-queue',
     };
 
-    ctx = new WorkflowContext(execution, false, '1.0.0', Date.now());
+    ctx = new WorkflowContext(execution, false, Date.now());
   });
 
   describe('waitForEvent', () => {

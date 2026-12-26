@@ -24,12 +24,15 @@ const execution = {
 };
 
 const ref = (taskName: string) =>
-  ({ taskName, handlerClass: class {}, methodName: 'run' }) as unknown as TaskReference<number, number>;
+  ({ taskName, handlerClass: class {}, methodName: 'run' }) as unknown as TaskReference<
+    number,
+    number
+  >;
 const work = ref('work');
 const refund = ref('refund');
 
 function replaying(): WorkflowContext {
-  return new WorkflowContext(execution as any, true, '1.0.0', 0);
+  return new WorkflowContext(execution as any, true, 0);
 }
 
 /** `work_0` completed (the run's second outcome); then the request came (its
@@ -80,7 +83,7 @@ describe('cancellation requests', () => {
     expect(isCancellation(await outcome(() => ctx.executeTask(work, 1)))).toBe(true);
   });
 
-  it('orders a result in the request\'s millisecond by sequence, not time', async () => {
+  it("orders a result in the request's millisecond by sequence, not time", async () => {
     const asked = (resultOrder: number, requestOrder: number) => {
       const ctx = replaying();
       ctx.injectStepResult('work_0', 1);

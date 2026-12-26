@@ -27,7 +27,7 @@ const execution = {
 
 /** Schedule the task and return the SCHEDULE_TASK command it emitted. */
 async function schedule(ref: TaskReference<any, any>, options?: TaskExecuteOptions) {
-  const ctx = new WorkflowContext(execution, false, '1.0.0', Date.now());
+  const ctx = new WorkflowContext(execution, false, Date.now());
   expect(await waiting(ctx, ctx.executeTask(ref, {}, options))).toBe(
     `Waiting for task: ${ref.taskName}`
   );

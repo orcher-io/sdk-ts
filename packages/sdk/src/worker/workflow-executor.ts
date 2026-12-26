@@ -513,7 +513,6 @@ export class WorkflowExecutor {
         taskQueue: request.metadata.taskQueue,
       },
       isReplaying || false,
-      '1.0.0', // version
       // The workflow's clock starts when the engine journaled the start. A
       // request from the engine always carries it; one built by hand (a test
       // driving the executor) may not, and starts the clock now.

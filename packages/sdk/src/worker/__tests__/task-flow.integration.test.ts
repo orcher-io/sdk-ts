@@ -60,8 +60,7 @@ describe('Task Flow Integration', () => {
           namespace: 'default',
           taskQueue: 'test-queue',
         },
-        false, // not replaying
-        '1.0.0',
+        false,
         Date.now()
       );
 
@@ -104,7 +103,6 @@ describe('Task Flow Integration', () => {
           taskQueue: 'test-queue',
         },
         false,
-        '1.0.0',
         Date.now()
       );
 
@@ -134,7 +132,6 @@ describe('Task Flow Integration', () => {
           taskQueue: 'test-queue',
         },
         false,
-        '1.0.0',
         Date.now()
       );
 
@@ -161,8 +158,7 @@ describe('Task Flow Integration', () => {
           namespace: 'default',
           taskQueue: 'test-queue',
         },
-        true, // replaying
-        '1.0.0',
+        true,
         Date.now()
       );
 
@@ -195,8 +191,7 @@ describe('Task Flow Integration', () => {
           namespace: 'default',
           taskQueue: 'test-queue',
         },
-        true, // replaying but no cached result
-        '1.0.0',
+        true,
         Date.now()
       );
 
@@ -226,7 +221,6 @@ describe('Task Flow Integration', () => {
           taskQueue: 'test-queue',
         },
         true,
-        '1.0.0',
         Date.now()
       );
 
@@ -418,7 +412,6 @@ describe('Task Flow Integration', () => {
           taskQueue: 'test-queue',
         },
         false,
-        '1.0.0',
         Date.now()
       );
 
@@ -447,8 +440,7 @@ describe('Task Flow Integration', () => {
           namespace: 'default',
           taskQueue: 'test-queue',
         },
-        true, // replaying
-        '1.0.0',
+        true,
         Date.now()
       );
 

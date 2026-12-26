@@ -32,6 +32,16 @@ A run started before this release with two or more steps in each of several
 branches at once may not replay under it, if its results came back in another
 order from the calls. Such a run was already affected by the bug above.
 
+## 0.7.0
+
+`ctx.version()` is removed, along with the built-in `version` query and the
+`version` field of the built-in `workflow_info` query. The value always read
+"1.0.0", a workflow had no way to set it, and it played no part in replay. The
+other Orcher SDKs have no such value.
+
+- To name the code release a worker runs, set the worker's `versionId`.
+- To change a workflow's code safely while runs are open, use `ctx.patched`.
+
 ## 0.6.0
 
 The TypeScript SDK now uses the names the other Orcher SDKs use. Each old name

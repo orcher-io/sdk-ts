@@ -33,7 +33,7 @@ describe('WorkflowContext', () => {
       taskQueue: 'test-queue',
     };
 
-    ctx = new WorkflowContext(execution, false, '1.0.0', Date.now());
+    ctx = new WorkflowContext(execution, false, Date.now());
   });
 
   afterEach(() => {
@@ -169,8 +169,8 @@ describe('WorkflowContext', () => {
       expect(ctx.taskQueue()).toBe('test-queue');
     });
 
-    it('should return version', () => {
-      expect(ctx.version()).toBe('1.0.0');
+    it('has no version', () => {
+      expect((ctx as any).version).toBeUndefined();
     });
 
     it('should return replaying state', () => {
@@ -417,11 +417,15 @@ describe('WorkflowContext', () => {
     });
 
     it('should throw on negative duration', async () => {
-      await expect(ctx.sleepWithId('test', Duration.fromMilliseconds(-1000))).rejects.toThrow(/non-negative duration/);
+      await expect(ctx.sleepWithId('test', Duration.fromMilliseconds(-1000))).rejects.toThrow(
+        /non-negative duration/
+      );
     });
 
     it('should throw on empty timer ID', async () => {
-      await expect(ctx.sleepWithId('', Duration.fromSeconds(1))).rejects.toThrow(/non-empty timer ID/);
+      await expect(ctx.sleepWithId('', Duration.fromSeconds(1))).rejects.toThrow(
+        /non-empty timer ID/
+      );
     });
 
     it('should skip timer if already fired during replay', async () => {
