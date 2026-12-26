@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0](https://github.com/orcher-io/sdk-ts/compare/v0.5.26...v0.6.0) (2026-12-26)
+
+
+### Features
+
+* **encryption:** let clients and workers reject unencrypted payloads ([#150](https://github.com/orcher-io/sdk-ts/issues/150)) ([4e98d58](https://github.com/orcher-io/sdk-ts/commit/4e98d58c5ef32bb21584096b708ae2cbbed310e2))
+* use the names the other SDKs use ([#153](https://github.com/orcher-io/sdk-ts/issues/153)) ([031720e](https://github.com/orcher-io/sdk-ts/commit/031720eb052e8f8c756a66b0bf99efd479e27e38))
+
+
+### Bug Fixes
+
+* **client:** take isRetryable from sdk-core, as Go and Java do ([#155](https://github.com/orcher-io/sdk-ts/issues/155)) ([cf34091](https://github.com/orcher-io/sdk-ts/commit/cf340910458e92625aa1787ff2136032f9453e6d))
+* **payload:** describe JSON that can't be read by its place alone ([#151](https://github.com/orcher-io/sdk-ts/issues/151)) ([afab85b](https://github.com/orcher-io/sdk-ts/commit/afab85b2a08c458dec98aff5bd86ba8a314f0dc8))
+
 ## [0.5.26](https://github.com/orcher-io/sdk-ts/compare/v0.5.25...v0.5.26) (2026-12-24)
 
 
