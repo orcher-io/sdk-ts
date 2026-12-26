@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.7.0](https://github.com/orcher-io/sdk-ts/compare/v0.6.0...v0.7.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **workflow:** remove the workflow version ([#160](https://github.com/orcher-io/sdk-ts/issues/160))
+
+### Features
+
+* **workflow:** remove the workflow version ([#160](https://github.com/orcher-io/sdk-ts/issues/160)) ([22fcd5e](https://github.com/orcher-io/sdk-ts/commit/22fcd5e8ae8a2978ed3bc1080ed35db7709ff6d0))
+
+
+### Bug Fixes
+
+* **workflow:** keep step ids of parallel branches on replay ([#158](https://github.com/orcher-io/sdk-ts/issues/158)) ([49a69e8](https://github.com/orcher-io/sdk-ts/commit/49a69e8a3c57eee2c0e924ff205d1c686e95ddba))
+* **workflow:** keep what an update changed on replay ([#161](https://github.com/orcher-io/sdk-ts/issues/161)) ([b95634e](https://github.com/orcher-io/sdk-ts/commit/b95634e8b0e29fa469becef90e7ef3ff724712be))
+
 ## [0.6.0](https://github.com/orcher-io/sdk-ts/compare/v0.5.26...v0.6.0) (2026-12-26)
 
 
