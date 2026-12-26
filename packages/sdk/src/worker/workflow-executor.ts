@@ -668,6 +668,9 @@ export class WorkflowExecutor {
     await context.whenSuspended();
     for (;;) {
       await context.closuresSettled();
+      // An update run again where it came changes the state before the code
+      // is handed the next outcome.
+      await context.updatesReplayed();
       const before = context.activity().progress;
       await new Promise<void>((resolve) => nextTurn(resolve));
       const now = context.activity();

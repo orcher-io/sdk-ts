@@ -1391,6 +1391,12 @@ export class Worker {
       );
     }
 
+    // The updates the engine already answered run again where each came, so
+    // the state they set is there on every replay.
+    loaded.context.setUpdateReplayer((updateType, args) =>
+      this.runUpdateHandler(updateType, args, loaded.context)
+    );
+
     await this.workflowSemaphore.acquire();
     this.stats.workflowsInProgress++;
     try {
@@ -1425,6 +1431,10 @@ export class Worker {
       if (
         held !== undefined &&
         activation.hold &&
+        // The engine records an update where it takes the answer, which is
+        // not where the code has got to: a run that answers one is replayed
+        // next, for the update to run where it came, as on every replay.
+        updates.length === 0 &&
         (result as any).suspended === true &&
         holdsOn(answer)
       ) {
@@ -1533,34 +1543,8 @@ export class Worker {
     const updateResults: HandlerUpdateResponse[] = [];
     for (const { updateId, updateType, args } of asked) {
       try {
-        const updateMeta = diGlobalRegistry.getUpdate(updateType);
-        const input =
-          args && args.length > 0
-            ? parseJson(new TextDecoder().decode(args), "an update's arguments")
-            : undefined;
-        if (!updateMeta && context?.hasUpdateHandler?.(updateType)) {
-          // Registered on the workflow's context with registerUpdateHandler.
-          const result = await context.executeUpdate(updateType, input);
-          const payload = toPayload(result);
-          updateResults.push({
-            update_id: updateId,
-            result: {
-              Completed: {
-                output: {
-                  data: Array.from(payload.data),
-                  metadata: Object.fromEntries(
-                    Object.entries(payload.metadata).map(([k, v]) => [
-                      k,
-                      Array.from(v as Uint8Array),
-                    ])
-                  ),
-                },
-              },
-            },
-          });
-          continue;
-        }
-        if (!updateMeta) {
+        const ran = await this.runUpdateHandler(updateType, args, context);
+        if (!ran.found) {
           updateResults.push({
             update_id: updateId,
             result: { Rejected: { message: `No handler registered for update '${updateType}'` } },
@@ -1568,13 +1552,8 @@ export class Worker {
           continue;
         }
 
-        // A handler takes the activation's context and the client's argument,
-        // as `@Update` documents; the argument arrives as its JSON encoding.
-        const instance = this.container.resolve(updateMeta.handlerClass);
-        const result = await instance[updateMeta.methodName](context, input);
-
         // Serialize result to Payload format for Rust bridge
-        const payload = toPayload(result);
+        const payload = toPayload(ran.result);
         const output = {
           data: Array.from(payload.data),
           metadata: Object.fromEntries(
@@ -1597,6 +1576,34 @@ export class Worker {
     }
 
     return updateResults;
+  }
+
+  /**
+   * Run the handler of the update `updateType` with its argument, as its JSON
+   * encoding: one registered with the `@Update()` decorator, or else one
+   * registered with `WorkflowContext.registerUpdateHandler`. Not found when
+   * neither is.
+   */
+  private async runUpdateHandler(
+    updateType: string,
+    args: Uint8Array | undefined,
+    context: any
+  ): Promise<{ found: false } | { found: true; result: unknown }> {
+    const updateMeta = diGlobalRegistry.getUpdate(updateType);
+    if (!updateMeta && !context?.hasUpdateHandler?.(updateType)) {
+      return { found: false };
+    }
+    const input =
+      args && args.length > 0
+        ? parseJson(new TextDecoder().decode(args), "an update's arguments")
+        : undefined;
+    if (!updateMeta) {
+      return { found: true, result: await context.executeUpdate(updateType, input) };
+    }
+    // A handler takes the activation's context and the client's argument,
+    // as `@Update` documents.
+    const instance = this.container.resolve(updateMeta.handlerClass);
+    return { found: true, result: await instance[updateMeta.methodName](context, input) };
   }
 
   /**

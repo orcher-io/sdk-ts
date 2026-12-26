@@ -122,6 +122,40 @@ export class FakeEngine {
     });
   }
 
+  /** An update sent and not yet answered, delivered with the next activation. */
+  private askedUpdate?: { updateId: string; name: string; args: unknown };
+  /** A query asked with the next activation. */
+  private askedQuery?: { queryId: string; name: string };
+
+  /** Send an update, as a client's update would: the next activation asks
+   * the worker to answer it, and `recordUpdate` journals it once answered. */
+  askUpdate(name: string, args: unknown): void {
+    this.askedUpdate = { updateId: `u-${this.journal.length}`, name, args };
+  }
+
+  /** Journal the update the last activation answered, where the engine took
+   * the answer. */
+  recordUpdate(): void {
+    const update = this.askedUpdate!;
+    this.askedUpdate = undefined;
+    this.append({
+      stepId: '',
+      what: {
+        oneofKind: 'update',
+        update: {
+          updateId: update.updateId,
+          name: update.name,
+          args: [{ data: bytes(update.args), metadata: {} }],
+        },
+      },
+    });
+  }
+
+  /** Ask a query with the next activation. */
+  askQuery(name: string): void {
+    this.askedQuery = { queryId: `q-${this.journal.length}`, name };
+  }
+
   /** The activation the kernel hands the worker for the journal as it is. */
   activation(): RunActivation {
     const startedMs = this.journal[0]!.atMs;
@@ -156,6 +190,25 @@ export class FakeEngine {
         });
       }
     }
+    if (this.askedUpdate) {
+      // Not journaled yet: it has no time, and waits for the answer.
+      const update = this.askedUpdate;
+      resolutions.push({
+        stepId: '',
+        replaying: false,
+        sequence: String(resolutions.length + 1),
+        what: {
+          oneofKind: 'update',
+          update: {
+            updateId: update.updateId,
+            name: update.name,
+            args: [{ data: bytes(update.args), metadata: {} }],
+          },
+        },
+      });
+    }
+    const queries = this.askedQuery ? [{ ...this.askedQuery, args: [] }] : [];
+    this.askedQuery = undefined;
     return {
       activationId: new Uint8Array([this.journal.length]),
       run: {
@@ -166,7 +219,7 @@ export class FakeEngine {
         namespace: 'default',
       },
       resolutions,
-      queries: [],
+      queries,
       recordedPatches: [],
       recordedSteps: [],
       continues: false,

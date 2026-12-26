@@ -1769,12 +1769,81 @@ export class WorkflowContext {
       return false;
     }
     this.releasedThrough = next;
+    const update = this.recordedUpdates.get(next);
+    if (update !== undefined) {
+      this.recordedUpdates.delete(next);
+      this.replayUpdate(update);
+    }
     const due = this.turnWaiters.filter((waiter) => waiter.order <= next!);
     this.turnWaiters = this.turnWaiters.filter((waiter) => waiter.order > next!);
     for (const waiter of due) {
       waiter.go();
     }
     return true;
+  }
+
+  /**
+   * The updates the engine already answered, by their place in the run's
+   * order. An update's handler changes the workflow's state, which a replay
+   * builds again from the start, so each runs again where it came: once the
+   * code has been handed every outcome before it, before the next.
+   */
+  private readonly recordedUpdates = new Map<
+    number,
+    { name: string; args: Uint8Array | undefined }
+  >();
+
+  /** Runs an update's handler again; set by the worker. */
+  private updateReplayer?: (name: string, args: Uint8Array | undefined) => Promise<unknown>;
+
+  /** The handlers of the updates run again, not yet settled. */
+  private readonly replayingUpdates = new Set<Promise<unknown>>();
+
+  /**
+   * Note an update the engine already answered, at `order` in the run's order
+   * of outcomes, to run again where it came; see `recordedUpdates`.
+   *
+   * @internal Used when an activation is loaded.
+   */
+  noteRecordedUpdate(order: number, name: string, args: Uint8Array | undefined): void {
+    this.recordedUpdates.set(order, { name, args });
+    this.heldOrders.add(order);
+  }
+
+  /**
+   * Have `replayer` run again the updates the engine already answered.
+   *
+   * @internal Set by the worker before the code runs.
+   */
+  setUpdateReplayer(
+    replayer: (name: string, args: Uint8Array | undefined) => Promise<unknown>
+  ): void {
+    this.updateReplayer = replayer;
+  }
+
+  /**
+   * Waits until the handlers of the updates run again have settled.
+   *
+   * @internal Used by the executor before it hands the code the next outcome.
+   */
+  async updatesReplayed(): Promise<void> {
+    while (this.replayingUpdates.size > 0) {
+      await Promise.allSettled([...this.replayingUpdates]);
+    }
+  }
+
+  private replayUpdate(update: { name: string; args: Uint8Array | undefined }): void {
+    const replayer = this.updateReplayer;
+    if (replayer === undefined) {
+      return;
+    }
+    // Its answer was given and recorded when it first ran: what it returns,
+    // or throws, now is not asked for.
+    const running = Promise.resolve()
+      .then(() => replayer(update.name, update.args))
+      .catch(() => undefined);
+    this.replayingUpdates.add(running);
+    void running.finally(() => this.replayingUpdates.delete(running));
   }
 
   /** Where the first of a buffered event of this name and the firing of the
@@ -2301,7 +2370,9 @@ export class WorkflowContext {
   /**
    * Register an update handler: a client's `update` of this name runs it with
    * the update's argument, and gets what it returns. Unlike a query, an
-   * update may change the workflow's state. A handler registered with the
+   * update may change the workflow's state: on every replay the handler runs
+   * again where the update came, so what it changed stays. Like the workflow's
+   * own code, it must do the same each time it runs. A handler registered with the
    * `@Update()` decorator takes precedence over one of the same name here.
    *
    * @param name - Update name

@@ -78,7 +78,7 @@ describe('@Update handlers', () => {
         },
         {
           stepId: '',
-          at,
+          // Waiting for this activation's answer: sdk-core gives it no time.
           replaying: false,
           sequence: '0',
           what: {
