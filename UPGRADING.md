@@ -13,7 +13,7 @@ what to use in place of anything deprecated.
 - It is removed only in a major release. Before 1.0 that means a release that
   says so here; nothing deprecated is removed in 0.x without one.
 
-## 0.6.1
+### Parallel branches
 
 Branches that run at the same time (`Promise.all`, `Promise.race`, calls
 started and awaited later) now keep the same step ids on every replay, however
