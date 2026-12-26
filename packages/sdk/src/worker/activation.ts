@@ -360,6 +360,13 @@ function loadResolutions(context: WorkflowContext, resolutions: Resolution[]): A
         }
         break;
       case 'update':
+        if (resolution.at) {
+          // Recorded in history: the engine answered it already. It runs
+          // again where it came, so the state it set is there.
+          context.noteRecordedUpdate(order, what.update.name, what.update.args[0]?.data);
+          break;
+        }
+        // Not yet in history: it waits for this activation's answer.
         updates.push({
           updateId: what.update.updateId,
           updateType: what.update.name,
