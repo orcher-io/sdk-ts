@@ -295,6 +295,24 @@ export class FakeEngine {
     }
   }
 
+  /** Journal the tasks the commands schedule, without finishing them:
+   * `finish` journals each one's result, in whatever order a test picks. */
+  schedule(commands: Command[]): void {
+    for (const command of commands) {
+      if (command.satisfied) continue;
+      this.sent.push(command);
+      if (command.what.oneofKind === 'runTask') this.append();
+    }
+  }
+
+  /** Journal the result of the task `stepId`: its own step id. */
+  finish(stepId: string): void {
+    this.append({
+      stepId,
+      what: { oneofKind: 'step', step: { outcome: completed(bytes(stepId)) } },
+    });
+  }
+
   private applyChild(id: string): void {
     const ids = { childWorkflowId: id, childRunId: `run-${id}` };
     this.append({ stepId: '', what: { oneofKind: 'childStarted', childStarted: ids } });

@@ -13,6 +13,25 @@ what to use in place of anything deprecated.
 - It is removed only in a major release. Before 1.0 that means a release that
   says so here; nothing deprecated is removed in 0.x without one.
 
+## 0.6.1
+
+Branches that run at the same time (`Promise.all`, `Promise.race`, calls
+started and awaited later) now keep the same step ids on every replay, however
+their results come back. Before, branches whose results were already in the
+history went on in the order they were called in, not the order their results
+came back in, so a replay could reach their next steps in another order than
+the first run did. A step was then handed the result of another branch's step,
+and the run could complete with the wrong inputs: with a few hundred branches
+of two steps each, some were done twice and others not at all.
+
+The worker now hands the workflow the history's results one at a time, in the
+order the engine recorded them, and lets the code run as far as it can before
+handing it the next, as the Go and Java SDKs do. Nothing changes in your code.
+
+A run started before this release with two or more steps in each of several
+branches at once may not replay under it, if its results came back in another
+order from the calls. Such a run was already affected by the bug above.
+
 ## 0.6.0
 
 The TypeScript SDK now uses the names the other Orcher SDKs use. Each old name

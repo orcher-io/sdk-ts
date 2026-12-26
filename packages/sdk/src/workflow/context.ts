@@ -676,12 +676,17 @@ export class WorkflowContext {
     // pendingTaskResults is checked regardless of the replaying flag, because
     // results can be injected during execution as well as on replay.
     if (this.state.pendingTaskResults.has(taskId)) {
-      this.observe(taskId);
-      const cached = this.state.pendingTaskResults.get(taskId);
-      // A terminal task failure from the engine arrives as a sentinel value. Decode it
-      // and throw a catchable error instead of returning it as a success value.
-      throwIfTaskFailed(taskName, cached, 'Task failed');
-      return { answered: Promise.resolve(cached as O) };
+      const receive = (): O => {
+        this.observe(taskId);
+        const cached = this.state.pendingTaskResults.get(taskId);
+        // A terminal task failure from the engine arrives as a sentinel value. Decode it
+        // and throw a catchable error instead of returning it as a success value.
+        throwIfTaskFailed(taskName, cached, 'Task failed');
+        return cached as O;
+      };
+      // Received in its turn: see `releasedThrough`.
+      const turn = this.turn(this.resolvedOrder.get(taskId));
+      return { answered: turn ? turn.then(receive) : Promise.resolve(receive()) };
     }
 
     // No result yet: schedule the task. Tasks never run inline in a workflow,
@@ -837,7 +842,8 @@ export class WorkflowContext {
       });
     };
     if (this.state.pendingTaskResults.has(taskId)) {
-      return opened();
+      const turn = this.turn(this.resolvedOrder.get(taskId));
+      return turn ? turn.then(opened) : opened();
     }
 
     // No journaled result: schedule the session creation task.
@@ -1078,8 +1084,13 @@ export class WorkflowContext {
     this.reachStep(timerId, 'timer', { durationMs });
     this.cancellationFor(`timer:${timerId}`);
     if (this.state.pendingTaskResults.has(`timer:${timerId}`)) {
+      // The timer has already fired: the code is told in its turn.
+      const turn = this.turn(this.resolvedOrder.get(`timer:${timerId}`));
+      if (turn) {
+        return turn.then(() => this.observe(`timer:${timerId}`));
+      }
       this.observe(`timer:${timerId}`);
-      return; // The timer has already fired
+      return;
     }
     const command: StartTimerCommand = {
       type: WorkflowCommandType.START_TIMER,
@@ -1240,6 +1251,10 @@ export class WorkflowContext {
     const cacheKey = `child:${workflowId}`;
     this.cancellationFor(cacheKey);
     if (this.state.pendingTaskResults.has(cacheKey)) {
+      const turn = this.turn(this.resolvedOrder.get(cacheKey));
+      if (turn) {
+        return turn.then(() => this.resolveChildWorkflowResult<T>(workflowType, workflowId) as T);
+      }
       this.observe(cacheKey);
       const cached = this.state.pendingTaskResults.get(cacheKey);
       if (cached && typeof cached === 'object' && (cached as any).__orcher_child_failed__) {
@@ -1650,6 +1665,7 @@ export class WorkflowContext {
    */
   noteOutcome(order: number, seenBefore: boolean): void {
     this.newestOutcome = Math.max(this.newestOutcome, order);
+    this.heldOrders.add(order);
     if (seenBefore) {
       this.anyOutcomeSeenBefore = true;
     } else if (this.firstNewOutcome === undefined || order < this.firstNewOutcome) {
@@ -1682,6 +1698,107 @@ export class WorkflowContext {
 
   /** The latest place of an outcome the code has received so far. */
   private receivedThrough = 0;
+
+  /**
+   * How far the code has been handed the outcomes the run holds, as a place
+   * in the order the run observes them; unset while nothing steps the code,
+   * when every outcome is there at once.
+   *
+   * Stepped, the code is handed one outcome at a time, in that order, and
+   * runs as far as it can before it is handed the next, on the first run and
+   * on every replay alike. Steps are numbered in the order the code reaches
+   * them, so this keeps their numbers: without it, branches whose results are
+   * already in the journal would go on in the order they were called in, not
+   * the order their results came back in, and reach their next steps in
+   * another order than on the first run.
+   */
+  private releasedThrough: number | undefined;
+
+  /** The places of the outcomes the run holds, handed to the code or not. */
+  private readonly heldOrders = new Set<number>();
+
+  /** Calls waiting for their turn to be handed their outcome. */
+  private turnWaiters: Array<{ order: number; go: () => void }> = [];
+
+  /** Whether the code has been handed the outcome at `order`; one with no
+   * place is always there. */
+  private handed(order: number | undefined): boolean {
+    return (
+      this.releasedThrough === undefined || order === undefined || order <= this.releasedThrough
+    );
+  }
+
+  /**
+   * Resolves once the code is handed the outcome at `order`, for a call
+   * whose outcome the journal holds to go on in its turn, not before the
+   * calls whose outcomes came first; undefined when it has been handed it.
+   */
+  private turn(order: number | undefined): Promise<void> | undefined {
+    if (this.handed(order)) {
+      return undefined;
+    }
+    this.progress += 1;
+    this.suspendedSignal();
+    return new Promise<void>((go) => this.turnWaiters.push({ order: order!, go }));
+  }
+
+  /**
+   * From now on, hand the code the outcomes the run holds one at a time; see
+   * `releasedThrough`.
+   *
+   * @internal Used by the executor before the code runs.
+   */
+  stepOutcomes(): void {
+    this.releasedThrough ??= 0;
+  }
+
+  /**
+   * Hand the code the next outcome the run holds that it has not been handed
+   * yet, once it can go no further: the call waiting for it goes on. False
+   * once it has been handed them all.
+   *
+   * @internal Used by the executor.
+   */
+  handNext(): boolean {
+    if (this.releasedThrough === undefined) {
+      return false;
+    }
+    let next: number | undefined;
+    for (const order of this.heldOrders) {
+      if (order > this.releasedThrough && (next === undefined || order < next)) {
+        next = order;
+      }
+    }
+    if (next === undefined) {
+      return false;
+    }
+    this.releasedThrough = next;
+    const due = this.turnWaiters.filter((waiter) => waiter.order <= next!);
+    this.turnWaiters = this.turnWaiters.filter((waiter) => waiter.order > next!);
+    for (const waiter of due) {
+      waiter.go();
+    }
+    return true;
+  }
+
+  /** Where the first of a buffered event of this name and the firing of the
+   * timer `timerId` comes in the run's order, when the journal holds either. */
+  private firstOf(eventName: string, timerId?: string): number | undefined {
+    const orders: number[] = [];
+    if (this.eventManager.getBuffer().has(eventName)) {
+      const order = this.bufferedEventOrders.get(eventName)?.[0];
+      if (order !== undefined) {
+        orders.push(order);
+      }
+    }
+    if (timerId !== undefined && this.state.pendingTaskResults.has(`timer:${timerId}`)) {
+      const order = this.resolvedOrder.get(`timer:${timerId}`);
+      if (order !== undefined) {
+        orders.push(order);
+      }
+    }
+    return orders.length > 0 ? Math.min(...orders) : undefined;
+  }
 
   /**
    * Get the current attempt number
@@ -1885,7 +2002,14 @@ export class WorkflowContext {
       this.bufferedEventOrders.get(eventName)?.[0]
     );
 
-    // If event is already buffered (replay path), return it immediately.
+    // If event is already buffered (replay path), return it in its turn.
+    if (this.eventManager.getBuffer().has(eventName)) {
+      const turn = this.turn(this.firstOf(eventName));
+      if (turn) {
+        await turn;
+      }
+    }
+    // Another wait may have taken it meanwhile.
     if (this.eventManager.getBuffer().has(eventName)) {
       return this.takeBufferedEvent(eventName) as T;
     }
@@ -1912,8 +2036,15 @@ export class WorkflowContext {
       return this.suspend(reason, [`event:${eventName}`]);
     }
     // Held: a later continuation brings the event.
-    while (!this.eventManager.getBuffer().has(eventName)) {
-      await this.park(reason, [`event:${eventName}`]);
+    for (;;) {
+      while (!this.eventManager.getBuffer().has(eventName)) {
+        await this.park(reason, [`event:${eventName}`]);
+      }
+      await this.turn(this.firstOf(eventName));
+      // Another wait may have taken it meanwhile.
+      if (this.eventManager.getBuffer().has(eventName)) {
+        break;
+      }
     }
     return this.takeBufferedEvent(eventName) as T;
   }
@@ -1988,12 +2119,11 @@ export class WorkflowContext {
     this.reachStep(timerId, 'timer', { durationMs: timeoutMs });
     // Which of the event and the deadline the journal shows first, once
     // either has come.
-    const decide = (): { value: T | null } | undefined => {
-      const fired = this.state.pendingTaskResults.get(`timer:${timerId}`);
+    // This wait's result is the event or the deadline, whichever the journal
+    // recorded first; if neither came before a cancellation request, the request
+    // is delivered here.
+    const cancellation = (): void => {
       const timerFired = this.state.pendingTaskResults.has(`timer:${timerId}`);
-      // This wait's result is the event or the deadline, whichever the journal
-      // recorded first; if neither came before a cancellation request, the request
-      // is delivered here.
       {
         const received: Array<number | undefined> = [];
         if (this.eventManager.getBuffer().has(eventName)) {
@@ -2008,6 +2138,16 @@ export class WorkflowContext {
           known.length > 0 && known.length === received.length ? Math.min(...known) : undefined
         );
       }
+    };
+    const decide = (): { value: T | null } | undefined => {
+      cancellation();
+      // The event or the deadline is this wait's once the code is handed the
+      // first of them.
+      if (!this.handed(this.firstOf(eventName, timerId))) {
+        return undefined;
+      }
+      const fired = this.state.pendingTaskResults.get(`timer:${timerId}`);
+      const timerFired = this.state.pendingTaskResults.has(`timer:${timerId}`);
       // A fired-timer marker without a position is treated as later than any
       // event, so a buffered event still wins.
       const firedAt =
@@ -2030,6 +2170,14 @@ export class WorkflowContext {
       }
       return undefined;
     };
+    cancellation();
+    for (;;) {
+      const turn = this.turn(this.firstOf(eventName, timerId));
+      if (!turn) {
+        break;
+      }
+      await turn;
+    }
     const now = decide();
     if (now) {
       return now.value;
@@ -2064,6 +2212,7 @@ export class WorkflowContext {
     // Held: a later continuation brings the event or the deadline.
     for (;;) {
       await this.park(reason, [`event:${eventName}`, timerId]);
+      await this.turn(this.firstOf(eventName, timerId));
       const later = decide();
       if (later) {
         return later.value;
@@ -2106,6 +2255,9 @@ export class WorkflowContext {
     const orders = this.bufferedEventOrders.get(eventName) ?? [];
     orders.push(order);
     this.bufferedEventOrders.set(eventName, orders);
+    if (order !== undefined) {
+      this.heldOrders.add(order);
+    }
   }
 
   /** Journal positions of buffered events, kept in step with the buffer. */
@@ -2404,6 +2556,8 @@ export class WorkflowContext {
       while (!this.state.pendingTaskResults.has(key)) {
         await this.park(reason, pendingOperations);
       }
+      // Received in its turn: see `releasedThrough`.
+      await this.turn(this.resolvedOrder.get(key));
       return receive();
     })();
   }
@@ -2623,6 +2777,7 @@ export class WorkflowContext {
       // held run's continuation adds to what its earlier activations held.
       if (Number.isFinite(order) && !this.resolvedOrder.has(key)) {
         this.resolvedOrder.set(key, order);
+        this.heldOrders.add(order);
       }
     }
   }
