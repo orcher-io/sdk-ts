@@ -13,6 +13,13 @@ what to use in place of anything deprecated.
 - It is removed only in a major release. Before 1.0 that means a release that
   says so here; nothing deprecated is removed in 0.x without one.
 
+## Unreleased
+
+`SessionOptions.maxConcurrentTasks` and `SessionOptions.heartbeatInterval` are
+removed. Nothing ever read them: a worker's sessions share one session queue,
+so a per-session limit can't be kept, and sessions send no heartbeats. Remove
+them where you pass them.
+
 ## 0.7.0
 
 `ctx.version()` is removed, along with the built-in `version` query and the
