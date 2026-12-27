@@ -811,8 +811,6 @@ export class WorkflowContext {
     const opts = {
       creationTimeout: options?.creationTimeout ?? 30_000,
       executionTimeout: options?.executionTimeout ?? 600_000,
-      maxConcurrentTasks: options?.maxConcurrentTasks ?? 1,
-      heartbeatInterval: options?.heartbeatInterval ?? 5_000,
     };
 
     // One number on every path, cached or not, like every other step.
@@ -847,8 +845,6 @@ export class WorkflowContext {
       session_id: sessionId,
       creation_timeout_ms: opts.creationTimeout,
       execution_timeout_ms: opts.executionTimeout,
-      max_concurrent_tasks: opts.maxConcurrentTasks,
-      heartbeat_interval_ms: opts.heartbeatInterval,
     };
 
     const command: ScheduleTaskCommand = {

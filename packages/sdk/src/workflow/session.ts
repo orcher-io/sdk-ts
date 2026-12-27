@@ -40,10 +40,6 @@ export interface SessionOptions {
   creationTimeout?: number;
   /** Total session lifetime (ms). Default: 600000. */
   executionTimeout?: number;
-  /** Maximum concurrent tasks within the session. Default: 1. */
-  maxConcurrentTasks?: number;
-  /** Heartbeat interval (ms) for session liveness detection. Default: 5000. */
-  heartbeatInterval?: number;
 }
 
 /** Session lifecycle state. */
@@ -66,8 +62,6 @@ export interface CreateSessionInput {
   session_id: string;
   creation_timeout_ms: number;
   execution_timeout_ms: number;
-  max_concurrent_tasks: number;
-  heartbeat_interval_ms: number;
 }
 
 /** Input payload for the __orcher_complete_session internal task. */
