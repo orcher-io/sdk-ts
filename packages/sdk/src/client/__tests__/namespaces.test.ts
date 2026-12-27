@@ -62,7 +62,7 @@ describe('namespace calls', () => {
     });
     expect(sent()).toMatchObject({
       oneofKind: 'createNamespace',
-      createNamespace: { name: 'orders', retentionPeriodDays: 7, description: 'd' },
+      createNamespace: { name: 'orders', retentionDays: 7, description: 'd' },
     });
   });
 
@@ -96,15 +96,30 @@ describe('namespace calls', () => {
 
     expect(sent(0)).toMatchObject({
       oneofKind: 'updateNamespace',
-      updateNamespace: { name: 'orders', description: 'new', retentionPeriodDays: 0 },
+      updateNamespace: { name: 'orders', description: 'new' },
     });
+    expect((sent(0) as any).updateNamespace.retentionDays).toBeUndefined();
     expect(sent(1)).toMatchObject({ oneofKind: 'deprecateNamespace' });
     expect(sent(2)).toMatchObject({ oneofKind: 'deleteNamespace' });
   });
 
-  it('refuses a retention that is not positive', async () => {
+  it('follows the engine retention period with 0', async () => {
+    mockCall
+      .mockResolvedValueOnce(answer({ oneofKind: 'namespace', namespace: orders() }))
+      .mockResolvedValueOnce(answer({ oneofKind: 'namespace', namespace: orders() }));
     const client = await connectedClient();
-    await expect(client.updateNamespace('orders', { retentionDays: 0 })).rejects.toThrow(
+
+    await client.createNamespace('orders');
+    await client.updateNamespace('orders', { retentionDays: 0 });
+
+    expect((sent(0) as any).createNamespace.retentionDays).toBeUndefined();
+    expect((sent(1) as any).updateNamespace.retentionDays).toBe(0);
+  });
+
+  it('refuses a negative retention', async () => {
+    const client = await connectedClient();
+    await expect(client.createNamespace('orders', -1)).rejects.toThrow('retentionDays');
+    await expect(client.updateNamespace('orders', { retentionDays: -1 })).rejects.toThrow(
       'retentionDays'
     );
   });

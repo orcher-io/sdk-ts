@@ -222,5 +222,6 @@ export interface CreateNamespaceOptions {
 export interface UpdateNamespaceOptions {
   description?: string;
   ownerEmail?: string;
+  /** Days a finished workflow's history is kept; 0 follows the engine's period. */
   retentionDays?: number;
 }
