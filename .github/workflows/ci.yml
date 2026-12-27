@@ -36,22 +36,49 @@ env:
   HUSKY: '0'
 
 jobs:
+  # Whether the Mac jobs below run. GitHub runs few Mac jobs at a time, so a
+  # pull request waits for one only when it changes how the native binding is
+  # built or loaded. A release pull request always does, and so does a run
+  # started by hand, which is how a release branch gets its CI.
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      mac: ${{ steps.scope.outputs.mac }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: |
+          if [ -n "$BASE" ] && [[ $HEAD_BRANCH != release-please--* ]] && git diff --quiet "$BASE...HEAD" -- \
+            packages/sdk/native packages/sdk/npm packages/sdk/scripts \
+            packages/sdk/package.json packages/sdk/src/core/native.ts \
+            .github/workflows/ci.yml; then
+            echo "mac=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "mac=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Node 22 and 24 are the supported LTS lines. The smoke test at the end
+  # installs the platform package for the machine it runs on: Linux x64 here,
+  # macOS arm64 in the Mac jobs.
   test:
-    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    name: test (ubuntu-latest, node ${{ matrix.node }})
     strategy:
       fail-fast: false
       matrix:
-        # Linux x64 and macOS arm64: the smoke test at the end installs the
-        # platform package for the machine it runs on, so each runner proves
-        # a different one. Node 22 and 24 are the supported LTS lines.
-        os: [ubuntu-latest, macos-latest]
         node: [22, 24]
-    runs-on: ${{ matrix.os }}
-    steps:
+    runs-on: ubuntu-latest
+    env:
+      NODE_VERSION: ${{ matrix.node }}
+    steps: &test-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ matrix.node }}
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - name: Install Rust
         run: |
@@ -93,3 +120,25 @@ jobs:
       # workflow in memory.
       - name: Pack, install and import
         run: npm run smoke-test --workspace packages/sdk
+
+  # The same steps on macOS arm64. Main's rules require both checks by name, and
+  # a skipped job counts as passed there, but a skipped matrix would never
+  # report these names: hence two jobs. They are skipped only when the scope
+  # job says so, not when it fails.
+  test-mac-oldest:
+    name: test (macos-latest, node 22)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.mac != 'false' }}
+    runs-on: macos-latest
+    env:
+      NODE_VERSION: "22"
+    steps: *test-steps
+
+  test-mac-newest:
+    name: test (macos-latest, node 24)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.mac != 'false' }}
+    runs-on: macos-latest
+    env:
+      NODE_VERSION: "24"
+    steps: *test-steps
