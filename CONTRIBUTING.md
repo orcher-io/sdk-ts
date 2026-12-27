@@ -30,10 +30,11 @@ npm test --workspace packages/sdk
 npm run smoke-test --workspace packages/sdk     # pack, install into a new project, import
 ```
 
-These are the steps CI runs on every pull request, on Linux and macOS. The unit
-tests run in memory and need no engine. The smoke test packs `@orcher/sdk`
-and the platform package for your machine, installs both tarballs into a
-fresh project and imports `@orcher/sdk` and `@orcher/sdk/testing` from
+These are the steps CI runs on every pull request, on Linux. It runs them on
+macOS too for a release, and for a change to how the native binding is built or
+loaded. The unit tests run in memory and need no engine. The smoke test packs
+`@orcher/sdk` and the platform package for your machine, installs both tarballs
+into a fresh project and imports `@orcher/sdk` and `@orcher/sdk/testing` from
 TypeScript, CommonJS and ESM.
 
 A binding built in the checkout (`packages/sdk/dist/native/orcher_core.node`)
