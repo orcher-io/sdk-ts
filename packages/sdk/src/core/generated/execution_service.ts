@@ -153,6 +153,17 @@ export interface PollWorkflowExecutionRequest {
      * @generated from protobuf field: bool candidate_activations = 15
      */
     candidateActivations: boolean;
+    /**
+     * This worker reads an activation's journal in parts: when the whole
+     * journal would not fit in the poll response, it is sent the first part
+     * and journal_end_entry_id, and reads the rest with ReadActivationJournal
+     * before it replays. False, the default and every worker from before it:
+     * a run whose whole journal does not fit is failed with PayloadTooLarge,
+     * as before.
+     *
+     * @generated from protobuf field: bool reads_journal_parts = 16
+     */
+    readsJournalParts: boolean;
 }
 /**
  * HeldRuns lists the runs a worker holds live.
@@ -375,6 +386,26 @@ export interface PollWorkflowExecutionResponse {
      * @generated from protobuf field: string candidate_from = 23
      */
     candidateFrom: string;
+    /**
+     * Set when `journal` is only the first part of the journal this activation
+     * is built on: the last entry of that journal. The worker reads the
+     * entries after the last one `journal` carries, up to and including this
+     * one, with ReadActivationJournal, and joins them before it replays; it
+     * releases the activation if it cannot: the joined entry ids must rise
+     * one by one, with no gap, and end exactly at this one. Sent only to a poll
+     * that set reads_journal_parts. 0: `journal` is all of it, as before this
+     * field.
+     *
+     * The parts continue whatever `journal` is: the whole journal, or only the
+     * entries after history_after_entry_id for a run the worker keeps. `journal`
+     * may be empty when its first entry alone does not fit; the worker then
+     * reads from history_after_entry_id (0 for a whole journal). A single entry
+     * larger than the server's message limit is never split: the run fails
+     * with PayloadTooLarge, as before.
+     *
+     * @generated from protobuf field: int64 journal_end_entry_id = 24
+     */
+    journalEndEntryId: string;
 }
 /**
  * CompleteWorkflowExecutionRequest completes a workflow execution step.
@@ -1790,6 +1821,125 @@ export interface AppendRunStreamResponse {
     cancelRequested: boolean;
 }
 /**
+ * ReadActivationJournalRequest names an activation, as a checkpoint does,
+ * and the part of its journal to read.
+ *
+ * @generated from protobuf message orcher.v1.ReadActivationJournalRequest
+ */
+export interface ReadActivationJournalRequest {
+    /**
+     * Namespace of the activation.
+     *
+     * @generated from protobuf field: string namespace = 1
+     */
+    namespace: string;
+    /**
+     * Identity of the service, as it sends it on its polls and completions.
+     *
+     * @generated from protobuf field: string identity = 2
+     */
+    identity: string;
+    /**
+     * The process holding the activation, as it sends worker_instance_id on
+     * its polls.
+     *
+     * @generated from protobuf field: string worker_instance_id = 3
+     */
+    workerInstanceId: string;
+    /**
+     * Workflow execution identifiers, as the poll response carried them.
+     *
+     * @generated from protobuf field: string workflow_id = 4
+     */
+    workflowId: string;
+    /**
+     * @generated from protobuf field: string execution_id = 5
+     */
+    executionId: string;
+    /**
+     * The stream_entry_id the poll response carried, sent back unchanged: it
+     * names the activation.
+     *
+     * @generated from protobuf field: string stream_entry_id = 6
+     */
+    streamEntryId: string;
+    /**
+     * Read the entries after this one: the last entry the worker already has.
+     *
+     * @generated from protobuf field: int64 after_entry_id = 7
+     */
+    afterEntryId: string;
+    /**
+     * The most bytes of entries to answer with. The server answers at least
+     * one entry, and caps this at its own message limit. 0: the server's own
+     * page size.
+     *
+     * @generated from protobuf field: uint64 max_bytes = 8
+     */
+    maxBytes: string;
+}
+/**
+ * ReadActivationJournalResponse is one part of an activation's journal.
+ *
+ * @generated from protobuf message orcher.v1.ReadActivationJournalResponse
+ */
+export interface ReadActivationJournalResponse {
+    /**
+     * The entries after after_entry_id, in order, none past the activation's
+     * journal_end_entry_id.
+     *
+     * @generated from protobuf field: repeated orcher.v1.JournalEntry entries = 1
+     */
+    entries: JournalEntry[];
+    /**
+     * True when the last of `entries` is the activation's journal_end_entry_id:
+     * the journal is whole.
+     *
+     * @generated from protobuf field: bool complete = 2
+     */
+    complete: boolean;
+    /**
+     * How long the claim now lasts, as a checkpoint renews it.
+     *
+     * @generated from protobuf field: google.protobuf.Duration claim_term = 3
+     */
+    claimTerm?: Duration;
+}
+/**
+ * CheckRunsRequest names the runs to check, by execution id (run id).
+ *
+ * @generated from protobuf message orcher.v1.CheckRunsRequest
+ */
+export interface CheckRunsRequest {
+    /**
+     * The namespace the runs are in; empty for "default".
+     *
+     * @generated from protobuf field: string namespace = 1
+     */
+    namespace: string;
+    /**
+     * The runs' execution ids, at most 1,000; more is refused with
+     * INVALID_ARGUMENT.
+     *
+     * @generated from protobuf field: repeated string execution_ids = 2
+     */
+    executionIds: string[];
+}
+/**
+ * CheckRunsResponse names the runs, of those asked about, that are not open.
+ *
+ * @generated from protobuf message orcher.v1.CheckRunsResponse
+ */
+export interface CheckRunsResponse {
+    /**
+     * Execution ids from the request whose run is not open: closed, missing,
+     * or out of the caller's reach. Every other one asked about is open.
+     *
+     * @generated from protobuf field: repeated string closed_execution_ids = 1
+     */
+    closedExecutionIds: string[];
+}
+/**
  * QueryResultType indicates the type of query result.
  *
  * @generated from protobuf enum orcher.v1.QueryResultType
@@ -1846,7 +1996,8 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
             { no: 12, name: "verify_activations", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 13, name: "only_held_runs", kind: "message", T: () => HeldRuns },
             { no: 14, name: "renews_claims", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
-            { no: 15, name: "candidate_activations", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+            { no: 15, name: "candidate_activations", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 16, name: "reads_journal_parts", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     override create(value?: PartialMessage<PollWorkflowExecutionRequest>): PollWorkflowExecutionRequest {
@@ -1861,6 +2012,7 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
         message.verifyActivations = false;
         message.renewsClaims = false;
         message.candidateActivations = false;
+        message.readsJournalParts = false;
         if (value !== undefined)
             reflectionMergePartial<PollWorkflowExecutionRequest>(this, message, value!);
         return message;
@@ -1909,6 +2061,9 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
                     break;
                 case /* bool candidate_activations */ 15:
                     message.candidateActivations = reader.bool();
+                    break;
+                case /* bool reads_journal_parts */ 16:
+                    message.readsJournalParts = reader.bool();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1962,6 +2117,9 @@ class PollWorkflowExecutionRequest$Type extends MessageType<PollWorkflowExecutio
         /* bool candidate_activations = 15; */
         if (message.candidateActivations !== false)
             writer.tag(15, WireType.Varint).bool(message.candidateActivations);
+        /* bool reads_journal_parts = 16; */
+        if (message.readsJournalParts !== false)
+            writer.tag(16, WireType.Varint).bool(message.readsJournalParts);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2053,7 +2211,8 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
             { no: 20, name: "claim_term", kind: "message", T: () => Duration },
             { no: 21, name: "checkpoint_commands_accepted", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 22, name: "verify_token", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 23, name: "candidate_from", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 23, name: "candidate_from", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 24, name: "journal_end_entry_id", kind: "scalar", T: 3 /*ScalarType.INT64*/ }
         ]);
     }
     override create(value?: PartialMessage<PollWorkflowExecutionResponse>): PollWorkflowExecutionResponse {
@@ -2078,6 +2237,7 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
         message.checkpointCommandsAccepted = false;
         message.verifyToken = "";
         message.candidateFrom = "";
+        message.journalEndEntryId = "0";
         if (value !== undefined)
             reflectionMergePartial<PollWorkflowExecutionResponse>(this, message, value!);
         return message;
@@ -2155,6 +2315,9 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
                     break;
                 case /* string candidate_from */ 23:
                     message.candidateFrom = reader.string();
+                    break;
+                case /* int64 journal_end_entry_id */ 24:
+                    message.journalEndEntryId = reader.int64().toString();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2237,6 +2400,9 @@ class PollWorkflowExecutionResponse$Type extends MessageType<PollWorkflowExecuti
         /* string candidate_from = 23; */
         if (message.candidateFrom !== "")
             writer.tag(23, WireType.LengthDelimited).string(message.candidateFrom);
+        /* int64 journal_end_entry_id = 24; */
+        if (message.journalEndEntryId !== "0")
+            writer.tag(24, WireType.Varint).int64(message.journalEndEntryId);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -5271,6 +5437,273 @@ class AppendRunStreamResponse$Type extends MessageType<AppendRunStreamResponse> 
  * @generated MessageType for protobuf message orcher.v1.AppendRunStreamResponse
  */
 export const AppendRunStreamResponse = new AppendRunStreamResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ReadActivationJournalRequest$Type extends MessageType<ReadActivationJournalRequest> {
+    constructor() {
+        super("orcher.v1.ReadActivationJournalRequest", [
+            { no: 1, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "worker_instance_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "workflow_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "stream_entry_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 7, name: "after_entry_id", kind: "scalar", T: 3 /*ScalarType.INT64*/ },
+            { no: 8, name: "max_bytes", kind: "scalar", T: 4 /*ScalarType.UINT64*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<ReadActivationJournalRequest>): ReadActivationJournalRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.namespace = "";
+        message.identity = "";
+        message.workerInstanceId = "";
+        message.workflowId = "";
+        message.executionId = "";
+        message.streamEntryId = "";
+        message.afterEntryId = "0";
+        message.maxBytes = "0";
+        if (value !== undefined)
+            reflectionMergePartial<ReadActivationJournalRequest>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ReadActivationJournalRequest): ReadActivationJournalRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string namespace */ 1:
+                    message.namespace = reader.string();
+                    break;
+                case /* string identity */ 2:
+                    message.identity = reader.string();
+                    break;
+                case /* string worker_instance_id */ 3:
+                    message.workerInstanceId = reader.string();
+                    break;
+                case /* string workflow_id */ 4:
+                    message.workflowId = reader.string();
+                    break;
+                case /* string execution_id */ 5:
+                    message.executionId = reader.string();
+                    break;
+                case /* string stream_entry_id */ 6:
+                    message.streamEntryId = reader.string();
+                    break;
+                case /* int64 after_entry_id */ 7:
+                    message.afterEntryId = reader.int64().toString();
+                    break;
+                case /* uint64 max_bytes */ 8:
+                    message.maxBytes = reader.uint64().toString();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ReadActivationJournalRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string namespace = 1; */
+        if (message.namespace !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.namespace);
+        /* string identity = 2; */
+        if (message.identity !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.identity);
+        /* string worker_instance_id = 3; */
+        if (message.workerInstanceId !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.workerInstanceId);
+        /* string workflow_id = 4; */
+        if (message.workflowId !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.workflowId);
+        /* string execution_id = 5; */
+        if (message.executionId !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.executionId);
+        /* string stream_entry_id = 6; */
+        if (message.streamEntryId !== "")
+            writer.tag(6, WireType.LengthDelimited).string(message.streamEntryId);
+        /* int64 after_entry_id = 7; */
+        if (message.afterEntryId !== "0")
+            writer.tag(7, WireType.Varint).int64(message.afterEntryId);
+        /* uint64 max_bytes = 8; */
+        if (message.maxBytes !== "0")
+            writer.tag(8, WireType.Varint).uint64(message.maxBytes);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.ReadActivationJournalRequest
+ */
+export const ReadActivationJournalRequest = new ReadActivationJournalRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ReadActivationJournalResponse$Type extends MessageType<ReadActivationJournalResponse> {
+    constructor() {
+        super("orcher.v1.ReadActivationJournalResponse", [
+            { no: 1, name: "entries", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => JournalEntry },
+            { no: 2, name: "complete", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 3, name: "claim_term", kind: "message", T: () => Duration }
+        ]);
+    }
+    override create(value?: PartialMessage<ReadActivationJournalResponse>): ReadActivationJournalResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.entries = [];
+        message.complete = false;
+        if (value !== undefined)
+            reflectionMergePartial<ReadActivationJournalResponse>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ReadActivationJournalResponse): ReadActivationJournalResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated orcher.v1.JournalEntry entries */ 1:
+                    message.entries.push(JournalEntry.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* bool complete */ 2:
+                    message.complete = reader.bool();
+                    break;
+                case /* google.protobuf.Duration claim_term */ 3:
+                    message.claimTerm = Duration.internalBinaryRead(reader, reader.uint32(), options, message.claimTerm);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ReadActivationJournalResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated orcher.v1.JournalEntry entries = 1; */
+        for (let i = 0; i < message.entries.length; i++)
+            JournalEntry.internalBinaryWrite(message.entries[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* bool complete = 2; */
+        if (message.complete !== false)
+            writer.tag(2, WireType.Varint).bool(message.complete);
+        /* google.protobuf.Duration claim_term = 3; */
+        if (message.claimTerm)
+            Duration.internalBinaryWrite(message.claimTerm, writer.tag(3, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.ReadActivationJournalResponse
+ */
+export const ReadActivationJournalResponse = new ReadActivationJournalResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class CheckRunsRequest$Type extends MessageType<CheckRunsRequest> {
+    constructor() {
+        super("orcher.v1.CheckRunsRequest", [
+            { no: 1, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "execution_ids", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<CheckRunsRequest>): CheckRunsRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.namespace = "";
+        message.executionIds = [];
+        if (value !== undefined)
+            reflectionMergePartial<CheckRunsRequest>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: CheckRunsRequest): CheckRunsRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string namespace */ 1:
+                    message.namespace = reader.string();
+                    break;
+                case /* repeated string execution_ids */ 2:
+                    message.executionIds.push(reader.string());
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: CheckRunsRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string namespace = 1; */
+        if (message.namespace !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.namespace);
+        /* repeated string execution_ids = 2; */
+        for (let i = 0; i < message.executionIds.length; i++)
+            writer.tag(2, WireType.LengthDelimited).string(message.executionIds[i]);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.CheckRunsRequest
+ */
+export const CheckRunsRequest = new CheckRunsRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class CheckRunsResponse$Type extends MessageType<CheckRunsResponse> {
+    constructor() {
+        super("orcher.v1.CheckRunsResponse", [
+            { no: 1, name: "closed_execution_ids", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<CheckRunsResponse>): CheckRunsResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.closedExecutionIds = [];
+        if (value !== undefined)
+            reflectionMergePartial<CheckRunsResponse>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: CheckRunsResponse): CheckRunsResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated string closed_execution_ids */ 1:
+                    message.closedExecutionIds.push(reader.string());
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: CheckRunsResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated string closed_execution_ids = 1; */
+        for (let i = 0; i < message.closedExecutionIds.length; i++)
+            writer.tag(1, WireType.LengthDelimited).string(message.closedExecutionIds[i]);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.CheckRunsResponse
+ */
+export const CheckRunsResponse = new CheckRunsResponse$Type();
 /**
  * @generated ServiceType for protobuf service orcher.v1.ExecutionService
  */
@@ -5290,6 +5723,8 @@ export const ExecutionService = new ServiceType("orcher.v1.ExecutionService", [
     { name: "RespondQueryTask", options: {}, I: RespondQueryTaskRequest, O: RespondQueryTaskResponse },
     { name: "RespondUpdateTask", options: {}, I: RespondUpdateTaskRequest, O: RespondUpdateTaskResponse },
     { name: "ReleaseWorkflowExecution", options: {}, I: ReleaseWorkflowExecutionRequest, O: ReleaseWorkflowExecutionResponse },
+    { name: "ReadActivationJournal", options: {}, I: ReadActivationJournalRequest, O: ReadActivationJournalResponse },
+    { name: "CheckRuns", options: {}, I: CheckRunsRequest, O: CheckRunsResponse },
     { name: "ShutdownWorker", options: {}, I: ShutdownWorkerRequest, O: ShutdownWorkerResponse },
     { name: "RecordReplayVerdict", options: {}, I: RecordReplayVerdictRequest, O: RecordReplayVerdictResponse },
     { name: "AppendRunStream", options: { "orcher.v1.experimental_method": true }, I: AppendRunStreamRequest, O: AppendRunStreamResponse }

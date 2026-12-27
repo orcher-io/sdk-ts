@@ -22,6 +22,7 @@ import { RecordTaskHeartbeatsResponse } from "./execution_service";
 import { CancelTaskExecutionResponse } from "./execution_service";
 import { FailTaskExecutionResponse } from "./execution_service";
 import { CompleteTaskExecutionResponse } from "./execution_service";
+import { ReadActivationJournalResponse } from "./execution_service";
 import { RecordReplayVerdictResponse } from "./execution_service";
 import { RespondUpdateTaskResponse } from "./execution_service";
 import { RespondQueryTaskResponse } from "./execution_service";
@@ -47,6 +48,7 @@ import { RecordTaskHeartbeatsRequest } from "./execution_service";
 import { CancelTaskExecutionRequest } from "./execution_service";
 import { FailTaskExecutionRequest } from "./execution_service";
 import { CompleteTaskExecutionRequest } from "./execution_service";
+import { ReadActivationJournalRequest } from "./execution_service";
 import { RecordReplayVerdictRequest } from "./execution_service";
 import { RespondUpdateTaskRequest } from "./execution_service";
 import { RespondQueryTaskRequest } from "./execution_service";
@@ -177,6 +179,12 @@ export interface WorkerMessage {
          * @generated from protobuf field: orcher.v1.RecordReplayVerdictRequest replay_verdict = 16
          */
         replayVerdict: RecordReplayVerdictRequest;
+    } | {
+        oneofKind: "readJournal";
+        /**
+         * @generated from protobuf field: orcher.v1.ReadActivationJournalRequest read_journal = 17
+         */
+        readJournal: ReadActivationJournalRequest;
     } | {
         oneofKind: "completeTask";
         /**
@@ -345,6 +353,10 @@ export interface SessionHello {
      * @generated from protobuf field: bool candidate_activations = 12
      */
     candidateActivations: boolean;
+    /**
+     * @generated from protobuf field: bool reads_journal_parts = 16
+     */
+    readsJournalParts: boolean;
     /**
      * What the worker does with tasks; see TaskCapabilities.
      *
@@ -843,6 +855,12 @@ export interface SessionReply {
          */
         replayVerdict: RecordReplayVerdictResponse;
     } | {
+        oneofKind: "readJournal";
+        /**
+         * @generated from protobuf field: orcher.v1.ReadActivationJournalResponse read_journal = 17
+         */
+        readJournal: ReadActivationJournalResponse;
+    } | {
         oneofKind: "completeTask";
         /**
          * @generated from protobuf field: orcher.v1.CompleteTaskExecutionResponse complete_task = 20
@@ -1083,6 +1101,7 @@ class WorkerMessage$Type extends MessageType<WorkerMessage> {
             { no: 14, name: "respond_query", kind: "message", oneof: "message", T: () => RespondQueryTaskRequest },
             { no: 15, name: "respond_update", kind: "message", oneof: "message", T: () => RespondUpdateTaskRequest },
             { no: 16, name: "replay_verdict", kind: "message", oneof: "message", T: () => RecordReplayVerdictRequest },
+            { no: 17, name: "read_journal", kind: "message", oneof: "message", T: () => ReadActivationJournalRequest },
             { no: 20, name: "complete_task", kind: "message", oneof: "message", T: () => CompleteTaskExecutionRequest },
             { no: 21, name: "fail_task", kind: "message", oneof: "message", T: () => FailTaskExecutionRequest },
             { no: 22, name: "cancel_task", kind: "message", oneof: "message", T: () => CancelTaskExecutionRequest },
@@ -1189,6 +1208,12 @@ class WorkerMessage$Type extends MessageType<WorkerMessage> {
                     message.message = {
                         oneofKind: "replayVerdict",
                         replayVerdict: RecordReplayVerdictRequest.internalBinaryRead(reader, reader.uint32(), options, (message.message as any).replayVerdict)
+                    };
+                    break;
+                case /* orcher.v1.ReadActivationJournalRequest read_journal */ 17:
+                    message.message = {
+                        oneofKind: "readJournal",
+                        readJournal: ReadActivationJournalRequest.internalBinaryRead(reader, reader.uint32(), options, (message.message as any).readJournal)
                     };
                     break;
                 case /* orcher.v1.CompleteTaskExecutionRequest complete_task */ 20:
@@ -1317,6 +1342,9 @@ class WorkerMessage$Type extends MessageType<WorkerMessage> {
         /* orcher.v1.RecordReplayVerdictRequest replay_verdict = 16; */
         if (message.message.oneofKind === "replayVerdict")
             RecordReplayVerdictRequest.internalBinaryWrite(message.message.replayVerdict, writer.tag(16, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.v1.ReadActivationJournalRequest read_journal = 17; */
+        if (message.message.oneofKind === "readJournal")
+            ReadActivationJournalRequest.internalBinaryWrite(message.message.readJournal, writer.tag(17, WireType.LengthDelimited).fork(), options).join();
         /* orcher.v1.CompleteTaskExecutionRequest complete_task = 20; */
         if (message.message.oneofKind === "completeTask")
             CompleteTaskExecutionRequest.internalBinaryWrite(message.message.completeTask, writer.tag(20, WireType.LengthDelimited).fork(), options).join();
@@ -1379,6 +1407,7 @@ class SessionHello$Type extends MessageType<SessionHello> {
             { no: 10, name: "verify_activations", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 11, name: "renews_claims", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 12, name: "candidate_activations", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 16, name: "reads_journal_parts", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 13, name: "task_capabilities", kind: "message", T: () => TaskCapabilities },
             { no: 14, name: "metadata", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
             { no: 15, name: "resume_session_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
@@ -1397,6 +1426,7 @@ class SessionHello$Type extends MessageType<SessionHello> {
         message.verifyActivations = false;
         message.renewsClaims = false;
         message.candidateActivations = false;
+        message.readsJournalParts = false;
         message.metadata = {};
         message.resumeSessionId = "";
         if (value !== undefined)
@@ -1447,6 +1477,9 @@ class SessionHello$Type extends MessageType<SessionHello> {
                     break;
                 case /* bool candidate_activations */ 12:
                     message.candidateActivations = reader.bool();
+                    break;
+                case /* bool reads_journal_parts */ 16:
+                    message.readsJournalParts = reader.bool();
                     break;
                 case /* orcher.v1.TaskCapabilities task_capabilities */ 13:
                     message.taskCapabilities = TaskCapabilities.internalBinaryRead(reader, reader.uint32(), options, message.taskCapabilities);
@@ -1534,6 +1567,9 @@ class SessionHello$Type extends MessageType<SessionHello> {
         /* string resume_session_id = 15; */
         if (message.resumeSessionId !== "")
             writer.tag(15, WireType.LengthDelimited).string(message.resumeSessionId);
+        /* bool reads_journal_parts = 16; */
+        if (message.readsJournalParts !== false)
+            writer.tag(16, WireType.Varint).bool(message.readsJournalParts);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2362,6 +2398,7 @@ class SessionReply$Type extends MessageType<SessionReply> {
             { no: 14, name: "respond_query", kind: "message", oneof: "answer", T: () => RespondQueryTaskResponse },
             { no: 15, name: "respond_update", kind: "message", oneof: "answer", T: () => RespondUpdateTaskResponse },
             { no: 16, name: "replay_verdict", kind: "message", oneof: "answer", T: () => RecordReplayVerdictResponse },
+            { no: 17, name: "read_journal", kind: "message", oneof: "answer", T: () => ReadActivationJournalResponse },
             { no: 20, name: "complete_task", kind: "message", oneof: "answer", T: () => CompleteTaskExecutionResponse },
             { no: 21, name: "fail_task", kind: "message", oneof: "answer", T: () => FailTaskExecutionResponse },
             { no: 22, name: "cancel_task", kind: "message", oneof: "answer", T: () => CancelTaskExecutionResponse },
@@ -2433,6 +2470,12 @@ class SessionReply$Type extends MessageType<SessionReply> {
                     message.answer = {
                         oneofKind: "replayVerdict",
                         replayVerdict: RecordReplayVerdictResponse.internalBinaryRead(reader, reader.uint32(), options, (message.answer as any).replayVerdict)
+                    };
+                    break;
+                case /* orcher.v1.ReadActivationJournalResponse read_journal */ 17:
+                    message.answer = {
+                        oneofKind: "readJournal",
+                        readJournal: ReadActivationJournalResponse.internalBinaryRead(reader, reader.uint32(), options, (message.answer as any).readJournal)
                     };
                     break;
                 case /* orcher.v1.CompleteTaskExecutionResponse complete_task */ 20:
@@ -2534,6 +2577,9 @@ class SessionReply$Type extends MessageType<SessionReply> {
         /* orcher.v1.RecordReplayVerdictResponse replay_verdict = 16; */
         if (message.answer.oneofKind === "replayVerdict")
             RecordReplayVerdictResponse.internalBinaryWrite(message.answer.replayVerdict, writer.tag(16, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.v1.ReadActivationJournalResponse read_journal = 17; */
+        if (message.answer.oneofKind === "readJournal")
+            ReadActivationJournalResponse.internalBinaryWrite(message.answer.readJournal, writer.tag(17, WireType.LengthDelimited).fork(), options).join();
         /* orcher.v1.CompleteTaskExecutionResponse complete_task = 20; */
         if (message.answer.oneofKind === "completeTask")
             CompleteTaskExecutionResponse.internalBinaryWrite(message.answer.completeTask, writer.tag(20, WireType.LengthDelimited).fork(), options).join();

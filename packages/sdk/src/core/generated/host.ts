@@ -1040,6 +1040,71 @@ export interface LogRecord {
     droppedBefore: string;
 }
 /**
+ * ReplayCheck is what replaying a recorded history found: every place the
+ * workflow's code disagreed with it. Empty: the code replays the history.
+ *
+ * @generated from protobuf message orcher.host.v1.ReplayCheck
+ */
+export interface ReplayCheck {
+    /**
+     * @generated from protobuf field: repeated orcher.host.v1.ReplayViolation violations = 1
+     */
+    violations: ReplayViolation[];
+}
+/**
+ * ReplayViolation is one place the workflow's code disagreed with a recorded
+ * history, as sdk-core's replay check reports it.
+ *
+ * @generated from protobuf message orcher.host.v1.ReplayViolation
+ */
+export interface ReplayViolation {
+    /**
+     * What disagreed, for example "command_type" or "task_type". Text rather
+     * than an enum, so a kind added later reaches older SDKs as it is.
+     *
+     * @generated from protobuf field: string kind = 1
+     */
+    kind: string;
+    /**
+     * How bad it is, for example "error" or "warning". Text for the same
+     * reason as kind.
+     *
+     * @generated from protobuf field: string severity = 2
+     */
+    severity: string;
+    /**
+     * The history entry the code disagreed with; 0 when none (the code issued
+     * more than the history holds).
+     *
+     * @generated from protobuf field: int64 event_id = 3
+     */
+    eventId: string;
+    /**
+     * The step at that point in history. Empty: none.
+     *
+     * @generated from protobuf field: string step_id = 4
+     */
+    stepId: string;
+    /**
+     * What went wrong, as a person reads it.
+     *
+     * @generated from protobuf field: string description = 5
+     */
+    description: string;
+    /**
+     * The value history recorded. Empty: none.
+     *
+     * @generated from protobuf field: string expected = 6
+     */
+    expected: string;
+    /**
+     * The value the code issued. Empty: none.
+     *
+     * @generated from protobuf field: string actual = 7
+     */
+    actual: string;
+}
+/**
  * ActorMode is how an operation shares an actor with others.
  *
  * @generated from protobuf enum orcher.host.v1.ActorMode
@@ -3311,3 +3376,145 @@ class LogRecord$Type extends MessageType<LogRecord> {
  * @generated MessageType for protobuf message orcher.host.v1.LogRecord
  */
 export const LogRecord = new LogRecord$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ReplayCheck$Type extends MessageType<ReplayCheck> {
+    constructor() {
+        super("orcher.host.v1.ReplayCheck", [
+            { no: 1, name: "violations", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => ReplayViolation }
+        ]);
+    }
+    override create(value?: PartialMessage<ReplayCheck>): ReplayCheck {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.violations = [];
+        if (value !== undefined)
+            reflectionMergePartial<ReplayCheck>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ReplayCheck): ReplayCheck {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated orcher.host.v1.ReplayViolation violations */ 1:
+                    message.violations.push(ReplayViolation.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ReplayCheck, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated orcher.host.v1.ReplayViolation violations = 1; */
+        for (let i = 0; i < message.violations.length; i++)
+            ReplayViolation.internalBinaryWrite(message.violations[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.ReplayCheck
+ */
+export const ReplayCheck = new ReplayCheck$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ReplayViolation$Type extends MessageType<ReplayViolation> {
+    constructor() {
+        super("orcher.host.v1.ReplayViolation", [
+            { no: 1, name: "kind", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "severity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "event_id", kind: "scalar", T: 3 /*ScalarType.INT64*/ },
+            { no: 4, name: "step_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "description", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "expected", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 7, name: "actual", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<ReplayViolation>): ReplayViolation {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.kind = "";
+        message.severity = "";
+        message.eventId = "0";
+        message.stepId = "";
+        message.description = "";
+        message.expected = "";
+        message.actual = "";
+        if (value !== undefined)
+            reflectionMergePartial<ReplayViolation>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ReplayViolation): ReplayViolation {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string kind */ 1:
+                    message.kind = reader.string();
+                    break;
+                case /* string severity */ 2:
+                    message.severity = reader.string();
+                    break;
+                case /* int64 event_id */ 3:
+                    message.eventId = reader.int64().toString();
+                    break;
+                case /* string step_id */ 4:
+                    message.stepId = reader.string();
+                    break;
+                case /* string description */ 5:
+                    message.description = reader.string();
+                    break;
+                case /* string expected */ 6:
+                    message.expected = reader.string();
+                    break;
+                case /* string actual */ 7:
+                    message.actual = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ReplayViolation, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string kind = 1; */
+        if (message.kind !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.kind);
+        /* string severity = 2; */
+        if (message.severity !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.severity);
+        /* int64 event_id = 3; */
+        if (message.eventId !== "0")
+            writer.tag(3, WireType.Varint).int64(message.eventId);
+        /* string step_id = 4; */
+        if (message.stepId !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.stepId);
+        /* string description = 5; */
+        if (message.description !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.description);
+        /* string expected = 6; */
+        if (message.expected !== "")
+            writer.tag(6, WireType.LengthDelimited).string(message.expected);
+        /* string actual = 7; */
+        if (message.actual !== "")
+            writer.tag(7, WireType.LengthDelimited).string(message.actual);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.ReplayViolation
+ */
+export const ReplayViolation = new ReplayViolation$Type();

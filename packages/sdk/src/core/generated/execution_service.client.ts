@@ -11,6 +11,10 @@ import type { RecordReplayVerdictResponse } from "./execution_service";
 import type { RecordReplayVerdictRequest } from "./execution_service";
 import type { ShutdownWorkerResponse } from "./execution_service";
 import type { ShutdownWorkerRequest } from "./execution_service";
+import type { CheckRunsResponse } from "./execution_service";
+import type { CheckRunsRequest } from "./execution_service";
+import type { ReadActivationJournalResponse } from "./execution_service";
+import type { ReadActivationJournalRequest } from "./execution_service";
 import type { ReleaseWorkflowExecutionResponse } from "./execution_service";
 import type { ReleaseWorkflowExecutionRequest } from "./execution_service";
 import type { RespondUpdateTaskResponse } from "./execution_service";
@@ -181,6 +185,34 @@ export interface IExecutionServiceClient {
      * @generated from protobuf rpc: ReleaseWorkflowExecution
      */
     releaseWorkflowExecution(input: ReleaseWorkflowExecutionRequest, options?: RpcOptions): UnaryCall<ReleaseWorkflowExecutionRequest, ReleaseWorkflowExecutionResponse>;
+    /**
+     * ReadActivationJournal reads the rest of an activation's journal, for an
+     * activation whose poll response carried only its first part
+     * (journal_end_entry_id set). It answers the entries after after_entry_id,
+     * in order, up to max_bytes of them, and never past journal_end_entry_id:
+     * entries the run gets meanwhile belong to its next activation. The
+     * worker joins the parts into the whole journal before it replays it.
+     *
+     * Each call renews the activation's claim as a checkpoint does, so a long
+     * read does not lose it. A call for an activation that has since been
+     * completed, released or handed to another poll is refused with
+     * FAILED_PRECONDITION; one the caller cannot see, with NOT_FOUND.
+     *
+     * @generated from protobuf rpc: ReadActivationJournal
+     */
+    readActivationJournal(input: ReadActivationJournalRequest, options?: RpcOptions): UnaryCall<ReadActivationJournalRequest, ReadActivationJournalResponse>;
+    /**
+     * CheckRuns answers which of the runs a worker holds something for, such
+     * as a session, are no longer open, so it can let go of them. It answers
+     * open or not open only, nothing else about a run. A run that does not
+     * exist, or that is outside the caller's organization or namespace, is not
+     * open, so the answer never says whether a run exists. A run the server
+     * cannot read is an error, never "not open". An older server answers
+     * UNIMPLEMENTED: the worker keeps what it holds until its own timeout.
+     *
+     * @generated from protobuf rpc: CheckRuns
+     */
+    checkRuns(input: CheckRunsRequest, options?: RpcOptions): UnaryCall<CheckRunsRequest, CheckRunsResponse>;
     /**
      * ShutdownWorker tells the server that the service with this identity is
      * shutting down. Its open polls, workflow and task alike, are answered at
@@ -442,6 +474,40 @@ export class ExecutionServiceClient implements IExecutionServiceClient, ServiceI
         return stackIntercept<ReleaseWorkflowExecutionRequest, ReleaseWorkflowExecutionResponse>("unary", this._transport, method, opt, input);
     }
     /**
+     * ReadActivationJournal reads the rest of an activation's journal, for an
+     * activation whose poll response carried only its first part
+     * (journal_end_entry_id set). It answers the entries after after_entry_id,
+     * in order, up to max_bytes of them, and never past journal_end_entry_id:
+     * entries the run gets meanwhile belong to its next activation. The
+     * worker joins the parts into the whole journal before it replays it.
+     *
+     * Each call renews the activation's claim as a checkpoint does, so a long
+     * read does not lose it. A call for an activation that has since been
+     * completed, released or handed to another poll is refused with
+     * FAILED_PRECONDITION; one the caller cannot see, with NOT_FOUND.
+     *
+     * @generated from protobuf rpc: ReadActivationJournal
+     */
+    readActivationJournal(input: ReadActivationJournalRequest, options?: RpcOptions): UnaryCall<ReadActivationJournalRequest, ReadActivationJournalResponse> {
+        const method = this.methods[15]!, opt = this._transport.mergeOptions(options);
+        return stackIntercept<ReadActivationJournalRequest, ReadActivationJournalResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * CheckRuns answers which of the runs a worker holds something for, such
+     * as a session, are no longer open, so it can let go of them. It answers
+     * open or not open only, nothing else about a run. A run that does not
+     * exist, or that is outside the caller's organization or namespace, is not
+     * open, so the answer never says whether a run exists. A run the server
+     * cannot read is an error, never "not open". An older server answers
+     * UNIMPLEMENTED: the worker keeps what it holds until its own timeout.
+     *
+     * @generated from protobuf rpc: CheckRuns
+     */
+    checkRuns(input: CheckRunsRequest, options?: RpcOptions): UnaryCall<CheckRunsRequest, CheckRunsResponse> {
+        const method = this.methods[16]!, opt = this._transport.mergeOptions(options);
+        return stackIntercept<CheckRunsRequest, CheckRunsResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
      * ShutdownWorker tells the server that the service with this identity is
      * shutting down. Its open polls, workflow and task alike, are answered at
      * once with no work, and the server stops handing out work to the polls it
@@ -459,7 +525,7 @@ export class ExecutionServiceClient implements IExecutionServiceClient, ServiceI
      * @generated from protobuf rpc: ShutdownWorker
      */
     shutdownWorker(input: ShutdownWorkerRequest, options?: RpcOptions): UnaryCall<ShutdownWorkerRequest, ShutdownWorkerResponse> {
-        const method = this.methods[15]!, opt = this._transport.mergeOptions(options);
+        const method = this.methods[17]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<ShutdownWorkerRequest, ShutdownWorkerResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -478,7 +544,7 @@ export class ExecutionServiceClient implements IExecutionServiceClient, ServiceI
      * @generated from protobuf rpc: RecordReplayVerdict
      */
     recordReplayVerdict(input: RecordReplayVerdictRequest, options?: RpcOptions): UnaryCall<RecordReplayVerdictRequest, RecordReplayVerdictResponse> {
-        const method = this.methods[16]!, opt = this._transport.mergeOptions(options);
+        const method = this.methods[18]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<RecordReplayVerdictRequest, RecordReplayVerdictResponse>("unary", this._transport, method, opt, input);
     }
     /**
@@ -519,7 +585,7 @@ export class ExecutionServiceClient implements IExecutionServiceClient, ServiceI
      * @generated from protobuf rpc: AppendRunStream
      */
     appendRunStream(input: AppendRunStreamRequest, options?: RpcOptions): UnaryCall<AppendRunStreamRequest, AppendRunStreamResponse> {
-        const method = this.methods[17]!, opt = this._transport.mergeOptions(options);
+        const method = this.methods[19]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<AppendRunStreamRequest, AppendRunStreamResponse>("unary", this._transport, method, opt, input);
     }
 }
