@@ -108,8 +108,11 @@ testEnv.mockTask('calculateDiscount').withFn(async (input) => {
 
 ### Time Control
 
-The environment has its own clock. `ctx.sleep()`, `ctx.now()`, and `ctx.time.now()` in
-the workflow read this clock, and it moves only when the test advances it:
+The environment has its own clock. `ctx.time.now()` reads it, and `ctx.sleep()` and
+`ctx.sleepWithId(timerId, duration)` wait on it. The latter records the supplied timer ID
+in the execution trace. `ctx.waitForEventWithTimeout(name, timeout)` uses the same clock:
+it returns queued or incoming event data, or `null` if the deadline passes first. An event
+delivered after the deadline remains available to the next wait.
 
 ```typescript
 const testEnv = await TestWorkflowEnvironment.create({

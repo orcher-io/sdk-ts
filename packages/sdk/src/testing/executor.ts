@@ -7,7 +7,8 @@
  */
 
 import type { WorkflowContext } from '../workflow/context';
-import type { WorkflowFunction, DurationInput } from '../workflow/types';
+import { EventHelpers } from '../workflow/events';
+import type { WorkflowFunction, Duration, DurationInput } from '../workflow/types';
 import { durationToMillis } from '../workflow/types';
 import type { TaskReference } from '../di/types';
 import { ExecutionTrace } from './trace';
@@ -56,14 +57,15 @@ export class TestExecutor {
   /**
    * Deliver an event to a running workflow.
    *
-   * A workflow already waiting in `waitForEvent` resumes with the data. Otherwise the event is
-   * queued, and the next `waitForEvent` for that name returns it at once.
+   * Resume the first waiter for this name, with or without a deadline.
+   * If there is none, queue the data for the next wait.
    */
   deliverEvent(workflowId: string, eventName: string, data: any): void {
     const key = `${workflowId}:${eventName}`;
     const resolvers = this.pendingEventResolvers.get(key);
     if (resolvers && resolvers.length > 0) {
       const resolve = resolvers.shift()!;
+      if (resolvers.length === 0) this.pendingEventResolvers.delete(key);
       resolve(data);
     } else {
       const queue = this.queuedEvents.get(key) ?? [];
@@ -212,6 +214,60 @@ export class TestExecutor {
     const self = this;
     const startTimeMs = this.timeController.now().getTime();
 
+    const sleep = async (timerId: string, ms: number): Promise<void> => {
+      const fireAt = new Date(self.timeController.now().getTime() + ms);
+      trace.recordTimer(timerId, ms, fireAt);
+      await self.timeController.sleep(ms);
+      trace.markTimerFired(timerId);
+    };
+
+    // Both wait methods consume the same FIFO. The optional timeout on the
+    // original mock uses wall time, while a workflow deadline uses test time.
+    const nextEvent = <T>(
+      eventName: string,
+      deadline?: number | { ms: number; result: T }
+    ): Promise<T> => {
+      const key = `${workflowId}:${eventName}`;
+      const queue = self.queuedEvents.get(key);
+      if (queue?.length) {
+        const value = queue.shift();
+        if (queue.length === 0) self.queuedEvents.delete(key);
+        return Promise.resolve(value);
+      }
+      return new Promise<T>((resolve, reject) => {
+        const resolvers = self.pendingEventResolvers.get(key) ?? [];
+        let cancel: (() => void) | undefined;
+        const receive = (value: T) => {
+          cancel?.();
+          resolve(value);
+        };
+        resolvers.push(receive);
+        self.pendingEventResolvers.set(key, resolvers);
+
+        // Other waits on this name may still be live. Remove only this one.
+        const remove = () => {
+          const index = resolvers.indexOf(receive);
+          if (index !== -1) resolvers.splice(index, 1);
+          if (resolvers.length === 0) self.pendingEventResolvers.delete(key);
+        };
+        if (typeof deadline === 'number') {
+          if (deadline > 0) {
+            const timer = setTimeout(() => {
+              remove();
+              reject(new Error(`waitForEvent('${eventName}') timed out`));
+            }, deadline);
+            cancel = () => clearTimeout(timer);
+          }
+        } else if (deadline) {
+          const timer = self.timeController.createTimer(deadline.ms, () => {
+            remove();
+            resolve(deadline.result);
+          });
+          cancel = () => self.timeController.cancelTimer(timer);
+        }
+      });
+    };
+
     const context = {
       workflowId: () => workflowId,
       taskQueue: () => options.taskQueue ?? 'test-queue',
@@ -257,14 +313,18 @@ export class TestExecutor {
 
       // `sleep` waits on the test clock. It takes a Duration like the real
       // context, or a bare number of milliseconds.
-      sleep: async (duration: DurationInput): Promise<void> => {
-        const ms = durationToMillis(duration);
-        const timerId = self.generateTimerId();
-        const fireAt = new Date(self.timeController.now().getTime() + ms);
-        trace.recordTimer(timerId, ms, fireAt);
+      sleep: async (duration: DurationInput): Promise<void> =>
+        sleep(self.generateTimerId(), durationToMillis(duration)),
 
-        await self.timeController.sleep(ms);
-        trace.markTimerFired(timerId);
+      sleepWithId: async (timerId: string, duration: Duration): Promise<void> => {
+        if (!timerId || timerId.trim().length === 0) {
+          throw new Error('sleepWithId() requires a non-empty timer ID');
+        }
+        const ms = duration.toMilliseconds();
+        if (!Number.isFinite(ms) || ms < 0) {
+          throw new Error('sleepWithId() requires a non-negative duration');
+        }
+        return sleep(timerId, ms);
       },
 
       now: (): Date => {
@@ -277,26 +337,19 @@ export class TestExecutor {
       // by `advanceTime`.
       time: createTestWorkflowTime(() => self.timeController.now().getTime(), startTimeMs),
 
-      // Returns a queued event at once, otherwise waits for `deliverEvent`.
-      // The optional timeout runs on the real clock, not the test clock.
-      waitForEvent: async <T = any>(eventName: string, timeout?: number): Promise<T> => {
-        const key = `${workflowId}:${eventName}`;
-        const queue = self.queuedEvents.get(key);
-        if (queue && queue.length > 0) {
-          return queue.shift() as T;
+      waitForEvent: <T = any>(eventName: string, timeout?: number): Promise<T> =>
+        nextEvent<T>(eventName, timeout),
+
+      waitForEventWithTimeout: async <T = any>(
+        eventName: string,
+        timeout: DurationInput
+      ): Promise<T | null> => {
+        EventHelpers.validateEventName(eventName);
+        const ms = durationToMillis(timeout);
+        if (!Number.isFinite(ms) || ms <= 0) {
+          throw new Error('Timeout must be greater than 0');
         }
-        const waitPromise = new Promise<T>((resolve) => {
-          const resolvers = self.pendingEventResolvers.get(key) ?? [];
-          resolvers.push(resolve);
-          self.pendingEventResolvers.set(key, resolvers);
-        });
-        if (timeout != null && timeout > 0) {
-          const timeoutPromise = new Promise<T>((_, reject) =>
-            setTimeout(() => reject(new Error(`waitForEvent('${eventName}') timed out`)), timeout)
-          );
-          return Promise.race([waitPromise, timeoutPromise]);
-        }
-        return waitPromise;
+        return nextEvent<T | null>(eventName, { ms, result: null });
       },
 
       // The workflow registers handlers; test code runs them with `executeQuery`.
