@@ -42,6 +42,26 @@ export interface PollActorOperationRequest {
      * @generated from protobuf field: uint64 timeout_ms = 3
      */
     timeoutMs: string;
+    /**
+     * The registration the poll is made under, as RegisterHandlers returned
+     * it. A poll naming a registration that is no longer the service's current
+     * one, because it was deregistered or the service registered again, ends at
+     * once with no operations, and so does an open poll when its registration
+     * ends. That is not an error: the next poll names the current registration.
+     * Empty means the poll names none, and is served while the service is
+     * registered.
+     *
+     * @generated from protobuf field: string registration_id = 4
+     */
+    registrationId: string;
+    /**
+     * The namespace the service polls in. It is handed only operations invoked in that namespace.
+     * Actor instances, their state and their workers are kept apart by
+     * namespace, as workflows and tasks are. Empty means "default".
+     *
+     * @generated from protobuf field: string namespace = 5
+     */
+    namespace: string;
 }
 /**
  * PollActorOperationResponse carries the operations to run.
@@ -241,6 +261,14 @@ export interface GetStateRequest {
      * @generated from protobuf field: string execution_id = 4
      */
     executionId: string;
+    /**
+     * The namespace the actor instance is in.
+     * Actor instances, their state and their workers are kept apart by
+     * namespace, as workflows and tasks are. Empty means "default".
+     *
+     * @generated from protobuf field: string namespace = 5
+     */
+    namespace: string;
 }
 /**
  * GetStateResponse carries the state value.
@@ -324,6 +352,14 @@ export interface SetStateRequest {
      * @generated from protobuf field: string operation_id = 7
      */
     operationId: string;
+    /**
+     * The namespace the actor instance is in.
+     * Actor instances, their state and their workers are kept apart by
+     * namespace, as workflows and tasks are. Empty means "default".
+     *
+     * @generated from protobuf field: string namespace = 8
+     */
+    namespace: string;
 }
 /**
  * SetStateResponse reports the result of the write.
@@ -393,6 +429,14 @@ export interface DeleteStateRequest {
      * @generated from protobuf field: string operation_id = 5
      */
     operationId: string;
+    /**
+     * The namespace the actor instance is in.
+     * Actor instances, their state and their workers are kept apart by
+     * namespace, as workflows and tasks are. Empty means "default".
+     *
+     * @generated from protobuf field: string namespace = 6
+     */
+    namespace: string;
 }
 /**
  * DeleteStateResponse reports the result of the delete.
@@ -443,6 +487,14 @@ export interface ListStateKeysRequest {
      * @generated from protobuf field: string prefix = 4
      */
     prefix: string;
+    /**
+     * The namespace the actor instance is in.
+     * Actor instances, their state and their workers are kept apart by
+     * namespace, as workflows and tasks are. Empty means "default".
+     *
+     * @generated from protobuf field: string namespace = 5
+     */
+    namespace: string;
 }
 /**
  * ListStateKeysResponse carries the state keys.
@@ -518,6 +570,14 @@ export interface InvokeOperationRequest {
      * @generated from protobuf field: uint32 priority = 8
      */
     priority: number;
+    /**
+     * The namespace the actor instance is in. Only services registered in that namespace run the operation.
+     * Actor instances, their state and their workers are kept apart by
+     * namespace, as workflows and tasks are. Empty means "default".
+     *
+     * @generated from protobuf field: string namespace = 9
+     */
+    namespace: string;
 }
 /**
  * InvokeOperationResponse carries the outcome of the operation.
@@ -592,6 +652,14 @@ export interface RegisterHandlersRequest {
     metadata: {
         [key: string]: string;
     };
+    /**
+     * The namespace the service runs actors in. A service id names one registration per namespace.
+     * Actor instances, their state and their workers are kept apart by
+     * namespace, as workflows and tasks are. Empty means "default".
+     *
+     * @generated from protobuf field: string namespace = 4
+     */
+    namespace: string;
 }
 /**
  * ActorHandler is one actor operation a service can run.
@@ -658,6 +726,52 @@ export interface RegisterHandlersResponse {
     errorMessage: string;
 }
 // ============================================================================
+// Deregister Handlers (Service -> Server)
+// ============================================================================
+
+/**
+ * DeregisterHandlersRequest ends a handler registration.
+ *
+ * @generated from protobuf message orcher.v1.DeregisterHandlersRequest
+ */
+export interface DeregisterHandlersRequest {
+    /**
+     * Service ID.
+     *
+     * @generated from protobuf field: string service_id = 1
+     */
+    serviceId: string;
+    /**
+     * The registration to end, as RegisterHandlers returned it.
+     *
+     * @generated from protobuf field: string registration_id = 2
+     */
+    registrationId: string;
+    /**
+     * The namespace the registration was made in.
+     * Actor instances, their state and their workers are kept apart by
+     * namespace, as workflows and tasks are. Empty means "default".
+     *
+     * @generated from protobuf field: string namespace = 3
+     */
+    namespace: string;
+}
+/**
+ * DeregisterHandlersResponse says whether the registration was ended.
+ *
+ * @generated from protobuf message orcher.v1.DeregisterHandlersResponse
+ */
+export interface DeregisterHandlersResponse {
+    /**
+     * True if the registration was the service's current one and has ended.
+     * False if it had already ended or been replaced; that registration is
+     * ended either way.
+     *
+     * @generated from protobuf field: bool ended = 1
+     */
+    ended: boolean;
+}
+// ============================================================================
 // Heartbeat (Service -> Server)
 // ============================================================================
 
@@ -691,6 +805,14 @@ export interface HeartbeatRequest {
      * @generated from protobuf field: orcher.v1.WorkerMetrics metrics = 4
      */
     metrics?: WorkerMetrics;
+    /**
+     * The namespace the registration was made in.
+     * Actor instances, their state and their workers are kept apart by
+     * namespace, as workflows and tasks are. Empty means "default".
+     *
+     * @generated from protobuf field: string namespace = 5
+     */
+    namespace: string;
 }
 /**
  * HeartbeatResponse acknowledges the heartbeat.
@@ -816,6 +938,14 @@ export interface ReadActorStreamRequest {
      * @generated from protobuf field: string operation_id = 7
      */
     operationId: string;
+    /**
+     * The namespace the actor instance is in.
+     * Actor instances, their state and their workers are kept apart by
+     * namespace, as workflows and tasks are. Empty means "default".
+     *
+     * @generated from protobuf field: string namespace = 8
+     */
+    namespace: string;
 }
 /**
  * ReadActorStreamResponse returns chunks of an actor instance's stream.
@@ -941,7 +1071,9 @@ class PollActorOperationRequest$Type extends MessageType<PollActorOperationReque
         super("orcher.v1.PollActorOperationRequest", [
             { no: 1, name: "service_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "max_operations", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
-            { no: 3, name: "timeout_ms", kind: "scalar", T: 4 /*ScalarType.UINT64*/ }
+            { no: 3, name: "timeout_ms", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 4, name: "registration_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<PollActorOperationRequest>): PollActorOperationRequest {
@@ -949,6 +1081,8 @@ class PollActorOperationRequest$Type extends MessageType<PollActorOperationReque
         message.serviceId = "";
         message.maxOperations = 0;
         message.timeoutMs = "0";
+        message.registrationId = "";
+        message.namespace = "";
         if (value !== undefined)
             reflectionMergePartial<PollActorOperationRequest>(this, message, value!);
         return message;
@@ -966,6 +1100,12 @@ class PollActorOperationRequest$Type extends MessageType<PollActorOperationReque
                     break;
                 case /* uint64 timeout_ms */ 3:
                     message.timeoutMs = reader.uint64().toString();
+                    break;
+                case /* string registration_id */ 4:
+                    message.registrationId = reader.string();
+                    break;
+                case /* string namespace */ 5:
+                    message.namespace = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -988,6 +1128,12 @@ class PollActorOperationRequest$Type extends MessageType<PollActorOperationReque
         /* uint64 timeout_ms = 3; */
         if (message.timeoutMs !== "0")
             writer.tag(3, WireType.Varint).uint64(message.timeoutMs);
+        /* string registration_id = 4; */
+        if (message.registrationId !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.registrationId);
+        /* string namespace = 5; */
+        if (message.namespace !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.namespace);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -1345,7 +1491,8 @@ class GetStateRequest$Type extends MessageType<GetStateRequest> {
             { no: 1, name: "actor_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "state_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 4, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 4, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<GetStateRequest>): GetStateRequest {
@@ -1354,6 +1501,7 @@ class GetStateRequest$Type extends MessageType<GetStateRequest> {
         message.key = "";
         message.stateKey = "";
         message.executionId = "";
+        message.namespace = "";
         if (value !== undefined)
             reflectionMergePartial<GetStateRequest>(this, message, value!);
         return message;
@@ -1374,6 +1522,9 @@ class GetStateRequest$Type extends MessageType<GetStateRequest> {
                     break;
                 case /* string execution_id */ 4:
                     message.executionId = reader.string();
+                    break;
+                case /* string namespace */ 5:
+                    message.namespace = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1399,6 +1550,9 @@ class GetStateRequest$Type extends MessageType<GetStateRequest> {
         /* string execution_id = 4; */
         if (message.executionId !== "")
             writer.tag(4, WireType.LengthDelimited).string(message.executionId);
+        /* string namespace = 5; */
+        if (message.namespace !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.namespace);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -1482,7 +1636,8 @@ class SetStateRequest$Type extends MessageType<SetStateRequest> {
             { no: 4, name: "value", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
             { no: 5, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 6, name: "expected_version", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 7, name: "operation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 7, name: "operation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 8, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<SetStateRequest>): SetStateRequest {
@@ -1494,6 +1649,7 @@ class SetStateRequest$Type extends MessageType<SetStateRequest> {
         message.executionId = "";
         message.expectedVersion = "";
         message.operationId = "";
+        message.namespace = "";
         if (value !== undefined)
             reflectionMergePartial<SetStateRequest>(this, message, value!);
         return message;
@@ -1523,6 +1679,9 @@ class SetStateRequest$Type extends MessageType<SetStateRequest> {
                     break;
                 case /* string operation_id */ 7:
                     message.operationId = reader.string();
+                    break;
+                case /* string namespace */ 8:
+                    message.namespace = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1557,6 +1716,9 @@ class SetStateRequest$Type extends MessageType<SetStateRequest> {
         /* string operation_id = 7; */
         if (message.operationId !== "")
             writer.tag(7, WireType.LengthDelimited).string(message.operationId);
+        /* string namespace = 8; */
+        if (message.namespace !== "")
+            writer.tag(8, WireType.LengthDelimited).string(message.namespace);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -1638,7 +1800,8 @@ class DeleteStateRequest$Type extends MessageType<DeleteStateRequest> {
             { no: 2, name: "key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "state_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 5, name: "operation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 5, name: "operation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<DeleteStateRequest>): DeleteStateRequest {
@@ -1648,6 +1811,7 @@ class DeleteStateRequest$Type extends MessageType<DeleteStateRequest> {
         message.stateKey = "";
         message.executionId = "";
         message.operationId = "";
+        message.namespace = "";
         if (value !== undefined)
             reflectionMergePartial<DeleteStateRequest>(this, message, value!);
         return message;
@@ -1671,6 +1835,9 @@ class DeleteStateRequest$Type extends MessageType<DeleteStateRequest> {
                     break;
                 case /* string operation_id */ 5:
                     message.operationId = reader.string();
+                    break;
+                case /* string namespace */ 6:
+                    message.namespace = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1699,6 +1866,9 @@ class DeleteStateRequest$Type extends MessageType<DeleteStateRequest> {
         /* string operation_id = 5; */
         if (message.operationId !== "")
             writer.tag(5, WireType.LengthDelimited).string(message.operationId);
+        /* string namespace = 6; */
+        if (message.namespace !== "")
+            writer.tag(6, WireType.LengthDelimited).string(message.namespace);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -1771,7 +1941,8 @@ class ListStateKeysRequest$Type extends MessageType<ListStateKeysRequest> {
             { no: 1, name: "actor_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 4, name: "prefix", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 4, name: "prefix", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<ListStateKeysRequest>): ListStateKeysRequest {
@@ -1780,6 +1951,7 @@ class ListStateKeysRequest$Type extends MessageType<ListStateKeysRequest> {
         message.key = "";
         message.executionId = "";
         message.prefix = "";
+        message.namespace = "";
         if (value !== undefined)
             reflectionMergePartial<ListStateKeysRequest>(this, message, value!);
         return message;
@@ -1800,6 +1972,9 @@ class ListStateKeysRequest$Type extends MessageType<ListStateKeysRequest> {
                     break;
                 case /* string prefix */ 4:
                     message.prefix = reader.string();
+                    break;
+                case /* string namespace */ 5:
+                    message.namespace = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1825,6 +2000,9 @@ class ListStateKeysRequest$Type extends MessageType<ListStateKeysRequest> {
         /* string prefix = 4; */
         if (message.prefix !== "")
             writer.tag(4, WireType.LengthDelimited).string(message.prefix);
+        /* string namespace = 5; */
+        if (message.namespace !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.namespace);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -1893,7 +2071,8 @@ class InvokeOperationRequest$Type extends MessageType<InvokeOperationRequest> {
             { no: 5, name: "timeout_ms", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
             { no: 6, name: "idempotency_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 7, name: "metadata", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
-            { no: 8, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+            { no: 8, name: "priority", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 9, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<InvokeOperationRequest>): InvokeOperationRequest {
@@ -1906,6 +2085,7 @@ class InvokeOperationRequest$Type extends MessageType<InvokeOperationRequest> {
         message.idempotencyKey = "";
         message.metadata = {};
         message.priority = 0;
+        message.namespace = "";
         if (value !== undefined)
             reflectionMergePartial<InvokeOperationRequest>(this, message, value!);
         return message;
@@ -1938,6 +2118,9 @@ class InvokeOperationRequest$Type extends MessageType<InvokeOperationRequest> {
                     break;
                 case /* uint32 priority */ 8:
                     message.priority = reader.uint32();
+                    break;
+                case /* string namespace */ 9:
+                    message.namespace = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1991,6 +2174,9 @@ class InvokeOperationRequest$Type extends MessageType<InvokeOperationRequest> {
         /* uint32 priority = 8; */
         if (message.priority !== 0)
             writer.tag(8, WireType.Varint).uint32(message.priority);
+        /* string namespace = 9; */
+        if (message.namespace !== "")
+            writer.tag(9, WireType.LengthDelimited).string(message.namespace);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2094,7 +2280,8 @@ class RegisterHandlersRequest$Type extends MessageType<RegisterHandlersRequest> 
         super("orcher.v1.RegisterHandlersRequest", [
             { no: 1, name: "service_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "handlers", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => ActorHandler },
-            { no: 3, name: "metadata", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } }
+            { no: 3, name: "metadata", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
+            { no: 4, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<RegisterHandlersRequest>): RegisterHandlersRequest {
@@ -2102,6 +2289,7 @@ class RegisterHandlersRequest$Type extends MessageType<RegisterHandlersRequest> 
         message.serviceId = "";
         message.handlers = [];
         message.metadata = {};
+        message.namespace = "";
         if (value !== undefined)
             reflectionMergePartial<RegisterHandlersRequest>(this, message, value!);
         return message;
@@ -2119,6 +2307,9 @@ class RegisterHandlersRequest$Type extends MessageType<RegisterHandlersRequest> 
                     break;
                 case /* map<string, string> metadata */ 3:
                     this.binaryReadMap3(message.metadata, reader, options);
+                    break;
+                case /* string namespace */ 4:
+                    message.namespace = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2157,6 +2348,9 @@ class RegisterHandlersRequest$Type extends MessageType<RegisterHandlersRequest> 
         /* map<string, string> metadata = 3; */
         for (let k of globalThis.Object.keys(message.metadata))
             writer.tag(3, WireType.LengthDelimited).fork().tag(1, WireType.LengthDelimited).string(k).tag(2, WireType.LengthDelimited).string(message.metadata[k]).join();
+        /* string namespace = 4; */
+        if (message.namespace !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.namespace);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2326,13 +2520,124 @@ class RegisterHandlersResponse$Type extends MessageType<RegisterHandlersResponse
  */
 export const RegisterHandlersResponse = new RegisterHandlersResponse$Type();
 // @generated message type with reflection information, may provide speed optimized methods
+class DeregisterHandlersRequest$Type extends MessageType<DeregisterHandlersRequest> {
+    constructor() {
+        super("orcher.v1.DeregisterHandlersRequest", [
+            { no: 1, name: "service_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "registration_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<DeregisterHandlersRequest>): DeregisterHandlersRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.serviceId = "";
+        message.registrationId = "";
+        message.namespace = "";
+        if (value !== undefined)
+            reflectionMergePartial<DeregisterHandlersRequest>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: DeregisterHandlersRequest): DeregisterHandlersRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string service_id */ 1:
+                    message.serviceId = reader.string();
+                    break;
+                case /* string registration_id */ 2:
+                    message.registrationId = reader.string();
+                    break;
+                case /* string namespace */ 3:
+                    message.namespace = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: DeregisterHandlersRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string service_id = 1; */
+        if (message.serviceId !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.serviceId);
+        /* string registration_id = 2; */
+        if (message.registrationId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.registrationId);
+        /* string namespace = 3; */
+        if (message.namespace !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.namespace);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.DeregisterHandlersRequest
+ */
+export const DeregisterHandlersRequest = new DeregisterHandlersRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class DeregisterHandlersResponse$Type extends MessageType<DeregisterHandlersResponse> {
+    constructor() {
+        super("orcher.v1.DeregisterHandlersResponse", [
+            { no: 1, name: "ended", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<DeregisterHandlersResponse>): DeregisterHandlersResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.ended = false;
+        if (value !== undefined)
+            reflectionMergePartial<DeregisterHandlersResponse>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: DeregisterHandlersResponse): DeregisterHandlersResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* bool ended */ 1:
+                    message.ended = reader.bool();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: DeregisterHandlersResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* bool ended = 1; */
+        if (message.ended !== false)
+            writer.tag(1, WireType.Varint).bool(message.ended);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.DeregisterHandlersResponse
+ */
+export const DeregisterHandlersResponse = new DeregisterHandlersResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
 class HeartbeatRequest$Type extends MessageType<HeartbeatRequest> {
     constructor() {
         super("orcher.v1.HeartbeatRequest", [
             { no: 1, name: "service_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "registration_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "status", kind: "enum", T: () => ["orcher.v1.WorkerStatus", WorkerStatus, "WORKER_STATUS_"] },
-            { no: 4, name: "metrics", kind: "message", T: () => WorkerMetrics }
+            { no: 4, name: "metrics", kind: "message", T: () => WorkerMetrics },
+            { no: 5, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<HeartbeatRequest>): HeartbeatRequest {
@@ -2340,6 +2645,7 @@ class HeartbeatRequest$Type extends MessageType<HeartbeatRequest> {
         message.serviceId = "";
         message.registrationId = "";
         message.status = 0;
+        message.namespace = "";
         if (value !== undefined)
             reflectionMergePartial<HeartbeatRequest>(this, message, value!);
         return message;
@@ -2360,6 +2666,9 @@ class HeartbeatRequest$Type extends MessageType<HeartbeatRequest> {
                     break;
                 case /* orcher.v1.WorkerMetrics metrics */ 4:
                     message.metrics = WorkerMetrics.internalBinaryRead(reader, reader.uint32(), options, message.metrics);
+                    break;
+                case /* string namespace */ 5:
+                    message.namespace = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2385,6 +2694,9 @@ class HeartbeatRequest$Type extends MessageType<HeartbeatRequest> {
         /* orcher.v1.WorkerMetrics metrics = 4; */
         if (message.metrics)
             WorkerMetrics.internalBinaryWrite(message.metrics, writer.tag(4, WireType.LengthDelimited).fork(), options).join();
+        /* string namespace = 5; */
+        if (message.namespace !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.namespace);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2555,7 +2867,8 @@ class ReadActorStreamRequest$Type extends MessageType<ReadActorStreamRequest> {
             { no: 4, name: "offset", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
             { no: 5, name: "max_chunks", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
             { no: 6, name: "wait", kind: "message", T: () => Duration },
-            { no: 7, name: "operation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 7, name: "operation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 8, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<ReadActorStreamRequest>): ReadActorStreamRequest {
@@ -2566,6 +2879,7 @@ class ReadActorStreamRequest$Type extends MessageType<ReadActorStreamRequest> {
         message.offset = "0";
         message.maxChunks = 0;
         message.operationId = "";
+        message.namespace = "";
         if (value !== undefined)
             reflectionMergePartial<ReadActorStreamRequest>(this, message, value!);
         return message;
@@ -2595,6 +2909,9 @@ class ReadActorStreamRequest$Type extends MessageType<ReadActorStreamRequest> {
                     break;
                 case /* string operation_id */ 7:
                     message.operationId = reader.string();
+                    break;
+                case /* string namespace */ 8:
+                    message.namespace = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2629,6 +2946,9 @@ class ReadActorStreamRequest$Type extends MessageType<ReadActorStreamRequest> {
         /* string operation_id = 7; */
         if (message.operationId !== "")
             writer.tag(7, WireType.LengthDelimited).string(message.operationId);
+        /* string namespace = 8; */
+        if (message.namespace !== "")
+            writer.tag(8, WireType.LengthDelimited).string(message.namespace);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2723,5 +3043,6 @@ export const ActorService = new ServiceType("orcher.v1.ActorService", [
     { name: "InvokeOperation", options: {}, I: InvokeOperationRequest, O: InvokeOperationResponse },
     { name: "RegisterHandlers", options: {}, I: RegisterHandlersRequest, O: RegisterHandlersResponse },
     { name: "Heartbeat", options: {}, I: HeartbeatRequest, O: HeartbeatResponse },
-    { name: "ReadActorStream", options: {}, I: ReadActorStreamRequest, O: ReadActorStreamResponse }
+    { name: "DeregisterHandlers", options: {}, I: DeregisterHandlersRequest, O: DeregisterHandlersResponse },
+    { name: "ReadActorStream", options: { "orcher.v1.experimental_method": true }, I: ReadActorStreamRequest, O: ReadActorStreamResponse }
 ]);

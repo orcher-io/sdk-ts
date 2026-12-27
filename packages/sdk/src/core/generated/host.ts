@@ -11,6 +11,8 @@ import { UnknownFieldHandler } from "@protobuf-ts/runtime";
 import type { PartialMessage } from "@protobuf-ts/runtime";
 import { reflectionMergePartial } from "@protobuf-ts/runtime";
 import { MessageType } from "@protobuf-ts/runtime";
+import { Timestamp } from "./google/protobuf/timestamp";
+import { StepIdScheme } from "./kernel";
 import { Failure } from "./kernel";
 import { RateLimit } from "./kernel";
 import { Duration } from "./google/protobuf/duration";
@@ -441,6 +443,602 @@ export interface ActorResult {
         oneofKind: undefined;
     };
 }
+// ============================================================================
+// Actor state
+// ============================================================================
+
+/**
+ * StateScope names an actor's state, and the operation accessing it.
+ *
+ * @generated from protobuf message orcher.host.v1.StateScope
+ */
+export interface StateScope {
+    /**
+     * The actor type.
+     *
+     * @generated from protobuf field: string actor_name = 1
+     */
+    actorName: string;
+    /**
+     * The actor instance.
+     *
+     * @generated from protobuf field: string key = 2
+     */
+    key: string;
+    /**
+     * The execution_id of the operation the access is part of.
+     *
+     * @generated from protobuf field: string execution_id = 3
+     */
+    executionId: string;
+    /**
+     * The operation_id of the operation making the access, as the host handed
+     * it out; empty for an access made outside an operation. A write naming
+     * its operation is refused once that operation is no longer the one the
+     * engine owning the instance is running.
+     *
+     * @generated from protobuf field: string operation_id = 4
+     */
+    operationId: string;
+}
+/**
+ * GetState reads one value of an actor's state.
+ *
+ * @generated from protobuf message orcher.host.v1.GetState
+ */
+export interface GetState {
+    /**
+     * @generated from protobuf field: orcher.host.v1.StateScope scope = 1
+     */
+    scope?: StateScope;
+    /**
+     * @generated from protobuf field: string state_key = 2
+     */
+    stateKey: string;
+}
+/**
+ * StateEntry answers GetState.
+ *
+ * @generated from protobuf message orcher.host.v1.StateEntry
+ */
+export interface StateEntry {
+    /**
+     * Whether the key holds a value; when false, value and version are empty.
+     *
+     * @generated from protobuf field: bool found = 1
+     */
+    found: boolean;
+    /**
+     * @generated from protobuf field: bytes value = 2
+     */
+    value: Uint8Array;
+    /**
+     * The version the value was written at, for a conditional write.
+     *
+     * @generated from protobuf field: string version = 3
+     */
+    version: string;
+}
+/**
+ * SetState writes one value of an actor's state.
+ *
+ * @generated from protobuf message orcher.host.v1.SetState
+ */
+export interface SetState {
+    /**
+     * @generated from protobuf field: orcher.host.v1.StateScope scope = 1
+     */
+    scope?: StateScope;
+    /**
+     * @generated from protobuf field: string state_key = 2
+     */
+    stateKey: string;
+    /**
+     * @generated from protobuf field: bytes value = 3
+     */
+    value: Uint8Array;
+    /**
+     * Write only if the value is still at this version; unset writes
+     * whatever is there.
+     *
+     * @generated from protobuf field: optional string expected_version = 4
+     */
+    expectedVersion?: string;
+}
+/**
+ * StateWritten answers SetState.
+ *
+ * @generated from protobuf message orcher.host.v1.StateWritten
+ */
+export interface StateWritten {
+    /**
+     * The version the value is now at.
+     *
+     * @generated from protobuf field: string version = 1
+     */
+    version: string;
+}
+/**
+ * DeleteState deletes one value of an actor's state.
+ *
+ * @generated from protobuf message orcher.host.v1.DeleteState
+ */
+export interface DeleteState {
+    /**
+     * @generated from protobuf field: orcher.host.v1.StateScope scope = 1
+     */
+    scope?: StateScope;
+    /**
+     * @generated from protobuf field: string state_key = 2
+     */
+    stateKey: string;
+}
+/**
+ * StateDeleted answers DeleteState.
+ *
+ * @generated from protobuf message orcher.host.v1.StateDeleted
+ */
+export interface StateDeleted {
+    /**
+     * Whether the key held a value.
+     *
+     * @generated from protobuf field: bool deleted = 1
+     */
+    deleted: boolean;
+}
+/**
+ * ListStateKeys lists the keys of an actor's state.
+ *
+ * @generated from protobuf message orcher.host.v1.ListStateKeys
+ */
+export interface ListStateKeys {
+    /**
+     * @generated from protobuf field: orcher.host.v1.StateScope scope = 1
+     */
+    scope?: StateScope;
+    /**
+     * Only keys starting with this; empty lists every key.
+     *
+     * @generated from protobuf field: string prefix = 2
+     */
+    prefix: string;
+}
+/**
+ * StateKeys answers ListStateKeys.
+ *
+ * @generated from protobuf message orcher.host.v1.StateKeys
+ */
+export interface StateKeys {
+    /**
+     * @generated from protobuf field: repeated string keys = 1
+     */
+    keys: string[];
+}
+// ============================================================================
+// Starting a host, and connecting
+// ============================================================================
+// 
+// A language SDK that loads the host as a library through a C interface
+// (sdk-core's liborcher_core) passes its options as these messages' bytes,
+// so an option added later changes no function's signature. Every field is
+// optional: one left unset (zero, empty) takes the host's default.
+
+/**
+ * ConnectOptions says where the engine is, and how to reach it.
+ *
+ * @generated from protobuf message orcher.host.v1.ConnectOptions
+ */
+export interface ConnectOptions {
+    /**
+     * The engine's URL, as http://host:port or https://host:port.
+     *
+     * @generated from protobuf field: string url = 1
+     */
+    url: string;
+    /**
+     * The namespace; empty is "default".
+     *
+     * @generated from protobuf field: string namespace = 2
+     */
+    namespace: string;
+    /**
+     * Sent as a bearer token on every call.
+     *
+     * @generated from protobuf field: string api_key = 3
+     */
+    apiKey: string;
+    /**
+     * Sent on every call, for an engine serving several organizations.
+     *
+     * @generated from protobuf field: string organization_id = 4
+     */
+    organizationId: string;
+    /**
+     * TLS beyond what an https URL gives by itself: a private authority, a
+     * client identity, or another server name.
+     *
+     * @generated from protobuf field: orcher.host.v1.Tls tls = 5
+     */
+    tls?: Tls;
+    /**
+     * How long to wait for a connection.
+     *
+     * @generated from protobuf field: google.protobuf.Duration connect_timeout = 6
+     */
+    connectTimeout?: Duration;
+    /**
+     * The largest message sent or received, in bytes.
+     *
+     * @generated from protobuf field: uint64 max_message_bytes = 7
+     */
+    maxMessageBytes: string;
+    /**
+     * Compresses or encrypts every payload before it leaves the worker or
+     * client, and opens it on the way back.
+     *
+     * @generated from protobuf field: orcher.host.v1.PayloadSeal payload_seal = 8
+     */
+    payloadSeal?: PayloadSeal;
+}
+/**
+ * Tls configures TLS for the connection to the engine.
+ *
+ * @generated from protobuf message orcher.host.v1.Tls
+ */
+export interface Tls {
+    /**
+     * PEM of the authority to verify the engine against; empty uses the
+     * system's trust store.
+     *
+     * @generated from protobuf field: bytes ca_cert = 1
+     */
+    caCert: Uint8Array;
+    /**
+     * PEM of the client certificate and its key, for mutual TLS.
+     *
+     * @generated from protobuf field: bytes client_cert = 2
+     */
+    clientCert: Uint8Array;
+    /**
+     * @generated from protobuf field: bytes client_key = 3
+     */
+    clientKey: Uint8Array;
+    /**
+     * The name to verify the engine's certificate against, instead of the
+     * URL's host.
+     *
+     * @generated from protobuf field: string domain_name = 4
+     */
+    domainName: string;
+}
+/**
+ * PayloadSeal compresses and encrypts payloads (AES-256-GCM).
+ *
+ * @generated from protobuf message orcher.host.v1.PayloadSeal
+ */
+export interface PayloadSeal {
+    /**
+     * The 32-byte key new payloads are encrypted with; empty encrypts nothing.
+     *
+     * @generated from protobuf field: bytes encryption_key = 1
+     */
+    encryptionKey: Uint8Array;
+    /**
+     * The id stored with each payload encrypted with encryption_key.
+     *
+     * @generated from protobuf field: string key_id = 2
+     */
+    keyId: string;
+    /**
+     * Keys no longer used to encrypt, by id, to open payloads they sealed.
+     *
+     * @generated from protobuf field: map<string, bytes> decryption_keys = 3
+     */
+    decryptionKeys: {
+        [key: string]: Uint8Array;
+    };
+    /**
+     * @generated from protobuf field: orcher.host.v1.PayloadCompression compression = 4
+     */
+    compression: PayloadCompression;
+    /**
+     * The most the payloads of one message (an activation, a task, an actor
+     * operation) may open to in all, in bytes; a message over it is refused.
+     * 0 means sdk-core's default, 256 MiB.
+     *
+     * @generated from protobuf field: uint64 max_opened_bytes = 5
+     */
+    maxOpenedBytes: string;
+    /**
+     * Refuse any payload read that is not encrypted, instead of reading it as
+     * plain data, so a payload that skipped encryption is never used. Needs a
+     * key to read with: encryption_key or decryption_keys.
+     *
+     * @generated from protobuf field: bool reject_unencrypted = 6
+     */
+    rejectUnencrypted: boolean;
+}
+/**
+ * HostOptions says what a worker host runs, and how.
+ *
+ * @generated from protobuf message orcher.host.v1.HostOptions
+ */
+export interface HostOptions {
+    /**
+     * @generated from protobuf field: orcher.host.v1.ConnectOptions connection = 1
+     */
+    connection?: ConnectOptions;
+    /**
+     * The task queue the worker serves.
+     *
+     * @generated from protobuf field: string task_queue = 2
+     */
+    taskQueue: string;
+    /**
+     * The worker's name as the engine shows it; empty is made from the
+     * host name and process id.
+     *
+     * @generated from protobuf field: string identity = 3
+     */
+    identity: string;
+    /**
+     * The release the worker's code belongs to.
+     *
+     * @generated from protobuf field: string version_id = 4
+     */
+    versionId: string;
+    /**
+     * The language SDK, reported to the engine.
+     *
+     * @generated from protobuf field: string sdk_name = 5
+     */
+    sdkName: string;
+    /**
+     * @generated from protobuf field: string sdk_version = 6
+     */
+    sdkVersion: string;
+    /**
+     * What the worker runs.
+     *
+     * @generated from protobuf field: repeated string workflow_types = 7
+     */
+    workflowTypes: string[];
+    /**
+     * @generated from protobuf field: repeated string task_types = 8
+     */
+    taskTypes: string[];
+    /**
+     * @generated from protobuf field: repeated orcher.host.v1.ActorHandler actor_handlers = 9
+     */
+    actorHandlers: ActorHandler[];
+    /**
+     * How many of each it runs at once.
+     *
+     * @generated from protobuf field: uint32 max_concurrent_workflows = 10
+     */
+    maxConcurrentWorkflows: number;
+    /**
+     * @generated from protobuf field: uint32 max_concurrent_tasks = 11
+     */
+    maxConcurrentTasks: number;
+    /**
+     * @generated from protobuf field: uint32 max_concurrent_actor_operations = 12
+     */
+    maxConcurrentActorOperations: number;
+    /**
+     * How many polls each driver keeps open, on the polling transport.
+     *
+     * @generated from protobuf field: uint32 workflow_pollers = 13
+     */
+    workflowPollers: number;
+    /**
+     * @generated from protobuf field: uint32 task_pollers = 14
+     */
+    taskPollers: number;
+    /**
+     * @generated from protobuf field: uint32 actor_pollers = 15
+     */
+    actorPollers: number;
+    /**
+     * How often the worker tells the engine it is alive.
+     *
+     * @generated from protobuf field: google.protobuf.Duration heartbeat_interval = 16
+     */
+    heartbeatInterval?: Duration;
+    /**
+     * How many task sessions the worker holds at once.
+     *
+     * @generated from protobuf field: uint32 max_sessions = 17
+     */
+    maxSessions: number;
+    /**
+     * How long shutdown waits for work in hand to finish.
+     *
+     * @generated from protobuf field: google.protobuf.Duration shutdown_grace = 18
+     */
+    shutdownGrace?: Duration;
+    /**
+     * The worker protocol version the SDK's workflow code speaks.
+     *
+     * @generated from protobuf field: uint32 protocol_version = 19
+     */
+    protocolVersion: number;
+    /**
+     * The step-id schemes the SDK's workflow code can replay.
+     *
+     * @generated from protobuf field: repeated orcher.kernel.v1.StepIdScheme step_ids = 20
+     */
+    stepIds: StepIdScheme[];
+    /**
+     * One budget that workflow activations, tasks and actor operations share;
+     * unset limits each by its own concurrency alone.
+     *
+     * @generated from protobuf field: orcher.host.v1.WorkBudget work_budget = 21
+     */
+    workBudget?: WorkBudget;
+    /**
+     * The load over which the worker stops claiming new work; unset never
+     * holds it back.
+     *
+     * @generated from protobuf field: orcher.host.v1.PressureLimits pressure_limits = 22
+     */
+    pressureLimits?: PressureLimits;
+    /**
+     * How the worker receives its workflow activations and tasks.
+     *
+     * @generated from protobuf field: orcher.host.v1.Transport transport = 23
+     */
+    transport: Transport;
+    /**
+     * How many runs the language SDK keeps suspended between activations;
+     * 0 keeps none.
+     *
+     * @generated from protobuf field: uint32 max_live_runs = 24
+     */
+    maxLiveRuns: number;
+    /**
+     * Whether the kernel holds those runs, rather than the language.
+     *
+     * @generated from protobuf field: bool kernel_holds_live_runs = 25
+     */
+    kernelHoldsLiveRuns: boolean;
+    /**
+     * Whether the SDK runs verify activations (replay checks of a new
+     * release).
+     *
+     * @generated from protobuf field: bool verify_activations = 26
+     */
+    verifyActivations: boolean;
+}
+/**
+ * ActorHandler is one operation a worker runs for an actor type.
+ *
+ * @generated from protobuf message orcher.host.v1.ActorHandler
+ */
+export interface ActorHandler {
+    /**
+     * @generated from protobuf field: string actor_name = 1
+     */
+    actorName: string;
+    /**
+     * @generated from protobuf field: string operation = 2
+     */
+    operation: string;
+    /**
+     * @generated from protobuf field: orcher.host.v1.ActorMode mode = 3
+     */
+    mode: ActorMode;
+}
+/**
+ * WorkBudget is a budget of units that a worker's work shares.
+ *
+ * @generated from protobuf message orcher.host.v1.WorkBudget
+ */
+export interface WorkBudget {
+    /**
+     * @generated from protobuf field: uint32 units = 1
+     */
+    units: number;
+    /**
+     * Units one of each takes; 0 is one.
+     *
+     * @generated from protobuf field: uint32 workflow_weight = 2
+     */
+    workflowWeight: number;
+    /**
+     * @generated from protobuf field: uint32 task_weight = 3
+     */
+    taskWeight: number;
+    /**
+     * @generated from protobuf field: uint32 actor_weight = 4
+     */
+    actorWeight: number;
+}
+/**
+ * PressureLimits are the limits over which a worker stops claiming work.
+ * A limit left unset is not checked.
+ *
+ * @generated from protobuf message orcher.host.v1.PressureLimits
+ */
+export interface PressureLimits {
+    /**
+     * The language runtime's event-loop delay, as the SDK reports it.
+     *
+     * @generated from protobuf field: google.protobuf.Duration max_loop_delay = 1
+     */
+    maxLoopDelay?: Duration;
+    /**
+     * The language runtime's queue depth, as the SDK reports it.
+     *
+     * @generated from protobuf field: uint32 max_queue_depth = 2
+     */
+    maxQueueDepth: number;
+    /**
+     * The process's resident memory.
+     *
+     * @generated from protobuf field: uint64 max_memory_bytes = 3
+     */
+    maxMemoryBytes: string;
+    /**
+     * The process's share of the machine's CPU, from 0 to 1.
+     *
+     * @generated from protobuf field: double max_cpu = 4
+     */
+    maxCpu: number;
+}
+// ============================================================================
+// Logs
+// ============================================================================
+
+/**
+ * LogRecord is one log event of the host, handed to the language the way work
+ * is, for it to write through its own logging. Without them a language whose
+ * host runs in-process (Java, Go) sees none of the host's warnings.
+ *
+ * @generated from protobuf message orcher.host.v1.LogRecord
+ */
+export interface LogRecord {
+    /**
+     * How severe the event is.
+     *
+     * @generated from protobuf field: orcher.host.v1.LogLevel level = 1
+     */
+    level: LogLevel;
+    /**
+     * Where it was logged: the tracing target, such as
+     * `orcher_sdk_core::worker::poll`.
+     *
+     * @generated from protobuf field: string target = 2
+     */
+    target: string;
+    /**
+     * The event's message.
+     *
+     * @generated from protobuf field: string message = 3
+     */
+    message: string;
+    /**
+     * The event's other fields, each as text.
+     *
+     * @generated from protobuf field: map<string, string> fields = 4
+     */
+    fields: {
+        [key: string]: string;
+    };
+    /**
+     * When it was logged.
+     *
+     * @generated from protobuf field: google.protobuf.Timestamp time = 5
+     */
+    time?: Timestamp;
+    /**
+     * How many records were dropped just before this one because the queue
+     * of records the language had not taken yet was full.
+     *
+     * @generated from protobuf field: uint64 dropped_before = 6
+     */
+    droppedBefore: string;
+}
 /**
  * ActorMode is how an operation shares an actor with others.
  *
@@ -463,6 +1061,72 @@ export enum ActorMode {
      * @generated from protobuf enum value: ACTOR_MODE_SHARED = 2;
      */
     SHARED = 2
+}
+/**
+ * PayloadCompression is how payloads are compressed before they are sealed.
+ *
+ * @generated from protobuf enum orcher.host.v1.PayloadCompression
+ */
+export enum PayloadCompression {
+    /**
+     * @generated from protobuf enum value: PAYLOAD_COMPRESSION_NONE = 0;
+     */
+    NONE = 0,
+    /**
+     * @generated from protobuf enum value: PAYLOAD_COMPRESSION_GZIP = 1;
+     */
+    GZIP = 1
+}
+/**
+ * Transport is how a worker receives its work.
+ *
+ * @generated from protobuf enum orcher.host.v1.Transport
+ */
+export enum Transport {
+    /**
+     * Long-polls the engine. The default.
+     *
+     * @generated from protobuf enum value: TRANSPORT_POLL = 0;
+     */
+    POLL = 0,
+    /**
+     * One WorkerSession stream on which the engine pushes work; polls
+     * instead where the engine does not serve it.
+     *
+     * @generated from protobuf enum value: TRANSPORT_STREAM = 1;
+     */
+    STREAM = 1
+}
+/**
+ * LogLevel is a log event's severity, as tracing names it.
+ *
+ * @generated from protobuf enum orcher.host.v1.LogLevel
+ */
+export enum LogLevel {
+    /**
+     * @generated from protobuf enum value: LOG_LEVEL_UNSPECIFIED = 0;
+     */
+    UNSPECIFIED = 0,
+    /**
+     * @generated from protobuf enum value: LOG_LEVEL_TRACE = 1;
+     */
+    TRACE = 1,
+    /**
+     * @generated from protobuf enum value: LOG_LEVEL_DEBUG = 2;
+     */
+    DEBUG = 2,
+    /**
+     * @generated from protobuf enum value: LOG_LEVEL_INFO = 3;
+     */
+    INFO = 3,
+    /**
+     * @generated from protobuf enum value: LOG_LEVEL_WARN = 4;
+     */
+    WARN = 4,
+    /**
+     * @generated from protobuf enum value: LOG_LEVEL_ERROR = 5;
+     */
+    ERROR = 5
 }
 // @generated message type with reflection information, may provide speed optimized methods
 class TaskAssignment$Type extends MessageType<TaskAssignment> {
@@ -1311,3 +1975,1339 @@ class ActorResult$Type extends MessageType<ActorResult> {
  * @generated MessageType for protobuf message orcher.host.v1.ActorResult
  */
 export const ActorResult = new ActorResult$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class StateScope$Type extends MessageType<StateScope> {
+    constructor() {
+        super("orcher.host.v1.StateScope", [
+            { no: 1, name: "actor_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "operation_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<StateScope>): StateScope {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.actorName = "";
+        message.key = "";
+        message.executionId = "";
+        message.operationId = "";
+        if (value !== undefined)
+            reflectionMergePartial<StateScope>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: StateScope): StateScope {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string actor_name */ 1:
+                    message.actorName = reader.string();
+                    break;
+                case /* string key */ 2:
+                    message.key = reader.string();
+                    break;
+                case /* string execution_id */ 3:
+                    message.executionId = reader.string();
+                    break;
+                case /* string operation_id */ 4:
+                    message.operationId = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: StateScope, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string actor_name = 1; */
+        if (message.actorName !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.actorName);
+        /* string key = 2; */
+        if (message.key !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.key);
+        /* string execution_id = 3; */
+        if (message.executionId !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.executionId);
+        /* string operation_id = 4; */
+        if (message.operationId !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.operationId);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.StateScope
+ */
+export const StateScope = new StateScope$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class GetState$Type extends MessageType<GetState> {
+    constructor() {
+        super("orcher.host.v1.GetState", [
+            { no: 1, name: "scope", kind: "message", T: () => StateScope },
+            { no: 2, name: "state_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<GetState>): GetState {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.stateKey = "";
+        if (value !== undefined)
+            reflectionMergePartial<GetState>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: GetState): GetState {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* orcher.host.v1.StateScope scope */ 1:
+                    message.scope = StateScope.internalBinaryRead(reader, reader.uint32(), options, message.scope);
+                    break;
+                case /* string state_key */ 2:
+                    message.stateKey = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: GetState, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* orcher.host.v1.StateScope scope = 1; */
+        if (message.scope)
+            StateScope.internalBinaryWrite(message.scope, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* string state_key = 2; */
+        if (message.stateKey !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.stateKey);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.GetState
+ */
+export const GetState = new GetState$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class StateEntry$Type extends MessageType<StateEntry> {
+    constructor() {
+        super("orcher.host.v1.StateEntry", [
+            { no: 1, name: "found", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 2, name: "value", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 3, name: "version", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<StateEntry>): StateEntry {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.found = false;
+        message.value = new Uint8Array(0);
+        message.version = "";
+        if (value !== undefined)
+            reflectionMergePartial<StateEntry>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: StateEntry): StateEntry {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* bool found */ 1:
+                    message.found = reader.bool();
+                    break;
+                case /* bytes value */ 2:
+                    message.value = reader.bytes();
+                    break;
+                case /* string version */ 3:
+                    message.version = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: StateEntry, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* bool found = 1; */
+        if (message.found !== false)
+            writer.tag(1, WireType.Varint).bool(message.found);
+        /* bytes value = 2; */
+        if (message.value.length)
+            writer.tag(2, WireType.LengthDelimited).bytes(message.value);
+        /* string version = 3; */
+        if (message.version !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.version);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.StateEntry
+ */
+export const StateEntry = new StateEntry$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SetState$Type extends MessageType<SetState> {
+    constructor() {
+        super("orcher.host.v1.SetState", [
+            { no: 1, name: "scope", kind: "message", T: () => StateScope },
+            { no: 2, name: "state_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "value", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 4, name: "expected_version", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<SetState>): SetState {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.stateKey = "";
+        message.value = new Uint8Array(0);
+        if (value !== undefined)
+            reflectionMergePartial<SetState>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SetState): SetState {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* orcher.host.v1.StateScope scope */ 1:
+                    message.scope = StateScope.internalBinaryRead(reader, reader.uint32(), options, message.scope);
+                    break;
+                case /* string state_key */ 2:
+                    message.stateKey = reader.string();
+                    break;
+                case /* bytes value */ 3:
+                    message.value = reader.bytes();
+                    break;
+                case /* optional string expected_version */ 4:
+                    message.expectedVersion = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: SetState, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* orcher.host.v1.StateScope scope = 1; */
+        if (message.scope)
+            StateScope.internalBinaryWrite(message.scope, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* string state_key = 2; */
+        if (message.stateKey !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.stateKey);
+        /* bytes value = 3; */
+        if (message.value.length)
+            writer.tag(3, WireType.LengthDelimited).bytes(message.value);
+        /* optional string expected_version = 4; */
+        if (message.expectedVersion !== undefined)
+            writer.tag(4, WireType.LengthDelimited).string(message.expectedVersion);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.SetState
+ */
+export const SetState = new SetState$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class StateWritten$Type extends MessageType<StateWritten> {
+    constructor() {
+        super("orcher.host.v1.StateWritten", [
+            { no: 1, name: "version", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<StateWritten>): StateWritten {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.version = "";
+        if (value !== undefined)
+            reflectionMergePartial<StateWritten>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: StateWritten): StateWritten {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string version */ 1:
+                    message.version = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: StateWritten, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string version = 1; */
+        if (message.version !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.version);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.StateWritten
+ */
+export const StateWritten = new StateWritten$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class DeleteState$Type extends MessageType<DeleteState> {
+    constructor() {
+        super("orcher.host.v1.DeleteState", [
+            { no: 1, name: "scope", kind: "message", T: () => StateScope },
+            { no: 2, name: "state_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<DeleteState>): DeleteState {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.stateKey = "";
+        if (value !== undefined)
+            reflectionMergePartial<DeleteState>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: DeleteState): DeleteState {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* orcher.host.v1.StateScope scope */ 1:
+                    message.scope = StateScope.internalBinaryRead(reader, reader.uint32(), options, message.scope);
+                    break;
+                case /* string state_key */ 2:
+                    message.stateKey = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: DeleteState, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* orcher.host.v1.StateScope scope = 1; */
+        if (message.scope)
+            StateScope.internalBinaryWrite(message.scope, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* string state_key = 2; */
+        if (message.stateKey !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.stateKey);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.DeleteState
+ */
+export const DeleteState = new DeleteState$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class StateDeleted$Type extends MessageType<StateDeleted> {
+    constructor() {
+        super("orcher.host.v1.StateDeleted", [
+            { no: 1, name: "deleted", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<StateDeleted>): StateDeleted {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.deleted = false;
+        if (value !== undefined)
+            reflectionMergePartial<StateDeleted>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: StateDeleted): StateDeleted {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* bool deleted */ 1:
+                    message.deleted = reader.bool();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: StateDeleted, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* bool deleted = 1; */
+        if (message.deleted !== false)
+            writer.tag(1, WireType.Varint).bool(message.deleted);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.StateDeleted
+ */
+export const StateDeleted = new StateDeleted$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ListStateKeys$Type extends MessageType<ListStateKeys> {
+    constructor() {
+        super("orcher.host.v1.ListStateKeys", [
+            { no: 1, name: "scope", kind: "message", T: () => StateScope },
+            { no: 2, name: "prefix", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<ListStateKeys>): ListStateKeys {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.prefix = "";
+        if (value !== undefined)
+            reflectionMergePartial<ListStateKeys>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ListStateKeys): ListStateKeys {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* orcher.host.v1.StateScope scope */ 1:
+                    message.scope = StateScope.internalBinaryRead(reader, reader.uint32(), options, message.scope);
+                    break;
+                case /* string prefix */ 2:
+                    message.prefix = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ListStateKeys, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* orcher.host.v1.StateScope scope = 1; */
+        if (message.scope)
+            StateScope.internalBinaryWrite(message.scope, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* string prefix = 2; */
+        if (message.prefix !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.prefix);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.ListStateKeys
+ */
+export const ListStateKeys = new ListStateKeys$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class StateKeys$Type extends MessageType<StateKeys> {
+    constructor() {
+        super("orcher.host.v1.StateKeys", [
+            { no: 1, name: "keys", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<StateKeys>): StateKeys {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.keys = [];
+        if (value !== undefined)
+            reflectionMergePartial<StateKeys>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: StateKeys): StateKeys {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated string keys */ 1:
+                    message.keys.push(reader.string());
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: StateKeys, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated string keys = 1; */
+        for (let i = 0; i < message.keys.length; i++)
+            writer.tag(1, WireType.LengthDelimited).string(message.keys[i]);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.StateKeys
+ */
+export const StateKeys = new StateKeys$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ConnectOptions$Type extends MessageType<ConnectOptions> {
+    constructor() {
+        super("orcher.host.v1.ConnectOptions", [
+            { no: 1, name: "url", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "api_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "organization_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "tls", kind: "message", T: () => Tls },
+            { no: 6, name: "connect_timeout", kind: "message", T: () => Duration },
+            { no: 7, name: "max_message_bytes", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 8, name: "payload_seal", kind: "message", T: () => PayloadSeal }
+        ]);
+    }
+    override create(value?: PartialMessage<ConnectOptions>): ConnectOptions {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.url = "";
+        message.namespace = "";
+        message.apiKey = "";
+        message.organizationId = "";
+        message.maxMessageBytes = "0";
+        if (value !== undefined)
+            reflectionMergePartial<ConnectOptions>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ConnectOptions): ConnectOptions {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string url */ 1:
+                    message.url = reader.string();
+                    break;
+                case /* string namespace */ 2:
+                    message.namespace = reader.string();
+                    break;
+                case /* string api_key */ 3:
+                    message.apiKey = reader.string();
+                    break;
+                case /* string organization_id */ 4:
+                    message.organizationId = reader.string();
+                    break;
+                case /* orcher.host.v1.Tls tls */ 5:
+                    message.tls = Tls.internalBinaryRead(reader, reader.uint32(), options, message.tls);
+                    break;
+                case /* google.protobuf.Duration connect_timeout */ 6:
+                    message.connectTimeout = Duration.internalBinaryRead(reader, reader.uint32(), options, message.connectTimeout);
+                    break;
+                case /* uint64 max_message_bytes */ 7:
+                    message.maxMessageBytes = reader.uint64().toString();
+                    break;
+                case /* orcher.host.v1.PayloadSeal payload_seal */ 8:
+                    message.payloadSeal = PayloadSeal.internalBinaryRead(reader, reader.uint32(), options, message.payloadSeal);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ConnectOptions, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string url = 1; */
+        if (message.url !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.url);
+        /* string namespace = 2; */
+        if (message.namespace !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.namespace);
+        /* string api_key = 3; */
+        if (message.apiKey !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.apiKey);
+        /* string organization_id = 4; */
+        if (message.organizationId !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.organizationId);
+        /* orcher.host.v1.Tls tls = 5; */
+        if (message.tls)
+            Tls.internalBinaryWrite(message.tls, writer.tag(5, WireType.LengthDelimited).fork(), options).join();
+        /* google.protobuf.Duration connect_timeout = 6; */
+        if (message.connectTimeout)
+            Duration.internalBinaryWrite(message.connectTimeout, writer.tag(6, WireType.LengthDelimited).fork(), options).join();
+        /* uint64 max_message_bytes = 7; */
+        if (message.maxMessageBytes !== "0")
+            writer.tag(7, WireType.Varint).uint64(message.maxMessageBytes);
+        /* orcher.host.v1.PayloadSeal payload_seal = 8; */
+        if (message.payloadSeal)
+            PayloadSeal.internalBinaryWrite(message.payloadSeal, writer.tag(8, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.ConnectOptions
+ */
+export const ConnectOptions = new ConnectOptions$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class Tls$Type extends MessageType<Tls> {
+    constructor() {
+        super("orcher.host.v1.Tls", [
+            { no: 1, name: "ca_cert", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 2, name: "client_cert", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 3, name: "client_key", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 4, name: "domain_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<Tls>): Tls {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.caCert = new Uint8Array(0);
+        message.clientCert = new Uint8Array(0);
+        message.clientKey = new Uint8Array(0);
+        message.domainName = "";
+        if (value !== undefined)
+            reflectionMergePartial<Tls>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: Tls): Tls {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* bytes ca_cert */ 1:
+                    message.caCert = reader.bytes();
+                    break;
+                case /* bytes client_cert */ 2:
+                    message.clientCert = reader.bytes();
+                    break;
+                case /* bytes client_key */ 3:
+                    message.clientKey = reader.bytes();
+                    break;
+                case /* string domain_name */ 4:
+                    message.domainName = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: Tls, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* bytes ca_cert = 1; */
+        if (message.caCert.length)
+            writer.tag(1, WireType.LengthDelimited).bytes(message.caCert);
+        /* bytes client_cert = 2; */
+        if (message.clientCert.length)
+            writer.tag(2, WireType.LengthDelimited).bytes(message.clientCert);
+        /* bytes client_key = 3; */
+        if (message.clientKey.length)
+            writer.tag(3, WireType.LengthDelimited).bytes(message.clientKey);
+        /* string domain_name = 4; */
+        if (message.domainName !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.domainName);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.Tls
+ */
+export const Tls = new Tls$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class PayloadSeal$Type extends MessageType<PayloadSeal> {
+    constructor() {
+        super("orcher.host.v1.PayloadSeal", [
+            { no: 1, name: "encryption_key", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 2, name: "key_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "decryption_keys", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 12 /*ScalarType.BYTES*/ } },
+            { no: 4, name: "compression", kind: "enum", T: () => ["orcher.host.v1.PayloadCompression", PayloadCompression, "PAYLOAD_COMPRESSION_"] },
+            { no: 5, name: "max_opened_bytes", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 6, name: "reject_unencrypted", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<PayloadSeal>): PayloadSeal {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.encryptionKey = new Uint8Array(0);
+        message.keyId = "";
+        message.decryptionKeys = {};
+        message.compression = 0;
+        message.maxOpenedBytes = "0";
+        message.rejectUnencrypted = false;
+        if (value !== undefined)
+            reflectionMergePartial<PayloadSeal>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: PayloadSeal): PayloadSeal {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* bytes encryption_key */ 1:
+                    message.encryptionKey = reader.bytes();
+                    break;
+                case /* string key_id */ 2:
+                    message.keyId = reader.string();
+                    break;
+                case /* map<string, bytes> decryption_keys */ 3:
+                    this.binaryReadMap3(message.decryptionKeys, reader, options);
+                    break;
+                case /* orcher.host.v1.PayloadCompression compression */ 4:
+                    message.compression = reader.int32();
+                    break;
+                case /* uint64 max_opened_bytes */ 5:
+                    message.maxOpenedBytes = reader.uint64().toString();
+                    break;
+                case /* bool reject_unencrypted */ 6:
+                    message.rejectUnencrypted = reader.bool();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    private binaryReadMap3(map: PayloadSeal["decryptionKeys"], reader: IBinaryReader, options: BinaryReadOptions): void {
+        let len = reader.uint32(), end = reader.pos + len, key: keyof PayloadSeal["decryptionKeys"] | undefined, val: PayloadSeal["decryptionKeys"][any] | undefined;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case 1:
+                    key = reader.string();
+                    break;
+                case 2:
+                    val = reader.bytes();
+                    break;
+                default: throw new globalThis.Error("unknown map entry field for orcher.host.v1.PayloadSeal.decryption_keys");
+            }
+        }
+        map[key ?? ""] = val ?? new Uint8Array(0);
+    }
+    override internalBinaryWrite(message: PayloadSeal, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* bytes encryption_key = 1; */
+        if (message.encryptionKey.length)
+            writer.tag(1, WireType.LengthDelimited).bytes(message.encryptionKey);
+        /* string key_id = 2; */
+        if (message.keyId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.keyId);
+        /* map<string, bytes> decryption_keys = 3; */
+        for (let k of globalThis.Object.keys(message.decryptionKeys))
+            writer.tag(3, WireType.LengthDelimited).fork().tag(1, WireType.LengthDelimited).string(k).tag(2, WireType.LengthDelimited).bytes(message.decryptionKeys[k]).join();
+        /* orcher.host.v1.PayloadCompression compression = 4; */
+        if (message.compression !== 0)
+            writer.tag(4, WireType.Varint).int32(message.compression);
+        /* uint64 max_opened_bytes = 5; */
+        if (message.maxOpenedBytes !== "0")
+            writer.tag(5, WireType.Varint).uint64(message.maxOpenedBytes);
+        /* bool reject_unencrypted = 6; */
+        if (message.rejectUnencrypted !== false)
+            writer.tag(6, WireType.Varint).bool(message.rejectUnencrypted);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.PayloadSeal
+ */
+export const PayloadSeal = new PayloadSeal$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class HostOptions$Type extends MessageType<HostOptions> {
+    constructor() {
+        super("orcher.host.v1.HostOptions", [
+            { no: 1, name: "connection", kind: "message", T: () => ConnectOptions },
+            { no: 2, name: "task_queue", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "version_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "sdk_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 6, name: "sdk_version", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 7, name: "workflow_types", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ },
+            { no: 8, name: "task_types", kind: "scalar", repeat: 2 /*RepeatType.UNPACKED*/, T: 9 /*ScalarType.STRING*/ },
+            { no: 9, name: "actor_handlers", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => ActorHandler },
+            { no: 10, name: "max_concurrent_workflows", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 11, name: "max_concurrent_tasks", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 12, name: "max_concurrent_actor_operations", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 13, name: "workflow_pollers", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 14, name: "task_pollers", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 15, name: "actor_pollers", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 16, name: "heartbeat_interval", kind: "message", T: () => Duration },
+            { no: 17, name: "max_sessions", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 18, name: "shutdown_grace", kind: "message", T: () => Duration },
+            { no: 19, name: "protocol_version", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 20, name: "step_ids", kind: "enum", repeat: 1 /*RepeatType.PACKED*/, T: () => ["orcher.kernel.v1.StepIdScheme", StepIdScheme, "STEP_ID_SCHEME_"] },
+            { no: 21, name: "work_budget", kind: "message", T: () => WorkBudget },
+            { no: 22, name: "pressure_limits", kind: "message", T: () => PressureLimits },
+            { no: 23, name: "transport", kind: "enum", T: () => ["orcher.host.v1.Transport", Transport, "TRANSPORT_"] },
+            { no: 24, name: "max_live_runs", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 25, name: "kernel_holds_live_runs", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
+            { no: 26, name: "verify_activations", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<HostOptions>): HostOptions {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.taskQueue = "";
+        message.identity = "";
+        message.versionId = "";
+        message.sdkName = "";
+        message.sdkVersion = "";
+        message.workflowTypes = [];
+        message.taskTypes = [];
+        message.actorHandlers = [];
+        message.maxConcurrentWorkflows = 0;
+        message.maxConcurrentTasks = 0;
+        message.maxConcurrentActorOperations = 0;
+        message.workflowPollers = 0;
+        message.taskPollers = 0;
+        message.actorPollers = 0;
+        message.maxSessions = 0;
+        message.protocolVersion = 0;
+        message.stepIds = [];
+        message.transport = 0;
+        message.maxLiveRuns = 0;
+        message.kernelHoldsLiveRuns = false;
+        message.verifyActivations = false;
+        if (value !== undefined)
+            reflectionMergePartial<HostOptions>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: HostOptions): HostOptions {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* orcher.host.v1.ConnectOptions connection */ 1:
+                    message.connection = ConnectOptions.internalBinaryRead(reader, reader.uint32(), options, message.connection);
+                    break;
+                case /* string task_queue */ 2:
+                    message.taskQueue = reader.string();
+                    break;
+                case /* string identity */ 3:
+                    message.identity = reader.string();
+                    break;
+                case /* string version_id */ 4:
+                    message.versionId = reader.string();
+                    break;
+                case /* string sdk_name */ 5:
+                    message.sdkName = reader.string();
+                    break;
+                case /* string sdk_version */ 6:
+                    message.sdkVersion = reader.string();
+                    break;
+                case /* repeated string workflow_types */ 7:
+                    message.workflowTypes.push(reader.string());
+                    break;
+                case /* repeated string task_types */ 8:
+                    message.taskTypes.push(reader.string());
+                    break;
+                case /* repeated orcher.host.v1.ActorHandler actor_handlers */ 9:
+                    message.actorHandlers.push(ActorHandler.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* uint32 max_concurrent_workflows */ 10:
+                    message.maxConcurrentWorkflows = reader.uint32();
+                    break;
+                case /* uint32 max_concurrent_tasks */ 11:
+                    message.maxConcurrentTasks = reader.uint32();
+                    break;
+                case /* uint32 max_concurrent_actor_operations */ 12:
+                    message.maxConcurrentActorOperations = reader.uint32();
+                    break;
+                case /* uint32 workflow_pollers */ 13:
+                    message.workflowPollers = reader.uint32();
+                    break;
+                case /* uint32 task_pollers */ 14:
+                    message.taskPollers = reader.uint32();
+                    break;
+                case /* uint32 actor_pollers */ 15:
+                    message.actorPollers = reader.uint32();
+                    break;
+                case /* google.protobuf.Duration heartbeat_interval */ 16:
+                    message.heartbeatInterval = Duration.internalBinaryRead(reader, reader.uint32(), options, message.heartbeatInterval);
+                    break;
+                case /* uint32 max_sessions */ 17:
+                    message.maxSessions = reader.uint32();
+                    break;
+                case /* google.protobuf.Duration shutdown_grace */ 18:
+                    message.shutdownGrace = Duration.internalBinaryRead(reader, reader.uint32(), options, message.shutdownGrace);
+                    break;
+                case /* uint32 protocol_version */ 19:
+                    message.protocolVersion = reader.uint32();
+                    break;
+                case /* repeated orcher.kernel.v1.StepIdScheme step_ids */ 20:
+                    if (wireType === WireType.LengthDelimited)
+                        for (let e = reader.int32() + reader.pos; reader.pos < e;)
+                            message.stepIds.push(reader.int32());
+                    else
+                        message.stepIds.push(reader.int32());
+                    break;
+                case /* orcher.host.v1.WorkBudget work_budget */ 21:
+                    message.workBudget = WorkBudget.internalBinaryRead(reader, reader.uint32(), options, message.workBudget);
+                    break;
+                case /* orcher.host.v1.PressureLimits pressure_limits */ 22:
+                    message.pressureLimits = PressureLimits.internalBinaryRead(reader, reader.uint32(), options, message.pressureLimits);
+                    break;
+                case /* orcher.host.v1.Transport transport */ 23:
+                    message.transport = reader.int32();
+                    break;
+                case /* uint32 max_live_runs */ 24:
+                    message.maxLiveRuns = reader.uint32();
+                    break;
+                case /* bool kernel_holds_live_runs */ 25:
+                    message.kernelHoldsLiveRuns = reader.bool();
+                    break;
+                case /* bool verify_activations */ 26:
+                    message.verifyActivations = reader.bool();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: HostOptions, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* orcher.host.v1.ConnectOptions connection = 1; */
+        if (message.connection)
+            ConnectOptions.internalBinaryWrite(message.connection, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* string task_queue = 2; */
+        if (message.taskQueue !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.taskQueue);
+        /* string identity = 3; */
+        if (message.identity !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.identity);
+        /* string version_id = 4; */
+        if (message.versionId !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.versionId);
+        /* string sdk_name = 5; */
+        if (message.sdkName !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.sdkName);
+        /* string sdk_version = 6; */
+        if (message.sdkVersion !== "")
+            writer.tag(6, WireType.LengthDelimited).string(message.sdkVersion);
+        /* repeated string workflow_types = 7; */
+        for (let i = 0; i < message.workflowTypes.length; i++)
+            writer.tag(7, WireType.LengthDelimited).string(message.workflowTypes[i]);
+        /* repeated string task_types = 8; */
+        for (let i = 0; i < message.taskTypes.length; i++)
+            writer.tag(8, WireType.LengthDelimited).string(message.taskTypes[i]);
+        /* repeated orcher.host.v1.ActorHandler actor_handlers = 9; */
+        for (let i = 0; i < message.actorHandlers.length; i++)
+            ActorHandler.internalBinaryWrite(message.actorHandlers[i], writer.tag(9, WireType.LengthDelimited).fork(), options).join();
+        /* uint32 max_concurrent_workflows = 10; */
+        if (message.maxConcurrentWorkflows !== 0)
+            writer.tag(10, WireType.Varint).uint32(message.maxConcurrentWorkflows);
+        /* uint32 max_concurrent_tasks = 11; */
+        if (message.maxConcurrentTasks !== 0)
+            writer.tag(11, WireType.Varint).uint32(message.maxConcurrentTasks);
+        /* uint32 max_concurrent_actor_operations = 12; */
+        if (message.maxConcurrentActorOperations !== 0)
+            writer.tag(12, WireType.Varint).uint32(message.maxConcurrentActorOperations);
+        /* uint32 workflow_pollers = 13; */
+        if (message.workflowPollers !== 0)
+            writer.tag(13, WireType.Varint).uint32(message.workflowPollers);
+        /* uint32 task_pollers = 14; */
+        if (message.taskPollers !== 0)
+            writer.tag(14, WireType.Varint).uint32(message.taskPollers);
+        /* uint32 actor_pollers = 15; */
+        if (message.actorPollers !== 0)
+            writer.tag(15, WireType.Varint).uint32(message.actorPollers);
+        /* google.protobuf.Duration heartbeat_interval = 16; */
+        if (message.heartbeatInterval)
+            Duration.internalBinaryWrite(message.heartbeatInterval, writer.tag(16, WireType.LengthDelimited).fork(), options).join();
+        /* uint32 max_sessions = 17; */
+        if (message.maxSessions !== 0)
+            writer.tag(17, WireType.Varint).uint32(message.maxSessions);
+        /* google.protobuf.Duration shutdown_grace = 18; */
+        if (message.shutdownGrace)
+            Duration.internalBinaryWrite(message.shutdownGrace, writer.tag(18, WireType.LengthDelimited).fork(), options).join();
+        /* uint32 protocol_version = 19; */
+        if (message.protocolVersion !== 0)
+            writer.tag(19, WireType.Varint).uint32(message.protocolVersion);
+        /* repeated orcher.kernel.v1.StepIdScheme step_ids = 20; */
+        if (message.stepIds.length) {
+            writer.tag(20, WireType.LengthDelimited).fork();
+            for (let i = 0; i < message.stepIds.length; i++)
+                writer.int32(message.stepIds[i]);
+            writer.join();
+        }
+        /* orcher.host.v1.WorkBudget work_budget = 21; */
+        if (message.workBudget)
+            WorkBudget.internalBinaryWrite(message.workBudget, writer.tag(21, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.host.v1.PressureLimits pressure_limits = 22; */
+        if (message.pressureLimits)
+            PressureLimits.internalBinaryWrite(message.pressureLimits, writer.tag(22, WireType.LengthDelimited).fork(), options).join();
+        /* orcher.host.v1.Transport transport = 23; */
+        if (message.transport !== 0)
+            writer.tag(23, WireType.Varint).int32(message.transport);
+        /* uint32 max_live_runs = 24; */
+        if (message.maxLiveRuns !== 0)
+            writer.tag(24, WireType.Varint).uint32(message.maxLiveRuns);
+        /* bool kernel_holds_live_runs = 25; */
+        if (message.kernelHoldsLiveRuns !== false)
+            writer.tag(25, WireType.Varint).bool(message.kernelHoldsLiveRuns);
+        /* bool verify_activations = 26; */
+        if (message.verifyActivations !== false)
+            writer.tag(26, WireType.Varint).bool(message.verifyActivations);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.HostOptions
+ */
+export const HostOptions = new HostOptions$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ActorHandler$Type extends MessageType<ActorHandler> {
+    constructor() {
+        super("orcher.host.v1.ActorHandler", [
+            { no: 1, name: "actor_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "operation", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "mode", kind: "enum", T: () => ["orcher.host.v1.ActorMode", ActorMode, "ACTOR_MODE_"] }
+        ]);
+    }
+    override create(value?: PartialMessage<ActorHandler>): ActorHandler {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.actorName = "";
+        message.operation = "";
+        message.mode = 0;
+        if (value !== undefined)
+            reflectionMergePartial<ActorHandler>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ActorHandler): ActorHandler {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string actor_name */ 1:
+                    message.actorName = reader.string();
+                    break;
+                case /* string operation */ 2:
+                    message.operation = reader.string();
+                    break;
+                case /* orcher.host.v1.ActorMode mode */ 3:
+                    message.mode = reader.int32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: ActorHandler, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string actor_name = 1; */
+        if (message.actorName !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.actorName);
+        /* string operation = 2; */
+        if (message.operation !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.operation);
+        /* orcher.host.v1.ActorMode mode = 3; */
+        if (message.mode !== 0)
+            writer.tag(3, WireType.Varint).int32(message.mode);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.ActorHandler
+ */
+export const ActorHandler = new ActorHandler$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class WorkBudget$Type extends MessageType<WorkBudget> {
+    constructor() {
+        super("orcher.host.v1.WorkBudget", [
+            { no: 1, name: "units", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 2, name: "workflow_weight", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 3, name: "task_weight", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 4, name: "actor_weight", kind: "scalar", T: 13 /*ScalarType.UINT32*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<WorkBudget>): WorkBudget {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.units = 0;
+        message.workflowWeight = 0;
+        message.taskWeight = 0;
+        message.actorWeight = 0;
+        if (value !== undefined)
+            reflectionMergePartial<WorkBudget>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: WorkBudget): WorkBudget {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* uint32 units */ 1:
+                    message.units = reader.uint32();
+                    break;
+                case /* uint32 workflow_weight */ 2:
+                    message.workflowWeight = reader.uint32();
+                    break;
+                case /* uint32 task_weight */ 3:
+                    message.taskWeight = reader.uint32();
+                    break;
+                case /* uint32 actor_weight */ 4:
+                    message.actorWeight = reader.uint32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: WorkBudget, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* uint32 units = 1; */
+        if (message.units !== 0)
+            writer.tag(1, WireType.Varint).uint32(message.units);
+        /* uint32 workflow_weight = 2; */
+        if (message.workflowWeight !== 0)
+            writer.tag(2, WireType.Varint).uint32(message.workflowWeight);
+        /* uint32 task_weight = 3; */
+        if (message.taskWeight !== 0)
+            writer.tag(3, WireType.Varint).uint32(message.taskWeight);
+        /* uint32 actor_weight = 4; */
+        if (message.actorWeight !== 0)
+            writer.tag(4, WireType.Varint).uint32(message.actorWeight);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.WorkBudget
+ */
+export const WorkBudget = new WorkBudget$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class PressureLimits$Type extends MessageType<PressureLimits> {
+    constructor() {
+        super("orcher.host.v1.PressureLimits", [
+            { no: 1, name: "max_loop_delay", kind: "message", T: () => Duration },
+            { no: 2, name: "max_queue_depth", kind: "scalar", T: 13 /*ScalarType.UINT32*/ },
+            { no: 3, name: "max_memory_bytes", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 4, name: "max_cpu", kind: "scalar", T: 1 /*ScalarType.DOUBLE*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<PressureLimits>): PressureLimits {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.maxQueueDepth = 0;
+        message.maxMemoryBytes = "0";
+        message.maxCpu = 0;
+        if (value !== undefined)
+            reflectionMergePartial<PressureLimits>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: PressureLimits): PressureLimits {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* google.protobuf.Duration max_loop_delay */ 1:
+                    message.maxLoopDelay = Duration.internalBinaryRead(reader, reader.uint32(), options, message.maxLoopDelay);
+                    break;
+                case /* uint32 max_queue_depth */ 2:
+                    message.maxQueueDepth = reader.uint32();
+                    break;
+                case /* uint64 max_memory_bytes */ 3:
+                    message.maxMemoryBytes = reader.uint64().toString();
+                    break;
+                case /* double max_cpu */ 4:
+                    message.maxCpu = reader.double();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: PressureLimits, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* google.protobuf.Duration max_loop_delay = 1; */
+        if (message.maxLoopDelay)
+            Duration.internalBinaryWrite(message.maxLoopDelay, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* uint32 max_queue_depth = 2; */
+        if (message.maxQueueDepth !== 0)
+            writer.tag(2, WireType.Varint).uint32(message.maxQueueDepth);
+        /* uint64 max_memory_bytes = 3; */
+        if (message.maxMemoryBytes !== "0")
+            writer.tag(3, WireType.Varint).uint64(message.maxMemoryBytes);
+        /* double max_cpu = 4; */
+        if (message.maxCpu !== 0)
+            writer.tag(4, WireType.Bit64).double(message.maxCpu);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.PressureLimits
+ */
+export const PressureLimits = new PressureLimits$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class LogRecord$Type extends MessageType<LogRecord> {
+    constructor() {
+        super("orcher.host.v1.LogRecord", [
+            { no: 1, name: "level", kind: "enum", T: () => ["orcher.host.v1.LogLevel", LogLevel, "LOG_LEVEL_"] },
+            { no: 2, name: "target", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "message", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "fields", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
+            { no: 5, name: "time", kind: "message", T: () => Timestamp },
+            { no: 6, name: "dropped_before", kind: "scalar", T: 4 /*ScalarType.UINT64*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<LogRecord>): LogRecord {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.level = 0;
+        message.target = "";
+        message.message = "";
+        message.fields = {};
+        message.droppedBefore = "0";
+        if (value !== undefined)
+            reflectionMergePartial<LogRecord>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: LogRecord): LogRecord {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* orcher.host.v1.LogLevel level */ 1:
+                    message.level = reader.int32();
+                    break;
+                case /* string target */ 2:
+                    message.target = reader.string();
+                    break;
+                case /* string message */ 3:
+                    message.message = reader.string();
+                    break;
+                case /* map<string, string> fields */ 4:
+                    this.binaryReadMap4(message.fields, reader, options);
+                    break;
+                case /* google.protobuf.Timestamp time */ 5:
+                    message.time = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message.time);
+                    break;
+                case /* uint64 dropped_before */ 6:
+                    message.droppedBefore = reader.uint64().toString();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    private binaryReadMap4(map: LogRecord["fields"], reader: IBinaryReader, options: BinaryReadOptions): void {
+        let len = reader.uint32(), end = reader.pos + len, key: keyof LogRecord["fields"] | undefined, val: LogRecord["fields"][any] | undefined;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case 1:
+                    key = reader.string();
+                    break;
+                case 2:
+                    val = reader.string();
+                    break;
+                default: throw new globalThis.Error("unknown map entry field for orcher.host.v1.LogRecord.fields");
+            }
+        }
+        map[key ?? ""] = val ?? "";
+    }
+    override internalBinaryWrite(message: LogRecord, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* orcher.host.v1.LogLevel level = 1; */
+        if (message.level !== 0)
+            writer.tag(1, WireType.Varint).int32(message.level);
+        /* string target = 2; */
+        if (message.target !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.target);
+        /* string message = 3; */
+        if (message.message !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.message);
+        /* map<string, string> fields = 4; */
+        for (let k of globalThis.Object.keys(message.fields))
+            writer.tag(4, WireType.LengthDelimited).fork().tag(1, WireType.LengthDelimited).string(k).tag(2, WireType.LengthDelimited).string(message.fields[k]).join();
+        /* google.protobuf.Timestamp time = 5; */
+        if (message.time)
+            Timestamp.internalBinaryWrite(message.time, writer.tag(5, WireType.LengthDelimited).fork(), options).join();
+        /* uint64 dropped_before = 6; */
+        if (message.droppedBefore !== "0")
+            writer.tag(6, WireType.Varint).uint64(message.droppedBefore);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.LogRecord
+ */
+export const LogRecord = new LogRecord$Type();

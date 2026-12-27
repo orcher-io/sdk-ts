@@ -7,6 +7,8 @@ import type { ServiceInfo } from "@protobuf-ts/runtime-rpc";
 import { ActorService } from "./actor_service";
 import type { ReadActorStreamResponse } from "./actor_service";
 import type { ReadActorStreamRequest } from "./actor_service";
+import type { DeregisterHandlersResponse } from "./actor_service";
+import type { DeregisterHandlersRequest } from "./actor_service";
 import type { HeartbeatResponse } from "./actor_service";
 import type { HeartbeatRequest } from "./actor_service";
 import type { RegisterHandlersResponse } from "./actor_service";
@@ -100,6 +102,16 @@ export interface IActorServiceClient {
      * @generated from protobuf rpc: Heartbeat
      */
     heartbeat(input: HeartbeatRequest, options?: RpcOptions): UnaryCall<HeartbeatRequest, HeartbeatResponse>;
+    /**
+     * Service -> Server: DeregisterHandlers ends a handler registration, for a
+     * service that is shutting down. The service's open polls end at once with
+     * no operations, the server hands it nothing more, and invokes no longer
+     * count it as a handler. Only the registration it names is ended: a notice
+     * from an older process never ends the registration of a newer one.
+     *
+     * @generated from protobuf rpc: DeregisterHandlers
+     */
+    deregisterHandlers(input: DeregisterHandlersRequest, options?: RpcOptions): UnaryCall<DeregisterHandlersRequest, DeregisterHandlersResponse>;
     /**
      * Client -> Server: ReadActorStream reads chunks of an actor instance's
      * stream from an offset, for example the tokens of a model reply while the
@@ -228,6 +240,19 @@ export class ActorServiceClient implements IActorServiceClient, ServiceInfo {
         return stackIntercept<HeartbeatRequest, HeartbeatResponse>("unary", this._transport, method, opt, input);
     }
     /**
+     * Service -> Server: DeregisterHandlers ends a handler registration, for a
+     * service that is shutting down. The service's open polls end at once with
+     * no operations, the server hands it nothing more, and invokes no longer
+     * count it as a handler. Only the registration it names is ended: a notice
+     * from an older process never ends the registration of a newer one.
+     *
+     * @generated from protobuf rpc: DeregisterHandlers
+     */
+    deregisterHandlers(input: DeregisterHandlersRequest, options?: RpcOptions): UnaryCall<DeregisterHandlersRequest, DeregisterHandlersResponse> {
+        const method = this.methods[9]!, opt = this._transport.mergeOptions(options);
+        return stackIntercept<DeregisterHandlersRequest, DeregisterHandlersResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
      * Client -> Server: ReadActorStream reads chunks of an actor instance's
      * stream from an offset, for example the tokens of a model reply while the
      * operation that writes them runs. Operations append with
@@ -249,7 +274,7 @@ export class ActorServiceClient implements IActorServiceClient, ServiceInfo {
      * @generated from protobuf rpc: ReadActorStream
      */
     readActorStream(input: ReadActorStreamRequest, options?: RpcOptions): UnaryCall<ReadActorStreamRequest, ReadActorStreamResponse> {
-        const method = this.methods[9]!, opt = this._transport.mergeOptions(options);
+        const method = this.methods[10]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<ReadActorStreamRequest, ReadActorStreamResponse>("unary", this._transport, method, opt, input);
     }
 }

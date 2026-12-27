@@ -456,6 +456,15 @@ export enum WorkflowStatus {
   TimedOut = 'TIMED_OUT',
   /** The run ended by restarting itself as a fresh run of the same workflow. */
   RestartedFresh = 'RESTARTED_FRESH',
+  /** The run was reset: a new run goes on from where it was reset to. Terminal. */
+  Reset = 'RESET',
+  /** The engine has not started the run yet. */
+  Pending = 'PENDING',
+  /**
+   * A status this version of the SDK does not know, which a newer engine can
+   * send; neither terminal nor running. A list filtered only by it matches
+   * nothing.
+   */
   Unknown = 'UNKNOWN',
 }
 
