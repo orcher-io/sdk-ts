@@ -773,8 +773,10 @@ function kernelCommand(command: any): Command {
         cancelChild: CancelChild.create({ stepId: command.workflowId }),
       });
     case WorkflowCommandType.SEND_EVENT:
-      // Any run of the target receives it.
-      return call(0, '', {
+      // Any run of the target receives it. Numbered as the call it is: the
+      // kernel names the send's step by its number, and the engine sends each
+      // step once, so two sends given one number were one send.
+      return call(command.sequence, '', {
         oneofKind: 'sendEvent',
         sendEvent: SendEvent.create({
           workflowId: command.targetWorkflowId,

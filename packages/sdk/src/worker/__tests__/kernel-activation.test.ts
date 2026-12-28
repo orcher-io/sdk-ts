@@ -498,6 +498,38 @@ describe('a kernel activation', () => {
     ]);
   });
 
+  it('gives each event a run sends a number of its own', async () => {
+    // The kernel names a send's step by its number, and the engine sends
+    // each step once: sends that shared a number reached the target as one.
+    const worker = workerWith('notify', async (ctx) => {
+      for (const n of [1, 2, 3]) {
+        await ctx.sendEventToChild('order-7-child', 'step', n);
+      }
+      return ctx.waitForEvent('done');
+    });
+    const answer = await (worker as any).runActivation(activationOf('notify', []));
+    expect(answer.outcome.oneofKind).toBe('commands');
+    const sends = (answer.outcome.commands.commands as Command[]).filter(
+      (command) => command.what.oneofKind === 'sendEvent'
+    );
+    expect(sends).toHaveLength(3);
+    expect(new Set(sends.map((command) => command.seq)).size).toBe(3);
+  });
+
+  it('gives events sent at once numbers of their own', async () => {
+    const worker = workerWith('notify-all', async (ctx) => {
+      await Promise.all([1, 2, 3, 4].map((n) => ctx.sendEventToChild(`order-7-c${n}`, 'step', n)));
+      return ctx.waitForEvent('done');
+    });
+    const answer = await (worker as any).runActivation(activationOf('notify-all', []));
+    expect(answer.outcome.oneofKind).toBe('commands');
+    const sends = (answer.outcome.commands.commands as Command[]).filter(
+      (command) => command.what.oneofKind === 'sendEvent'
+    );
+    expect(sends).toHaveLength(4);
+    expect(new Set(sends.map((command) => command.seq)).size).toBe(4);
+  });
+
   it('says a workflow that failed before any call made none', async () => {
     const worker = workerWith('boom', async () => {
       throw new Error('no stock');
