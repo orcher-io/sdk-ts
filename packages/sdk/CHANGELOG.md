@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.8.1](https://github.com/orcher-io/sdk-ts/compare/v0.8.0...v0.8.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* give each event a workflow sends its own number ([#173](https://github.com/orcher-io/sdk-ts/issues/173)) ([9fa0a7d](https://github.com/orcher-io/sdk-ts/commit/9fa0a7d50790187701dd9646e317519905bc08fc))
+* move to sdk-core 0.29.2 and run the shared contract scenarios in CI ([#172](https://github.com/orcher-io/sdk-ts/issues/172)) ([d9f252d](https://github.com/orcher-io/sdk-ts/commit/d9f252d39ebc6835005f1822e89d0f01d880690e))
+* **testing:** run named sleeps and event deadlines on the test clock ([#169](https://github.com/orcher-io/sdk-ts/issues/169)) ([d8c2d6b](https://github.com/orcher-io/sdk-ts/commit/d8c2d6b028767cfced98b538535c56b9e42a625e))
+
 ## [0.8.0](https://github.com/orcher-io/sdk-ts/compare/v0.7.0...v0.8.0) (2026-12-28)
 
 
