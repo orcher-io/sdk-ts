@@ -1194,7 +1194,8 @@ export const severalArguments = workflow<SeveralArguments, unknown>({
 /** Waits for one `contract_event` and returns its payload. */
 export const childWaitsForEvent = workflow<unknown, unknown>({
   name: 'child_waits_for_event',
-  run: async (ctx: WorkflowContext): Promise<unknown> => ctx.waitForEvent<unknown>('contract_event'),
+  run: async (ctx: WorkflowContext): Promise<unknown> =>
+    ctx.waitForEvent<unknown>('contract_event'),
 });
 
 /** Starts `children` children, sends each one `contract_event` carrying its
