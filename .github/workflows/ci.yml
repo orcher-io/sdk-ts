@@ -155,10 +155,11 @@ jobs:
         with:
           sdk: typescript
           worker-command: npx ts-node --project contract/tsconfig.json contract/run.ts
-      # The workers that ran tasks checked their own wire measurements when
-      # orcher-verify stopped them.
+          task-queue: contract
+      # The worker that served the suite checked its own wire measurements
+      # when stopped; the workers started for one scenario are not judged.
       - name: Wire metrics
-        run: contract/check-wire-reports.sh "$ORCHER_CONTRACT_WIRE_REPORT"
+        run: contract/check-wire-reports.sh "$ORCHER_CONTRACT_WIRE_REPORT" contract
 
   # The same steps on macOS arm64. Main's rules require both checks by name, and
   # a skipped job counts as passed there, but a skipped matrix would never

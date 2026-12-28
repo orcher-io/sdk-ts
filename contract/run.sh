@@ -38,6 +38,7 @@ if [ -z "${ORCHER_VERIFY:-}" ]; then
   export ORCHER_VERIFY="$ROOT/bin/orcher-verify"
 fi
 
+QUEUE="contract-$$"
 REPORTS="$(mktemp -d "${TMPDIR:-/tmp}/orcher-contract-wire.XXXXXX")"
 trap 'rm -rf "$REPORTS"' EXIT
 
@@ -46,9 +47,10 @@ ORCHER_CONTRACT_WIRE_REPORT="$REPORTS" "$ORCHER_VERIFY" scenarios \
   --server-url "$SERVER_URL" \
   --namespace "${ORCHER_NAMESPACE:-contract}" \
   --sdk typescript \
+  --task-queue "$QUEUE" \
   --worker-command "npx ts-node --project contract/tsconfig.json contract/run.ts" \
   "$@" || status=$?
 
-# The workers that ran tasks checked their own wire measurements when stopped.
-contract/check-wire-reports.sh "$REPORTS" || status=1
+# The worker that served the suite checked its own wire measurements when stopped.
+contract/check-wire-reports.sh "$REPORTS" "$QUEUE" || status=1
 exit "$status"
