@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the TypeScript contract worker + driver against a running engine.
+# Run the shared contract scenarios against the TypeScript contract worker.
 #
 # Assumes an Orcher engine is already listening on the gRPC port given by
 # ORCHER_SERVER_URL (default http://localhost:50051). This script does not start
@@ -7,10 +7,13 @@
 #
 # Requires the built SDK + native module (`npm run build` in packages/sdk).
 #
-# The shared contract scenarios are run by orcher-verify, from sdk-core at the
-# commit contract/orcher-verify.rev names; it is installed on first use with
-# cargo, under ORCHER_VERIFY_ROOT (default ~/.cache/orcher-verify). Set
-# ORCHER_VERIFY to an orcher-verify binary to use that one instead.
+# orcher-verify, sdk-core's scenario runner, runs every scenario and starts
+# this SDK's worker (contract/run.ts) itself, once for each queue a scenario
+# needs. It is installed from sdk-core at the commit contract/orcher-verify.rev
+# names (the commit CI's contract action runs too), on first use with cargo,
+# under ORCHER_VERIFY_ROOT (default ~/.cache/orcher-verify). Set ORCHER_VERIFY
+# to an orcher-verify binary to use that one instead. Arguments are passed on
+# to orcher-verify scenarios (such as --only <id>).
 set -euo pipefail
 
 SERVER_URL="${ORCHER_SERVER_URL:-http://localhost:50051}"
@@ -35,4 +38,19 @@ if [ -z "${ORCHER_VERIFY:-}" ]; then
   export ORCHER_VERIFY="$ROOT/bin/orcher-verify"
 fi
 
-exec npx ts-node --project contract/tsconfig.json contract/run.ts "$@"
+QUEUE="contract-$$"
+REPORTS="$(mktemp -d "${TMPDIR:-/tmp}/orcher-contract-wire.XXXXXX")"
+trap 'rm -rf "$REPORTS"' EXIT
+
+status=0
+ORCHER_CONTRACT_WIRE_REPORT="$REPORTS" "$ORCHER_VERIFY" scenarios \
+  --server-url "$SERVER_URL" \
+  --namespace "${ORCHER_NAMESPACE:-contract}" \
+  --sdk typescript \
+  --task-queue "$QUEUE" \
+  --worker-command "npx ts-node --project contract/tsconfig.json contract/run.ts" \
+  "$@" || status=$?
+
+# The worker that served the suite checked its own wire measurements when stopped.
+contract/check-wire-reports.sh "$REPORTS" "$QUEUE" || status=1
+exit "$status"
