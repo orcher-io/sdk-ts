@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.8.0](https://github.com/orcher-io/sdk-ts/compare/v0.7.0...v0.8.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **workflow:** remove the session options nothing reads ([#166](https://github.com/orcher-io/sdk-ts/issues/166))
+
+### Features
+
+* **client:** read reset and pending run statuses, on sdk-core 0.29.0 ([#164](https://github.com/orcher-io/sdk-ts/issues/164)) ([acea062](https://github.com/orcher-io/sdk-ts/commit/acea062080b94ab6e9d1fdd58413357330f17836))
+* **workflow:** remove the session options nothing reads ([#166](https://github.com/orcher-io/sdk-ts/issues/166)) ([ebff79b](https://github.com/orcher-io/sdk-ts/commit/ebff79bcb934555af971da73f2aaebe0f33753ee))
+
+
+### Bug Fixes
+
+* apply namespace retention and keep task results on graceful stop, on sdk-core 0.29.1 ([#170](https://github.com/orcher-io/sdk-ts/issues/170)) ([f8ae247](https://github.com/orcher-io/sdk-ts/commit/f8ae247f455fb400213c6ecedc2aef26d5980fec))
+
 ## [0.7.0](https://github.com/orcher-io/sdk-ts/compare/v0.6.0...v0.7.0) (2026-12-26)
 
 
