@@ -1805,6 +1805,17 @@ export interface SendEventCommandAttributes {
     headers: {
         [key: string]: Uint8Array;
     };
+    /**
+     * The send's step id, the same on every replay of the run and different
+     * for each send it makes (the kernel's `send-{seq}`). The engine delivers
+     * each send once by it: a completion that is repeated, or an activation
+     * handed out again after a crash, does not deliver the event twice.
+     * Empty from workers that predate it; those sends are delivered without
+     * that check.
+     *
+     * @generated from protobuf field: string step_id = 6
+     */
+    stepId: string;
 }
 /**
  * RequestCancellationCommandAttributes for requesting workflow cancellation.
@@ -7040,7 +7051,8 @@ class SendEventCommandAttributes$Type extends MessageType<SendEventCommandAttrib
             { no: 2, name: "run_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "event_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "payload", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
-            { no: 5, name: "headers", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 12 /*ScalarType.BYTES*/ } }
+            { no: 5, name: "headers", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 12 /*ScalarType.BYTES*/ } },
+            { no: 6, name: "step_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<SendEventCommandAttributes>): SendEventCommandAttributes {
@@ -7050,6 +7062,7 @@ class SendEventCommandAttributes$Type extends MessageType<SendEventCommandAttrib
         message.eventName = "";
         message.payload = new Uint8Array(0);
         message.headers = {};
+        message.stepId = "";
         if (value !== undefined)
             reflectionMergePartial<SendEventCommandAttributes>(this, message, value!);
         return message;
@@ -7073,6 +7086,9 @@ class SendEventCommandAttributes$Type extends MessageType<SendEventCommandAttrib
                     break;
                 case /* map<string, bytes> headers */ 5:
                     this.binaryReadMap5(message.headers, reader, options);
+                    break;
+                case /* string step_id */ 6:
+                    message.stepId = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -7117,6 +7133,9 @@ class SendEventCommandAttributes$Type extends MessageType<SendEventCommandAttrib
         /* map<string, bytes> headers = 5; */
         for (let k of globalThis.Object.keys(message.headers))
             writer.tag(5, WireType.LengthDelimited).fork().tag(1, WireType.LengthDelimited).string(k).tag(2, WireType.LengthDelimited).bytes(message.headers[k]).join();
+        /* string step_id = 6; */
+        if (message.stepId !== "")
+            writer.tag(6, WireType.LengthDelimited).string(message.stepId);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

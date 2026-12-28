@@ -478,18 +478,23 @@ export class Client implements Disposable {
    * started in it.
    *
    * @param name - The namespace's name
-   * @param retentionDays - How many days a finished workflow's history is kept
+   * @param retentionDays - How many days a finished workflow's history is
+   *   kept. 0, the default, follows the engine's own period.
    */
   async createNamespace(
     name: string,
-    retentionDays: number,
+    retentionDays = 0,
     options: CreateNamespaceOptions = {}
   ): Promise<Namespace> {
+    if (!(retentionDays >= 0)) {
+      throw new ClientError('retentionDays must not be negative');
+    }
     return this.namespaceCall(`create namespace ${name}`, {
       oneofKind: 'createNamespace',
       createNamespace: {
         name,
-        retentionPeriodDays: retentionDays,
+        retentionPeriodDays: 0,
+        ...(retentionDays > 0 ? { retentionDays } : {}),
         description: options.description ?? '',
         ownerEmail: options.ownerEmail ?? '',
       },
@@ -521,10 +526,13 @@ export class Client implements Disposable {
     }
   }
 
-  /** Change a namespace. What is left out stays as it is. */
+  /**
+   * Change a namespace. What is left out stays as it is. A `retentionDays` of
+   * 0 makes the namespace follow the engine's own period again.
+   */
   async updateNamespace(name: string, options: UpdateNamespaceOptions): Promise<Namespace> {
-    if (options.retentionDays !== undefined && !(options.retentionDays > 0)) {
-      throw new ClientError('retentionDays must be positive');
+    if (options.retentionDays !== undefined && !(options.retentionDays >= 0)) {
+      throw new ClientError('retentionDays must not be negative');
     }
     return this.namespaceCall(`update namespace ${name}`, {
       oneofKind: 'updateNamespace',
@@ -532,7 +540,8 @@ export class Client implements Disposable {
         name,
         description: options.description ?? '',
         ownerEmail: options.ownerEmail ?? '',
-        retentionPeriodDays: options.retentionDays ?? 0,
+        retentionPeriodDays: 0,
+        ...(options.retentionDays !== undefined ? { retentionDays: options.retentionDays } : {}),
       },
     });
   }
