@@ -18,15 +18,18 @@ SDKs, so one catalog and one judge check every worker.
   functional `task()` / `workflow()` API), by the names `verify/scenarios.json`
   uses. Each workflow returns a JSON result describing the durable behavior it
   observed.
-- `run.ts`: the driver. It starts the worker, has orcher-verify run the shared
-  scenarios against it, then runs the scenarios orcher-verify skips because
-  they need workers of this harness's own, and checks the worker's wire
-  metrics. It exits non-zero on any failure.
-- `harness-scenarios.json`: those harness-only scenarios
-  (`cancel_queued_task`, `worker_crash`), copied from sdk-core's file.
+- `run.ts`: the contract worker. orcher-verify starts it itself, once for
+  each queue a scenario needs, as sdk-core's verify/README.md describes under
+  "The worker command", and stops it with SIGTERM. It serves the catalog on
+  `ORCHER_TASK_QUEUE`, runs no tasks with `ORCHER_CONTRACT_NO_TASKS=1`, and
+  with `ORCHER_CONTRACT_WIRE_REPORT` writes, when stopped, whether its own
+  wire measurements add up.
 - `orcher-verify.rev`: the sdk-core commit orcher-verify is installed from.
-- `run.sh`: checks that an engine is reachable, installs orcher-verify, then
-  runs `run.ts`.
+  CI runs sdk-core's contract action at the same commit, and checks the two
+  agree.
+- `run.sh`: checks that an engine is reachable, installs orcher-verify, runs
+  every scenario against this worker, then checks the wire reports
+  (`check-wire-reports.sh`). It exits non-zero on any failure.
 - `long_wait.ts`: a separate long-running check, described below.
 - `replay-check.ts`: an engine-free replay of recorded activations against
   committed expected results (`replay/`), described below.
@@ -35,17 +38,15 @@ SDKs, so one catalog and one judge check every worker.
 To add a scenario, add it to sdk-core's `verify/scenarios.json` (the scenario
 kinds and `known_gap` are described there and in sdk-core's `verify/README.md`),
 add its workflow to `catalog.ts` and the other SDKs' catalogs, and move
-`orcher-verify.rev` to the sdk-core commit that has it.
+`orcher-verify.rev`, and the contract action's commit in
+`.github/workflows/ci.yml`, to the sdk-core commit that has it.
 
 ## Running
 
 The suite runs in a namespace called `contract`, not `default`, because in
 `default` a child workflow created in the wrong namespace cannot be told apart
-from one created in its parent's. Create the namespace once per engine:
-
-```bash
-orcher namespace create contract
-```
+from one created in its parent's. orcher-verify creates it if the engine
+does not have it yet.
 
 Set `ORCHER_NAMESPACE` to run somewhere else.
 

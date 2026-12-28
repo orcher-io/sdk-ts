@@ -764,43 +764,35 @@ export const cancelSaga = workflow<{ key: string }, unknown>({
 
 // ---------------------------------------------------------------------------
 // A cancellation ends the tasks the workflow had queued: a task scheduled
-// before the request, that no worker had started, never starts. Observed
-// in-process, keyed by the `key` the harness passes as input.
+// before the request, that no worker had started, never starts. orcher-verify
+// judges it from the engine: the queued task never started, the cleanup
+// completed, and the cleanup's heartbeat says how the workflow's wait ended.
 // ---------------------------------------------------------------------------
-
-/** Keys whose queued task's handler ran. It must never run: the harness starts
- * a worker able to run it only after the cancellation. */
-export const queuedTaskRan = new Set<string>();
-
-/** Keys whose cleanup task ran. */
-export const cleanupRan = new Set<string>();
-
-/** How the workflow's wait on its queued task ended, by key. */
-export const queuedTaskWait = new Map<string, string>();
 
 /** The task the workflow queues before it is cancelled. Retries are allowed,
  * so only the cancellation can be what keeps it from running. */
 export const cancelQueued = task<{ key: string }, string>({
   name: 'cancel_queued',
   retryPolicy: { maxAttempts: 3 },
-  execute: async (_ctx: TaskContext, input: { key: string }): Promise<string> => {
-    queuedTaskRan.add(input.key);
-    return 'ran';
-  },
+  execute: async (): Promise<string> => 'ran',
 });
 
-/** The cleanup the workflow runs once told it is cancelled. */
-export const cancelQueuedCleanup = task<{ key: string }, string>({
+/** The cleanup the workflow runs once told it is cancelled. It reports how
+ * the workflow's wait ended in one heartbeat's details. */
+export const cancelQueuedCleanup = task<{ key: string; queued_task_wait: string }, string>({
   name: 'cancel_queued_cleanup',
   retryPolicy: { maxAttempts: 1 },
-  execute: async (_ctx: TaskContext, input: { key: string }): Promise<string> => {
-    cleanupRan.add(input.key);
+  execute: async (
+    ctx: TaskContext,
+    input: { key: string; queued_task_wait: string }
+  ): Promise<string> => {
+    await ctx.heartbeatWithDetails({ queued_task_wait: input.queued_task_wait });
     return 'cleaned';
   },
 });
 
-/** Parks on a task no worker can start yet; when the wait ends, records how,
- * runs cleanup, and lets the cancellation end the run. */
+/** Parks on a task no worker can start yet; when the wait ends, passes how
+ * to the cleanup, runs it, and lets the cancellation end the run. */
 export const cancelQueuedTask = workflow<{ key: string }, unknown>({
   name: 'cancel_queued_task',
   run: async (ctx: WorkflowContext, input: { key: string }): Promise<unknown> => {
@@ -822,10 +814,9 @@ export const cancelQueuedTask = workflow<{ key: string }, unknown>({
         throw e;
       }
     }
-    queuedTaskWait.set(input.key, wait);
-    await ctx.executeTask(cancelQueuedCleanup, { key: input.key });
+    await ctx.executeTask(cancelQueuedCleanup, { key: input.key, queued_task_wait: wait });
     if (cancellation !== undefined) throw cancellation;
-    // Not told at the wait: completing lets the harness report the mismatch.
+    // Not told at the wait: completing lets the runner report the mismatch.
     return { queued_task_wait: wait };
   },
 });
