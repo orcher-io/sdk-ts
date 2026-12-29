@@ -378,10 +378,9 @@ export class Worker {
     // The workflow executor gets no DI container. Workflows must be
     // deterministic, so they only schedule tasks; injected dependencies are
     // used by tasks, which run through the task executor.
-    const interceptors = this.options.interceptors ?? [];
-    for (const interceptor of interceptors) {
-      (interceptor as UsesWorkerLogger)[workerLogger]?.(this.logger);
-    }
+    const interceptors = (this.options.interceptors ?? []).map(
+      (interceptor) => (interceptor as UsesWorkerLogger)[workerLogger]?.(this.logger) ?? interceptor
+    );
     this.workflowExecutor = new WorkflowExecutor({
       logger: this.logger,
       interceptors,

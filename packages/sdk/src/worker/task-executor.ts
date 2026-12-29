@@ -359,9 +359,6 @@ export class TaskExecutor {
     };
   }
 
-  /**
-   * Create task context
-   */
   /** `inner` within the interceptors that wrap a task attempt. */
   private intercepted(
     inner: (ctx: TaskContext, args: unknown[]) => Promise<unknown>
@@ -369,6 +366,9 @@ export class TaskExecutor {
     return within<TaskContext, unknown[]>(this.options.interceptors ?? [], (i) => i.task, inner);
   }
 
+  /**
+   * Create task context
+   */
   private createContext(
     request: ExecutionRequest,
     cancellationToken: CancellationToken,

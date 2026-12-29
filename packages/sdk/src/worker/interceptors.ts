@@ -145,12 +145,16 @@ export interface LoggingOptions {
   maxOutputLength?: number;
 }
 
-/** The worker gives an interceptor that asks for it its own logger. */
+/**
+ * The worker gives an interceptor that asks for it its own logger, and uses
+ * the interceptor this returns for it: one interceptor given to several
+ * workers logs each worker's work to that worker's logger.
+ */
 export const workerLogger = Symbol('orcher.workerLogger');
 
 /** An interceptor that can be given the worker's logger. */
 export interface UsesWorkerLogger {
-  [workerLogger]?(logger: Logger): void;
+  [workerLogger]?(logger: Logger): Interceptor;
 }
 
 /**
@@ -170,7 +174,11 @@ export interface UsesWorkerLogger {
  * unless asked for.
  */
 export function loggingInterceptor(options: LoggingOptions = {}): Interceptor {
-  let logger: Logger | undefined = options.logger;
+  return loggingTo(options, options.logger);
+}
+
+/** The logging interceptor, writing to `logger`, or the console without one. */
+function loggingTo(options: LoggingOptions, logger: Logger | undefined): Interceptor {
   const maxInput =
     options.maxInputLength && options.maxInputLength > 0 ? options.maxInputLength : 500;
   const maxOutput =
@@ -277,8 +285,8 @@ export function loggingInterceptor(options: LoggingOptions = {}): Interceptor {
       }
     },
 
-    [workerLogger](workers: Logger) {
-      logger ??= workers;
+    [workerLogger](workers: Logger): Interceptor {
+      return logger ? interceptor : loggingTo(options, workers);
     },
   };
   return interceptor;
