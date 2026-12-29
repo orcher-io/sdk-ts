@@ -18,13 +18,14 @@
 use neon::prelude::*;
 use once_cell::sync::Lazy;
 use std::sync::Mutex;
-use tracing_subscriber::{fmt, EnvFilter};
+use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 
 mod client;
 mod error;
 mod error_code;
 mod host;
 mod kernel;
+mod logs;
 mod runtime;
 mod seal;
 mod types;
@@ -35,23 +36,27 @@ static INITIALIZED: Lazy<Mutex<bool>> = Lazy::new(|| Mutex::new(false));
 
 /// Set up tracing once per process. Called when the module is loaded.
 ///
-/// The filter comes from `RUST_LOG` when set, and otherwise logs this crate and
-/// sdk-core at info level.
+/// The core's lines go to the worker's logger ([`logs`]), warnings and errors
+/// unless debug lines are asked for. With `RUST_LOG` set, the lines it
+/// selects are also written to stderr, for debugging the native side.
 fn initialize() {
     let mut initialized = INITIALIZED.lock().unwrap();
     if *initialized {
         return;
     }
 
+    let stderr = EnvFilter::try_from_default_env().ok().map(|filter| {
+        fmt::layer()
+            .with_writer(std::io::stderr)
+            .with_filter(filter)
+    });
     // `try_init` fails if a subscriber is already installed; that is not an error here.
-    let _ = fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new("orcher_core=info,orcher_sdk_core=info")),
-        )
+    let _ = tracing_subscriber::registry()
+        .with(logs::to_javascript())
+        .with(stderr)
         .try_init();
 
-    tracing::info!("ORCHER Core Native module initialized");
+    tracing::debug!("ORCHER Core Native module initialized");
     *initialized = true;
 }
 
@@ -125,7 +130,11 @@ fn main(mut cx: ModuleContext) -> NeonResult<()> {
         kernel::kernel_carries_whole_journal,
     )?;
 
-    tracing::info!("ORCHER Core Native module loaded successfully");
+    // The core's log lines.
+    cx.export_function("setCoreLogLevel", logs::set_core_log_level)?;
+    cx.export_function("forwardCoreLogs", logs::forward_core_logs)?;
+
+    tracing::debug!("ORCHER Core Native module loaded successfully");
 
     Ok(())
 }

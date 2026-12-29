@@ -173,6 +173,9 @@ export interface WorkerOptions {
    *
    * If not provided, the worker logs to the console, leaving out debug
    * lines unless the `ORCHER_DEBUG` environment variable is set.
+   *
+   * The native core's warnings and errors are written here too, with their
+   * `target`, and its debug lines with `ORCHER_DEBUG` set.
    */
   logger?: Logger;
 

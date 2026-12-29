@@ -17,6 +17,7 @@ import { PayloadEncryption, checkedCompression } from '../core/payload-options';
 import { durationToMillis } from '../workflow/types';
 import { toPayload } from '../core/bridge/payload';
 import { getNativeModule } from '../core/native';
+import { forwardCoreLogs } from '../core/core-logs';
 import type {
   ClientConfig,
   HostConfig,
@@ -230,6 +231,8 @@ export class Worker {
   private host: NativeHostHandle | null = null;
   /** Stops reporting the event loop's pressure to the host, while it does. */
   private stopPressureReports: (() => void) | null = null;
+  /** Ends the core's log lines going to this worker's logger. */
+  private stopCoreLogs: (() => void) | null = null;
   /** The host's measurements as it stopped, kept for `wireMetrics()`. */
   private finalWireMetrics: WireMetrics | null = null;
   /** The loops pulling work from the host; they end once it has stopped. */
@@ -582,6 +585,7 @@ export class Worker {
       this.client = new Client(clientConfig);
       await this.client.connect();
 
+      this.stopCoreLogs = forwardCoreLogs(this.logger);
       const host = await getNativeModule().hostStart(
         JSON.stringify(this.hostConfig()),
         JSON.stringify(this.hostRegistrations())
@@ -606,6 +610,8 @@ export class Worker {
       this.emit('started');
     } catch (error) {
       this.state = WorkerState.STOPPED;
+      this.stopCoreLogs?.();
+      this.stopCoreLogs = null;
       this.client?.close();
       this.client = null;
       this.logger.error('Failed to start service:', error);
@@ -1651,6 +1657,8 @@ export class Worker {
 
       this.state = WorkerState.STOPPED;
       this.stopTime = new Date();
+      this.stopCoreLogs?.();
+      this.stopCoreLogs = null;
 
       this.logger.info('Service shutdown complete');
       this.emit('stopped');
