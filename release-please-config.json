@@ -96,6 +96,7 @@
     },
     "packages/otel": {
       "release-type": "node",
+      "initial-version": "0.1.0",
       "package-name": "@orcher/otel",
       "component": "otel",
       "changelog-path": "CHANGELOG.md",

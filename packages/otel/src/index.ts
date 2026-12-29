@@ -248,7 +248,7 @@ let generatorMade = false;
  * ```typescript
  * const provider = new TracerProvider({
  *   idGenerator: new RunIdGenerator(),
- *   spanProcessors: [new BatchSpanProcessor(exporter)],
+ *   spanProcessors: [new BatchSpanProcessor({ exporter })],
  * });
  * ```
  */
