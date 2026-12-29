@@ -15,6 +15,11 @@ what to use in place of anything deprecated.
 
 ## Unreleased
 
+This release builds on sdk-core 0.30.0. It refuses a workflow answer in which
+two calls share a step, and waits a little before handing back an activation
+it could not process, in place of handing it back at once. Workflows written
+with this SDK never do the first, so there is nothing to change in your code.
+
 `SessionOptions.maxConcurrentTasks` and `SessionOptions.heartbeatInterval` are
 removed. Nothing ever read them: a worker's sessions share one session queue,
 so a per-session limit can't be kept, and sessions send no heartbeats. Remove
