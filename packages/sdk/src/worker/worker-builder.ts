@@ -10,6 +10,7 @@ import type { DurationInput } from '../workflow/types';
 import type { Transport } from '../core/types';
 import { Worker } from './worker';
 import type { PressureLimits, WorkerOptions } from './types';
+import type { Interceptor } from './interceptors';
 import { autoDiscover, type AutoDiscoverOptions, type AutoDiscoverResult } from './auto-discover';
 
 /**
@@ -264,6 +265,19 @@ export class WorkerBuilder {
    */
   logger(logger: WorkerOptions['logger']): this {
     this.options.logger = logger;
+    return this;
+  }
+
+  /**
+   * Add an interceptor, which wraps every workflow, task attempt and actor
+   * operation the worker runs. It can be called several times: the first
+   * interceptor added is outermost.
+   *
+   * @param interceptor - See `Interceptor` and `loggingInterceptor()`
+   * @returns Builder instance for chaining
+   */
+  interceptor(interceptor: Interceptor): this {
+    this.options.interceptors = [...(this.options.interceptors ?? []), interceptor];
     return this;
   }
 

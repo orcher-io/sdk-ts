@@ -9,6 +9,7 @@ import { WorkflowContext, WorkflowCommandType } from '../workflow/context';
 import type { ExecutionRequest, ExecutionResult, Logger } from './types';
 import { ExecutionError, ExecutionTimeoutError, raisedAsNonRetryable } from './errors';
 import { WorkflowError, ErrorCode, isWorkflowSuspension } from '../errors';
+import { within, type Interceptor } from './interceptors';
 
 /**
  * Runs `fn` on the next turn of the event loop, after every promise callback
@@ -55,6 +56,9 @@ export interface WorkflowExecutorOptions {
    * @default true
    */
   enableTimeout?: boolean;
+
+  /** What wraps each workflow's function, the first one outermost. */
+  interceptors?: readonly Interceptor[];
 }
 
 /**
@@ -143,6 +147,7 @@ export class WorkflowExecutor {
       logger: options.logger,
       defaultTimeout: options.defaultTimeout ?? 3600000, // 1 hour
       enableTimeout: options.enableTimeout ?? true,
+      interceptors: options.interceptors ?? [],
     };
     this.logger = options.logger;
 
@@ -616,7 +621,15 @@ export class WorkflowExecutor {
       // The code is handed the run's outcomes one at a time, in the order
       // the engine recorded them; see WorkflowContext.handNext.
       context.stepOutcomes();
-      const handler = run?.handler ?? Promise.resolve().then(() => workflowDef(context, ...args));
+      const handler =
+        run?.handler ??
+        Promise.resolve().then(() =>
+          within<WorkflowContext, unknown[]>(
+            this.options.interceptors ?? [],
+            (i) => i.workflow,
+            async (ctx, input) => workflowDef(ctx, ...input)
+          )(context, args)
+        );
       if (run) {
         run.handler = handler;
       }

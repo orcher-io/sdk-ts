@@ -194,6 +194,16 @@ export type {
 
 export { WorkerState } from './worker/types';
 
+// Interceptors, which wrap what a worker runs.
+export { loggingInterceptor, workflowOutcome, taskOutcome } from './worker/interceptors';
+export type {
+  Interceptor,
+  WorkflowNext,
+  TaskNext,
+  OperationNext,
+  LoggingOptions,
+} from './worker/interceptors';
+
 export {
   // The concrete error classes are named Service* internally; they are
   // exported under the public Worker* names.

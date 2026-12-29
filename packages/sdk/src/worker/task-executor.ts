@@ -10,6 +10,7 @@ import type { ExecutionRequest, ExecutionResult, Logger } from './types';
 import { ExecutionError, ExecutionTimeoutError, describeTaskFailure } from './errors';
 import type { OrcherContainer } from '../di/container';
 import { globalRegistry as diGlobalRegistry } from '../di/registry';
+import { within, type Interceptor } from './interceptors';
 
 /** True if `v` is an array of byte values (integers 0-255), the form of a serialized payload. */
 function isByteArray(v: unknown): v is number[] {
@@ -63,6 +64,9 @@ export interface TaskExecutorOptions {
    * @default true
    */
   enableHeartbeat?: boolean;
+
+  /** What wraps each task attempt, the first one outermost. */
+  interceptors?: readonly Interceptor[];
 }
 
 /**
@@ -189,6 +193,7 @@ export class TaskExecutor {
       enableTimeout: options.enableTimeout ?? true,
       heartbeatInterval: options.heartbeatInterval ?? 30000, // 30 seconds
       enableHeartbeat: options.enableHeartbeat ?? true,
+      interceptors: options.interceptors ?? [],
     };
     this.logger = options.logger;
     this.container = options.container ?? null;
@@ -357,6 +362,13 @@ export class TaskExecutor {
   /**
    * Create task context
    */
+  /** `inner` within the interceptors that wrap a task attempt. */
+  private intercepted(
+    inner: (ctx: TaskContext, args: unknown[]) => Promise<unknown>
+  ): (ctx: TaskContext, args: unknown[]) => Promise<unknown> {
+    return within<TaskContext, unknown[]>(this.options.interceptors ?? [], (i) => i.task, inner);
+  }
+
   private createContext(
     request: ExecutionRequest,
     cancellationToken: CancellationToken,
@@ -456,12 +468,13 @@ export class TaskExecutor {
           throw error;
         }
 
-        return await (method as (...a: any[]) => any).call(handlerInstance, context, ...args);
+        return await this.intercepted(async (ctx, input) =>
+          (method as (...a: any[]) => any).call(handlerInstance, ctx, ...input)
+        )(context, args);
       } else {
         // A task that is not registered with @Task() is a plain function and is called
         // directly.
-        const result = await taskDef(context, ...args);
-        return result;
+        return await this.intercepted(async (ctx, input) => taskDef(ctx, ...input))(context, args);
       }
     } catch (error) {
       throw new ExecutionError(

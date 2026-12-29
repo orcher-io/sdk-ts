@@ -572,4 +572,45 @@ describe('ActorExecutor', () => {
       expect(capturedMode).toBe('exclusive');
     });
   });
+  describe('Interceptors', () => {
+    it('wrap each operation and can change its input and result', async () => {
+      @Actor()
+      class TestActor {
+        @Operation()
+        async process(_ctx: any, input: any) {
+          return { got: input };
+        }
+      }
+      void TestActor;
+
+      const seen: string[] = [];
+      const executor = new ActorExecutor({
+        logger,
+        stateClient,
+        interceptors: [
+          {
+            name: 'seeing',
+            async operation(ctx, input, next) {
+              seen.push(`${ctx.actorName}.${ctx.operationName} ${JSON.stringify(input)}`);
+              const result = (await next(ctx, { item: 'pen' })) as { got: unknown };
+              return { ...result, wrapped: true };
+            },
+          },
+        ],
+      });
+
+      const result = await executor.execute(
+        createActorOperation({
+          payload: new TextEncoder().encode(JSON.stringify({ item: 'book' })),
+        })
+      );
+
+      expect(result.success).toBe(true);
+      expect(JSON.parse(new TextDecoder().decode(result.result))).toEqual({
+        got: { item: 'pen' },
+        wrapped: true,
+      });
+      expect(seen).toEqual(['TestActor.process {"item":"book"}']);
+    });
+  });
 });
