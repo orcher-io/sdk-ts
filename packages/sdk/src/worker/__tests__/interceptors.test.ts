@@ -10,7 +10,13 @@ import { Duration } from '../../workflow/types';
 import type { WorkflowContext } from '../../workflow/context';
 import { TaskExecutor } from '../task-executor';
 import type { ExecutionRequest, Logger, TaskDefinition } from '../types';
-import { loggingInterceptor, workflowOutcome, type Interceptor } from '../interceptors';
+import {
+  loggingInterceptor,
+  workerLogger,
+  workflowOutcome,
+  type Interceptor,
+  type UsesWorkerLogger,
+} from '../interceptors';
 import { FakeEngine, runToCompletion, runner, taskRef, activation } from './support/fake-engine';
 
 jest.mock('../../core/native', () => ({
@@ -193,5 +199,31 @@ describe('task interceptors', () => {
     expect(kept[0]).toBe('info task started (type=reserve, id=reserve_0, run=run, attempt=1)');
     expect(kept[1]).toMatch(/^error task failed \(type=reserve, .*\) duration=\d+\.\d{3}s$/);
     expect(kept.join('\n')).not.toContain('book');
+  });
+
+  it('log to each worker its own work when one interceptor is given to two', async () => {
+    const shared = loggingInterceptor() as Interceptor & UsesWorkerLogger;
+    const first = lines();
+    const second = lines();
+    const forFirst = shared[workerLogger]!(first.logger);
+    const forSecond = shared[workerLogger]!(second.logger);
+
+    await new TaskExecutor({ logger: silent, interceptors: [forFirst] }).execute(
+      task(async () => 'one'),
+      request()
+    );
+    await new TaskExecutor({ logger: silent, interceptors: [forSecond] }).execute(
+      task(async () => 'two'),
+      request()
+    );
+
+    expect(first.kept).toHaveLength(2);
+    expect(second.kept).toHaveLength(2);
+  });
+
+  it('keep the logger it was given, whichever worker runs it', () => {
+    const { logger } = lines();
+    const given = loggingInterceptor({ logger }) as Interceptor & UsesWorkerLogger;
+    expect(given[workerLogger]!(silent)).toBe(given);
   });
 });
