@@ -54,6 +54,8 @@ jobs:
     outputs:
       released: ${{ steps.release.outputs['packages/sdk--release_created'] }}
       tag: ${{ steps.release.outputs['packages/sdk--tag_name'] }}
+      otel-released: ${{ steps.release.outputs['packages/otel--release_created'] }}
+      otel-tag: ${{ steps.release.outputs['packages/otel--tag_name'] }}
     steps:
       - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         id: release
@@ -338,3 +340,41 @@ jobs:
         run: |
           gh release view "v$VERSION" >/dev/null 2>&1 ||
             gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --notes "First public release on npm."
+
+  # @orcher/otel is plain TypeScript with a release of its own (tags
+  # otel-v0.x), built against the SDK at the same commit and published on its
+  # own. Like the SDK's, its first publish uses NPM_TOKEN; then a trusted
+  # publisher for it is configured on npmjs.com.
+  otel:
+    needs: release-please
+    if: needs.release-please.outputs.otel-released == 'true'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.otel-tag }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@11.15.0
+      - run: npm ci
+      - run: npm run build:ts --workspace packages/sdk
+      - run: npm run build --workspace packages/otel
+      - name: Publish
+        working-directory: packages/otel
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          if [ "$(npm view "$name@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "$name@$version is already on npm; skipping."
+            exit 0
+          fi
+          npm publish --provenance --access public --ignore-scripts

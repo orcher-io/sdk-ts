@@ -113,6 +113,13 @@ jobs:
         run: npm test --workspace packages/sdk
         env:
           ORCHER_TEST_LIVE_RUNS: '16'
+      # @orcher/otel: built against the SDK built above, its tests run on the
+      # SDK's own source.
+      - name: Build, type-check and test @orcher/otel
+        run: |
+          npm run build --workspace packages/otel
+          npm run type-check --workspace packages/otel
+          npm test --workspace packages/otel
       # Packs @orcher/sdk as it is published (with its optionalDependencies on
       # the platform packages) and this machine's platform package, installs both
       # tarballs into a new project and imports both entry points from

@@ -1,0 +1,61 @@
+{
+  "name": "@orcher/otel",
+  "version": "0.0.0",
+  "description": "OpenTelemetry metrics and tracing for Orcher TypeScript workers",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "license": "Apache-2.0",
+  "author": "ORCHER Contributors",
+  "homepage": "https://orcher.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/orcher-io/sdk-ts.git",
+    "directory": "packages/otel"
+  },
+  "bugs": {
+    "url": "https://github.com/orcher-io/sdk-ts/issues"
+  },
+  "keywords": [
+    "orcher",
+    "opentelemetry",
+    "tracing",
+    "metrics",
+    "workflow"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "build:ts": "tsc -p tsconfig.build.json",
+    "test": "jest",
+    "type-check": "tsc --noEmit -p tsconfig.test.json",
+    "prepublishOnly": "npm run build"
+  },
+  "peerDependencies": {
+    "@opentelemetry/api": "^1.3.0",
+    "@orcher/sdk": ">=0.8.1 <1.0.0"
+  },
+  "devDependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/context-async-hooks": "3.2.0",
+    "@opentelemetry/sdk-metrics": "3.2.0",
+    "@opentelemetry/sdk-trace": "3.2.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}
