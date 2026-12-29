@@ -23,7 +23,7 @@ class ModelTasks {
     return '';
   }
 
-  @Task({ priority: 3 })
+  @Task({ priority: 3, retryPolicy: { maxAttempts: 7, initialInterval: 2_000 } })
   async summarize(_ctx: unknown) {
     return '';
   }
@@ -120,6 +120,41 @@ describe('task rate limit on the kernel command', () => {
           new FakeEngine()
         )
       ).rejects.toThrow(/rateLimit/);
+    }
+  });
+
+  it("replaces the task's declared retry policy with the call's own", async () => {
+    const runTask = await scheduled(async (ctx) =>
+      ctx
+        .executeTask(tasks.summarize, null)
+        .retryPolicy({ maxAttempts: 5, nonRetryableErrorTypes: ['CardDeclined'] })
+    );
+    expect(runTask.retryPolicy).toEqual(
+      expect.objectContaining({ maxAttempts: 5, neverRetryTypes: ['CardDeclined'] })
+    );
+    // The declared policy's first delay is not carried over.
+    expect(runTask.retryPolicy.firstDelay).toBeUndefined();
+  });
+
+  it('sends the declared retry policy for a call without its own', async () => {
+    const runTask = await scheduled(async (ctx) => ctx.executeTask(tasks.summarize, null));
+    expect(runTask.retryPolicy).toEqual(
+      expect.objectContaining({ maxAttempts: 7, firstDelay: { seconds: '2', nanos: 0 } })
+    );
+  });
+
+  it('refuses a retry policy it cannot send', async () => {
+    for (const policy of [
+      { maxAttempts: -1 },
+      { maxAttempts: 1.5 },
+      { initialInterval: -1 },
+      { backoffCoefficient: 0.5 },
+    ]) {
+      await expect(
+        runner(async (ctx) => ctx.executeTask(tasks.askModel, null).retryPolicy(policy))(
+          new FakeEngine()
+        )
+      ).rejects.toThrow(/retryPolicy/);
     }
   });
 });
