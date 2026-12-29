@@ -1190,3 +1190,55 @@ export const severalArguments = workflow<SeveralArguments, unknown>({
     return { workflow_received: { name, count, tags, gift }, task_received: taskReceived };
   },
 });
+
+/** Waits for one `contract_event` and returns its payload. */
+export const childWaitsForEvent = workflow<unknown, unknown>({
+  name: 'child_waits_for_event',
+  run: async (ctx: WorkflowContext): Promise<unknown> =>
+    ctx.waitForEvent<unknown>('contract_event'),
+});
+
+/** Starts `children` children, sends each one `contract_event` carrying its
+ * index in the same turn, and returns what each child received, in order. */
+export const parentSendsEveryChildAnEvent = workflow<{ children: number }, unknown>({
+  name: 'parent_sends_every_child_an_event',
+  run: async (ctx: WorkflowContext, { children }: { children: number }): Promise<unknown> => {
+    const started = [];
+    for (let i = 0; i < children; i++) {
+      started.push(await ctx.startChildWorkflow('child_waits_for_event', {}));
+    }
+    for (const [i, child] of started.entries()) {
+      await child.sendEvent('contract_event', i);
+    }
+    const received = [];
+    for (const child of started) received.push(await child.result());
+    return { received };
+  },
+});
+
+/** Waits for `first`, `second` and `third`, in that order, and returns their
+ * payloads. */
+export const childWaitsForThreeEvents = workflow<unknown, unknown>({
+  name: 'child_waits_for_three_events',
+  run: async (ctx: WorkflowContext): Promise<unknown> => {
+    const received = [];
+    for (const name of ['first', 'second', 'third']) {
+      received.push(await ctx.waitForEvent<unknown>(name));
+    }
+    return { received };
+  },
+});
+
+/** Sends one child `first` and `second` in one turn, sleeps a second, sends
+ * `third`, and returns what the child received. */
+export const parentSendsOneChildThreeEvents = workflow<unknown, unknown>({
+  name: 'parent_sends_one_child_three_events',
+  run: async (ctx: WorkflowContext): Promise<unknown> => {
+    const child = await ctx.startChildWorkflow('child_waits_for_three_events', {});
+    await child.sendEvent('first', 1);
+    await child.sendEvent('second', 2);
+    await ctx.sleep(Duration.fromSeconds(1));
+    await child.sendEvent('third', 3);
+    return child.result();
+  },
+});
