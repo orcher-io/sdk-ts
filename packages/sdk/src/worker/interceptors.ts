@@ -158,10 +158,10 @@ export interface UsesWorkerLogger {
  * start and end, with how long they took and why they failed:
  *
  * ```typescript
- * const worker = await Worker.create({
- *   taskQueue: 'orders',
- *   interceptors: [loggingInterceptor()],
- * });
+ * const worker = await Worker.builder()
+ *   .taskQueue('orders')
+ *   .interceptor(loggingInterceptor())
+ *   .build();
  * ```
  *
  * A failure is logged as an error and the rest as info. A workflow run is
