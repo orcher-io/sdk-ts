@@ -13,6 +13,7 @@ import { PayloadEncryption, checkedCompression } from '../core/payload-options';
 import { wrapWorkflowError } from '../errors/from-native';
 import { durationToMillis, type DurationInput } from '../workflow/types';
 import { getNativeModule } from '../core/native';
+import { forwardCoreLogs } from '../core/core-logs';
 import type {
   ClientConfig,
   NativeClientHandle,
@@ -257,6 +258,9 @@ export class Client implements Disposable {
 
     try {
       const nativeModule = getNativeModule();
+      // The core's warnings reach the console from here on, or the logger of
+      // a worker that runs.
+      forwardCoreLogs();
 
       // The direct bindings return a Promise; the FFI bindings return the
       // handle synchronously.

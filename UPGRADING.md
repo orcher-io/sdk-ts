@@ -38,6 +38,13 @@ A task call takes a retry policy of its own, as in Python, Go and Java:
 the policy the task declared for that call. Nothing changes for calls without
 one.
 
+The core's log lines (from the worker host and the SDK core, in Rust) now go
+to the worker's `logger`, or to the console when no worker runs: warnings and
+errors only, and debug lines too with `ORCHER_DEBUG` set, as for the worker's
+own lines. Before, they were printed to stdout at info level, and the binding
+printed a line when it loaded. `RUST_LOG` still writes the lines it selects to
+stderr, for debugging the native side.
+
 ## 0.7.0
 
 `ctx.version()` is removed, along with the built-in `version` query and the
