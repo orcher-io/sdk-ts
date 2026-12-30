@@ -25,6 +25,11 @@ removed. Nothing ever read them: a worker's sessions share one session queue,
 so a per-session limit can't be kept, and sessions send no heartbeats. Remove
 them where you pass them.
 
+A task call takes a retry policy of its own, as in Python, Go and Java:
+`ctx.executeTask(task, input).retryPolicy({ maxAttempts: 5 })`. It replaces
+the policy the task declared for that call. Nothing changes for calls without
+one.
+
 ## 0.7.0
 
 `ctx.version()` is removed, along with the built-in `version` query and the

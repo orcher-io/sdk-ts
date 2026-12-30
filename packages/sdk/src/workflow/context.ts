@@ -186,7 +186,9 @@ export interface ScheduleTaskCommand extends WorkflowCommand {
   /** Headers sent with the task: each name with its value, JSON-encoded.
    * Omitted, none. */
   headers?: Record<string, string>;
-  retryPolicy?: RetryPolicy;
+  /** How the task is retried: the call's own policy, else the task's
+   * declared one. Omitted, the engine's default. */
+  retryPolicy?: Partial<RetryPolicy>;
 }
 
 /**
@@ -737,7 +739,7 @@ export class WorkflowContext {
     if (taskRef.retryPolicy) {
       // TaskReference carries the DI RetryPolicy type; it is structurally compatible with the
       // workflow RetryPolicy the command expects (worker.ts normalizes the fields defensively).
-      command.retryPolicy = taskRef.retryPolicy as unknown as RetryPolicy;
+      command.retryPolicy = taskRef.retryPolicy;
     }
 
     // A session's queue override applies to one task only.

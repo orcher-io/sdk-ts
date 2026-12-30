@@ -6,7 +6,7 @@
  */
 
 import { checkPriority } from '../di/priority';
-import { durationToMillis, type DurationInput } from './types';
+import { durationToMillis, type DurationInput, type TaskRetryPolicy } from './types';
 
 /** The parts of a scheduled task's command a chained option sets. */
 export interface TaskCallCommand {
@@ -16,6 +16,7 @@ export interface TaskCallCommand {
   priority?: number;
   rateLimit?: { key: string; cost: number };
   headers?: Record<string, string>;
+  retryPolicy?: TaskRetryPolicy;
 }
 
 /**
@@ -153,6 +154,52 @@ export class TaskCall<O> implements Promise<O> {
   queueTimeout(timeout: DurationInput): this {
     return this.set((command) => {
       command.queueTimeoutMs = durationToMillis(timeout);
+    });
+  }
+
+  /**
+   * Set how the task is retried when an attempt fails, in place of the
+   * policy the task declared. A field left out takes its default, not the
+   * declared policy's: `maxAttempts` 3 (counting the first attempt; 0 retries
+   * without limit), and the engine's delays.
+   *
+   * @example
+   * ```typescript
+   * await ctx
+   *   .executeTask(tasks.chargeCard, order)
+   *   .retryPolicy({ maxAttempts: 5, nonRetryableErrorTypes: ['CardDeclined'] });
+   * ```
+   */
+  retryPolicy(policy: TaskRetryPolicy): this {
+    return this.set((command) => {
+      if (policy === null || typeof policy !== 'object') {
+        throw new TypeError('retryPolicy takes a policy object');
+      }
+      const { maxAttempts, initialInterval, maxInterval, backoffCoefficient } = policy;
+      if (maxAttempts !== undefined && (!Number.isSafeInteger(maxAttempts) || maxAttempts < 0)) {
+        throw new TypeError(
+          `retryPolicy maxAttempts must be a whole number of 0 or more, got ${maxAttempts}`
+        );
+      }
+      for (const [name, value] of [
+        ['initialInterval', initialInterval],
+        ['maxInterval', maxInterval],
+      ] as const) {
+        if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
+          throw new TypeError(
+            `retryPolicy ${name} must be milliseconds of 0 or more, got ${value}`
+          );
+        }
+      }
+      if (
+        backoffCoefficient !== undefined &&
+        (!Number.isFinite(backoffCoefficient) || backoffCoefficient < 1)
+      ) {
+        throw new TypeError(
+          `retryPolicy backoffCoefficient must be 1 or more, got ${backoffCoefficient}`
+        );
+      }
+      command.retryPolicy = { ...policy };
     });
   }
 
