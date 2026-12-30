@@ -25,6 +25,11 @@ removed. Nothing ever read them: a worker's sessions share one session queue,
 so a per-session limit can't be kept, and sessions send no heartbeats. Remove
 them where you pass them.
 
+A task call takes a retry policy of its own, as in Python, Go and Java:
+`ctx.executeTask(task, input).retryPolicy({ maxAttempts: 5 })`. It replaces
+the policy the task declared for that call. Nothing changes for calls without
+one.
+
 The core's log lines (from the worker host and the SDK core, in Rust) now go
 to the worker's `logger`, or to the console when no worker runs: warnings and
 errors only, and debug lines too with `ORCHER_DEBUG` set, as for the worker's
