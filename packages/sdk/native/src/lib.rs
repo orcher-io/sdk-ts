@@ -133,6 +133,7 @@ fn main(mut cx: ModuleContext) -> NeonResult<()> {
     // The core's log lines.
     cx.export_function("setCoreLogLevel", logs::set_core_log_level)?;
     cx.export_function("forwardCoreLogs", logs::forward_core_logs)?;
+    cx.export_function("logCoreLine", logs::log_core_line)?;
 
     tracing::debug!("ORCHER Core Native module loaded successfully");
 

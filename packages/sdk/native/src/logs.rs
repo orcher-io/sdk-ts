@@ -14,6 +14,7 @@ use neon::prelude::*;
 use once_cell::sync::Lazy;
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::thread::ThreadId;
 use tracing::field::{Field, Visit};
 use tracing::{Event, Level, Metadata, Subscriber};
 use tracing_subscriber::layer::{Context as LayerContext, Layer};
@@ -28,13 +29,19 @@ const PENDING_AT_MOST: usize = 4096;
 
 static PENDING: AtomicUsize = AtomicUsize::new(0);
 
-/// Where lines go: the event loop, and the function that writes them.
+/// Where lines go: a JavaScript thread's event loop, and the function there
+/// that writes them.
 struct Sink {
+    thread: ThreadId,
     channel: Channel,
     write: Arc<Root<JsFunction>>,
 }
 
-static SINK: Lazy<Mutex<Option<Sink>>> = Lazy::new(|| Mutex::new(None));
+/// One sink for each JavaScript thread that asked for the lines, the latest
+/// last. Lines go to the latest whose thread still runs: a thread that has
+/// ended (a `worker_threads` worker, say) is dropped at the first line it
+/// cannot take, and the lines go back to the one before it.
+static SINKS: Lazy<Mutex<Vec<Sink>>> = Lazy::new(|| Mutex::new(Vec::new()));
 
 fn number(level: &Level) -> u8 {
     match *level {
@@ -85,23 +92,52 @@ impl<S: Subscriber> Layer<S> for ToJavaScript {
         if !sent(metadata) {
             return;
         }
-        let sink = SINK.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(sink) = sink.as_ref() else {
+        let mut sinks = SINKS.lock().unwrap_or_else(|e| e.into_inner());
+        if sinks.is_empty() {
             return;
-        };
+        }
         if PENDING.fetch_add(1, Ordering::Relaxed) >= PENDING_AT_MOST {
             PENDING.fetch_sub(1, Ordering::Relaxed);
             return;
         }
         let mut text = Text::default();
         event.record(&mut text);
-        let (level, target, text) = (
-            number(metadata.level()),
-            metadata.target().to_string(),
-            text.finish(),
-        );
-        let write = Arc::clone(&sink.write);
-        sink.channel.send(move |mut cx| {
+        let line = Line {
+            level: number(metadata.level()),
+            target: metadata.target().to_string(),
+            text: text.finish(),
+        };
+        while let Some(sink) = sinks.last() {
+            // `send` panics, on the core's own thread, when the JavaScript
+            // thread has ended; `try_send` says so instead.
+            if sink
+                .channel
+                .try_send(line.writer(Arc::clone(&sink.write)))
+                .is_ok()
+            {
+                return;
+            }
+            sinks.pop();
+        }
+        PENDING.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+/// One of the core's lines, on its way to JavaScript.
+struct Line {
+    level: u8,
+    target: String,
+    text: String,
+}
+
+impl Line {
+    /// What writes this line with `write` on the event loop.
+    fn writer(
+        &self,
+        write: Arc<Root<JsFunction>>,
+    ) -> impl FnOnce(neon::context::Cx) -> NeonResult<()> + Send + 'static {
+        let (level, target, text) = (self.level, self.target.clone(), self.text.clone());
+        move |mut cx| {
             PENDING.fetch_sub(1, Ordering::Relaxed);
             let write = write.to_inner(&mut cx);
             let this = cx.undefined();
@@ -110,10 +146,11 @@ impl<S: Subscriber> Layer<S> for ToJavaScript {
                 cx.string(target).upcast(),
                 cx.string(text).upcast(),
             ];
-            // A logger that throws loses its line, not the process.
-            let _ = write.call(&mut cx, this, args);
+            // A logger that throws loses its line, not the process: the
+            // exception is caught here, or it would end the process.
+            let _ = cx.try_catch(|cx| write.call(cx, this, args));
             Ok(())
-        });
+        }
     }
 }
 
@@ -167,10 +204,30 @@ pub fn forward_core_logs(mut cx: FunctionContext) -> JsResult<JsUndefined> {
     let write = cx.argument::<JsFunction>(0)?.root(&mut cx);
     let mut channel = cx.channel();
     channel.unref(&mut cx);
-    *SINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(Sink {
+    let thread = std::thread::current().id();
+    let mut sinks = SINKS.lock().unwrap_or_else(|e| e.into_inner());
+    sinks.retain(|sink| sink.thread != thread);
+    sinks.push(Sink {
+        thread,
         channel,
         write: Arc::new(write),
     });
+    Ok(cx.undefined())
+}
+
+/// `logCoreLine(level, text)`: log `text` at `level` (1 error to 5 trace) as
+/// the core would, under the target `orcher_sdk_ts`. For the SDK's own tests
+/// of where the core's lines go; not part of the SDK's API.
+pub fn log_core_line(mut cx: FunctionContext) -> JsResult<JsUndefined> {
+    let level = cx.argument::<JsNumber>(0)?.value(&mut cx) as u8;
+    let text = cx.argument::<JsString>(1)?.value(&mut cx);
+    match level {
+        1 => tracing::error!(target: "orcher_sdk_ts", "{text}"),
+        2 => tracing::warn!(target: "orcher_sdk_ts", "{text}"),
+        3 => tracing::info!(target: "orcher_sdk_ts", "{text}"),
+        4 => tracing::debug!(target: "orcher_sdk_ts", "{text}"),
+        _ => tracing::trace!(target: "orcher_sdk_ts", "{text}"),
+    }
     Ok(cx.undefined())
 }
 
