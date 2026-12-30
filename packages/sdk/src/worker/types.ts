@@ -4,6 +4,7 @@
  * @module @orcher/sdk/worker/types
  */
 
+import type { Interceptor } from './interceptors';
 import type { DurationInput } from '../workflow/types';
 import type { ReachedStep } from '../workflow/context';
 import type { PressureLimits } from '../core/types';
@@ -175,6 +176,13 @@ export interface WorkerOptions {
    * lines unless the `ORCHER_DEBUG` environment variable is set.
    */
   logger?: Logger;
+
+  /**
+   * What wraps every workflow, task attempt and actor operation the worker
+   * runs, the first one outermost. See `Interceptor` and
+   * `loggingInterceptor()`; `@orcher/otel` has metrics and tracing.
+   */
+  interceptors?: Interceptor[];
 
   /**
    * Organization ID for multi-tenancy.

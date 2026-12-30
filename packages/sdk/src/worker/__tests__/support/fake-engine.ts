@@ -14,7 +14,7 @@
  */
 
 import { Worker } from '../../worker';
-import type { Logger } from '../../types';
+import type { Logger, WorkerOptions } from '../../types';
 import type { WorkflowContext } from '../../../workflow/context';
 import {
   End,
@@ -473,7 +473,8 @@ export interface Answered {
 /** A worker running `run` as the workflow `under_test`. */
 export function workerFor(
   run: (ctx: WorkflowContext, input: any) => Promise<unknown>,
-  maxLiveRuns: number = TEST_LIVE_RUNS
+  maxLiveRuns: number = TEST_LIVE_RUNS,
+  options: Partial<WorkerOptions> = {}
 ): Worker {
   const workflow = async (ctx: WorkflowContext, input: any) => run(ctx, input);
   Object.defineProperty(workflow, 'name', { value: 'under_test' });
@@ -485,6 +486,7 @@ export function workerFor(
     tasks: [],
     logger: silent,
     maxLiveRuns,
+    ...options,
   });
 }
 
@@ -492,9 +494,10 @@ export function workerFor(
  * its answer, unchecked. */
 export function activation(
   run: (ctx: WorkflowContext, input: any) => Promise<unknown>,
-  maxLiveRuns: number = TEST_LIVE_RUNS
+  maxLiveRuns: number = TEST_LIVE_RUNS,
+  options: Partial<WorkerOptions> = {}
 ) {
-  const worker = workerFor(run, maxLiveRuns);
+  const worker = workerFor(run, maxLiveRuns, options);
   return async (engine: FakeEngine): Promise<Answered> => {
     const answer = await engine.answer(worker, engine.activation(), maxLiveRuns > 0);
     const outcome = answer.outcome;
@@ -516,9 +519,10 @@ export function activation(
 
 export function runner(
   run: (ctx: WorkflowContext, input: any) => Promise<unknown>,
-  maxLiveRuns: number = TEST_LIVE_RUNS
+  maxLiveRuns: number = TEST_LIVE_RUNS,
+  options: Partial<WorkerOptions> = {}
 ) {
-  const activate = activation(run, maxLiveRuns);
+  const activate = activation(run, maxLiveRuns, options);
   return async (engine: FakeEngine): Promise<Command[]> => {
     const result = await activate(engine);
     if (!result.successful) {

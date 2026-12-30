@@ -55,6 +55,7 @@ import {
   type TaskDefinition,
 } from './types';
 import { WorkflowExecutor } from './workflow-executor';
+import { workerLogger, type UsesWorkerLogger } from './interceptors';
 import type { ReachedStep } from '../workflow/context';
 import {
   answerActivation,
@@ -332,6 +333,7 @@ export class Worker {
       transport: checkedTransport(options.transport, invalidOption),
       maxConcurrentActorOperations: options.maxConcurrentActorOperations ?? 100,
       actorPollerCount: options.actorPollerCount ?? 2,
+      interceptors: [...(options.interceptors ?? [])],
     };
     const maxLiveRuns = resolveMaxLiveRuns(options.maxLiveRuns);
     this.liveRuns = maxLiveRuns > 0 ? new LiveRuns(maxLiveRuns) : undefined;
@@ -376,8 +378,12 @@ export class Worker {
     // The workflow executor gets no DI container. Workflows must be
     // deterministic, so they only schedule tasks; injected dependencies are
     // used by tasks, which run through the task executor.
+    const interceptors = (this.options.interceptors ?? []).map(
+      (interceptor) => (interceptor as UsesWorkerLogger)[workerLogger]?.(this.logger) ?? interceptor
+    );
     this.workflowExecutor = new WorkflowExecutor({
       logger: this.logger,
+      interceptors,
       defaultTimeout: 3600000, // 1 hour
       enableTimeout: true,
     });
@@ -387,6 +393,7 @@ export class Worker {
     // through `taskHeartbeatBinding`.
     this.taskExecutor = new TaskExecutor({
       logger: this.logger,
+      interceptors,
       container: this.container,
       defaultTimeout: 600000, // 10 minutes
       enableTimeout: true,
@@ -399,6 +406,7 @@ export class Worker {
       const stateClient = this.createActorStateClient();
       this.actorExecutor = new ActorExecutor({
         logger: this.logger,
+        interceptors,
         container: this.container,
         stateClient,
       });

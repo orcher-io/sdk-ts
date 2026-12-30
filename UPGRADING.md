@@ -15,6 +15,14 @@ what to use in place of anything deprecated.
 
 ## Unreleased
 
+Workers take interceptors, which wrap every workflow, task attempt and actor
+operation they run, as in the other Orcher SDKs: `interceptors` in
+`WorkerOptions`, or `WorkerBuilder.interceptor()`. `loggingInterceptor()` logs
+when each workflow run, task attempt and operation starts and ends, with its
+duration in seconds. A run is logged once however often it is replayed, and
+inputs and results are left out unless `logInput` or `logOutput` is set.
+Nothing changes for a worker without interceptors.
+
 This release builds on sdk-core 0.30.0. It refuses a workflow answer in which
 two calls share a step, and waits a little before handing back an activation
 it could not process, in place of handing it back at once. Workflows written

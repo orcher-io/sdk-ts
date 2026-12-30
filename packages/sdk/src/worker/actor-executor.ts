@@ -17,6 +17,7 @@ import { OperationMode as ProtoOperationMode } from '../core/generated/actor_ser
 import { ActorNotFoundError, OperationNotFoundError } from '../di/errors';
 import type { OperationMode } from '../di/types';
 import { parseJson } from '../core/json-text';
+import { within, type Interceptor } from './interceptors';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -33,6 +34,9 @@ export interface ActorExecutorOptions {
 
   /** State client for server-backed state access */
   stateClient: ActorStateClient;
+
+  /** What wraps each operation, the first one outermost. */
+  interceptors?: readonly Interceptor[];
 }
 
 /**
@@ -65,11 +69,13 @@ export class ActorExecutor {
   private readonly logger: Logger;
   private readonly container: OrcherContainer | null;
   private readonly stateClient: ActorStateClient;
+  private readonly interceptors: readonly Interceptor[];
 
   constructor(options: ActorExecutorOptions) {
     this.logger = options.logger;
     this.container = options.container ?? null;
     this.stateClient = options.stateClient;
+    this.interceptors = options.interceptors ?? [];
   }
 
   /**
@@ -159,12 +165,12 @@ export class ActorExecutor {
         }
       }
 
-      let result: any;
-      if (input !== undefined) {
-        result = await method.call(instance, ctx, input);
-      } else {
-        result = await method.call(instance, ctx);
-      }
+      const result: any = await within<ActorContext, unknown>(
+        this.interceptors,
+        (i) => i.operation,
+        async (c, value) =>
+          value !== undefined ? method.call(instance, c, value) : method.call(instance, c)
+      )(ctx, input);
 
       // An undefined result is sent as an empty payload.
       const resultBytes =
