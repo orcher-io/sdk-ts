@@ -2,7 +2,7 @@
  * The core's log lines, written to the worker's logger.
  *
  * The native core (the worker host and the SDK core) logs in Rust. Its lines
- * are written to the logger of the worker running last, or to the console
+ * are written to the logger of the worker running last, or to stderr
  * when none runs, as Go's, Java's and Python's workers do: warnings and
  * errors only, and debug lines too with `ORCHER_DEBUG` set. With `RUST_LOG`
  * set, the lines it selects are also written to stderr by the core itself,
@@ -33,8 +33,20 @@ const loggers: CoreLogger[] = [];
 
 let forwarding = false;
 
+/**
+ * The console, when no worker runs: every line on stderr, as the native side
+ * writes them. A one-shot program's stdout holds only what it prints itself,
+ * for scripts that read it.
+ */
+const toStderr: CoreLogger = {
+  debug: (message, ...args) => console.error(message, ...args),
+  info: (message, ...args) => console.error(message, ...args),
+  warn: (message, ...args) => console.warn(message, ...args),
+  error: (message, ...args) => console.error(message, ...args),
+};
+
 function current(): CoreLogger {
-  return loggers[loggers.length - 1] ?? console;
+  return loggers[loggers.length - 1] ?? toStderr;
 }
 
 /** Write one of the core's lines. */
