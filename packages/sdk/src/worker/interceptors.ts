@@ -152,6 +152,13 @@ export interface LoggingOptions {
  */
 export const workerLogger = Symbol('orcher.workerLogger');
 
+/**
+ * Failures a logging interceptor has logged, so that the worker does not log
+ * them a second time. The worker still logs every failure not in it, such as
+ * a task that timed out while the interceptor was still waiting for it.
+ */
+export const loggedFailures = new WeakSet<object>();
+
 /** An interceptor that can be given the worker's logger. */
 export interface UsesWorkerLogger {
   [workerLogger]?(logger: Logger): Interceptor;
@@ -260,6 +267,9 @@ function loggingTo(options: LoggingOptions, logger: Logger | undefined): Interce
       } catch (error) {
         const outcome = taskOutcome(ctx, error);
         ended('task', about, outcome, (performance.now() - start) / 1000, undefined, error);
+        if (typeof error === 'object' && error !== null) {
+          loggedFailures.add(error);
+        }
         throw error;
       }
     },

@@ -23,6 +23,13 @@ duration in seconds. A run is logged once however often it is replayed, and
 inputs and results are left out unless `logInput` or `logOutput` is set.
 Nothing changes for a worker without interceptors.
 
+A failed task attempt is now logged as one warning, `Task failed: <task>
+(task_id=..., attempt=N) error=...`, in place of an error with its stack. A
+retried task fails on purpose before it succeeds, so the stack goes to the
+logger's `debug`. With `loggingInterceptor()` on the worker, a failure the
+interceptor has logged isn't logged again; a timeout, or a failure before the
+task runs, still is. This is the line Go and Rust workers log.
+
 This release builds on sdk-core 0.30.1. It refuses a workflow answer in which
 two calls share a step, and waits a little before handing back an activation
 it could not process, in place of handing it back at once. Workflows written
