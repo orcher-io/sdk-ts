@@ -35,8 +35,19 @@ export function namespaceOr(value?: string): string {
   return given(value) ?? variable(NAMESPACE_ENV) ?? DEFAULT_NAMESPACE;
 }
 
-/** `value` unless it is blank, else `ORCHER_API_KEY`, else no key. */
-export function apiKeyOr(value?: string): string | undefined {
+/**
+ * `value` unless it is blank, else `ORCHER_API_KEY`, else no key. With
+ * `noApiKey` there is no key, whatever the variable holds.
+ *
+ * @throws Error if both a key and `noApiKey` are given.
+ */
+export function apiKeyOr(value?: string, noApiKey = false): string | undefined {
+  if (noApiKey) {
+    if (given(value) !== undefined) {
+      throw new Error('give apiKey or noApiKey, not both');
+    }
+    return undefined;
+  }
   return given(value) ?? variable(API_KEY_ENV);
 }
 

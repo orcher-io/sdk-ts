@@ -157,6 +157,12 @@ export interface ClientConfig {
   apiKey?: string;
 
   /**
+   * Send no API key, also when `ORCHER_API_KEY` is set: for a second engine
+   * that must not get the first one's key. Not allowed together with `apiKey`.
+   */
+  noApiKey?: boolean;
+
+  /**
    * The longest any one call to the engine may take, in milliseconds
    * (default: 180000). A call that runs out of it fails with a
    * `TimeoutError`. Waiting for a workflow's result is made of calls the

@@ -324,6 +324,31 @@ export class WorkerBuilder {
   }
 
   /**
+   * Set the API key the worker authenticates with, sent as a Bearer token on
+   * every request it makes. Without one, or with a blank one, the worker
+   * uses the `ORCHER_API_KEY` environment variable.
+   */
+  apiKey(key: string): this {
+    if (key.trim()) {
+      this.options.noApiKey = undefined;
+    }
+    this.options.apiKey = key;
+    return this;
+  }
+
+  /**
+   * Send no API key on any call the worker makes, also when `ORCHER_API_KEY`
+   * is set: for a worker of a second engine that must not get the first
+   * one's key. A later `apiKey()` with a key replaces it; a blank one does
+   * not bring the variable back.
+   */
+  noApiKey(): this {
+    this.options.apiKey = undefined;
+    this.options.noApiKey = true;
+    return this;
+  }
+
+  /**
    * Encrypt every payload with AES-256-GCM. See `WorkerOptions.encryption`.
    *
    * @param encryption - The 32-byte key, its id, and keys kept for reading

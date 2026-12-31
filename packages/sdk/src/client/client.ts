@@ -239,7 +239,7 @@ export class Client implements Disposable {
       ...rest,
       serverUrl,
       namespace: namespaceOr(config.namespace),
-      apiKey: apiKeyOr(config.apiKey),
+      apiKey: Client.apiKey(config),
       tls: tlsForUrl(serverUrl, config.tls),
     };
     this.validateConfig();
@@ -808,6 +808,14 @@ export class Client implements Disposable {
   /** Whether the client currently holds an open connection. */
   isConnected(): boolean {
     return this.connected && this.native !== null;
+  }
+
+  private static apiKey(config: ClientConfig): string | undefined {
+    try {
+      return apiKeyOr(config.apiKey, config.noApiKey);
+    } catch (error) {
+      throw new ClientError((error as Error).message);
+    }
   }
 
   private validateConfig(): void {

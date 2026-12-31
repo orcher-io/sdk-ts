@@ -95,3 +95,42 @@ describe('connection settings from the environment', () => {
     });
   });
 });
+
+describe('noApiKey', () => {
+  const env = { ORCHER_API_KEY: 'first-engine-key' };
+
+  it('sends no key while ORCHER_API_KEY is set, on every call the worker makes', () => {
+    withEnv(env, () => {
+      expect(clientConfig(new Client({ noApiKey: true })).apiKey).toBeUndefined();
+      const worker = workerOf({ noApiKey: true }) as any;
+      expect(worker.options.apiKey).toBeUndefined();
+      expect(worker.hostConfig().apiKey).toBeUndefined();
+      // The worker's own client must not read the variable in its place.
+      expect(clientConfig(new Client(worker.ownClientConfig())).apiKey).toBeUndefined();
+      // Without noApiKey the worker and its client carry the variable's key.
+      const keyed = workerOf({}) as any;
+      expect(clientConfig(new Client(keyed.ownClientConfig())).apiKey).toBe('first-engine-key');
+    });
+  });
+
+  it('is refused together with a key', () => {
+    withEnv(env, () => {
+      expect(() => new Client({ apiKey: 'key', noApiKey: true })).toThrow('not both');
+      expect(() => workerOf({ apiKey: 'key', noApiKey: true })).toThrow('not both');
+    });
+  });
+
+  it('on the builder, gives way to a later key but not to a blank one', async () => {
+    const { WorkerBuilder } = await import('../worker/worker-builder');
+    const built = (builder: any) =>
+      workerOptions(new Worker({ ...builder.options, workflows: [], tasks: [], logger: silent }));
+    withEnv(env, () => {
+      const base = () => new WorkerBuilder().taskQueue('q');
+      expect(built(base().noApiKey()).apiKey).toBeUndefined();
+      expect(built(base().noApiKey().apiKey(' ')).apiKey).toBeUndefined();
+      expect(built(base().noApiKey().apiKey('second')).apiKey).toBe('second');
+      expect(built(base().apiKey('second').noApiKey()).apiKey).toBeUndefined();
+      expect(built(base()).apiKey).toBe('first-engine-key');
+    });
+  });
+});

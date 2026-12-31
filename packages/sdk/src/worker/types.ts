@@ -211,6 +211,13 @@ export interface WorkerOptions {
   apiKey?: string;
 
   /**
+   * Send no API key on any call the worker makes, also when `ORCHER_API_KEY`
+   * is set: for a worker of a second engine that must not get the first
+   * one's key. Not allowed together with `apiKey`.
+   */
+  noApiKey?: boolean;
+
+  /**
    * TLS settings for the connection.
    *
    * Defaults to on, with the system trust store, whenever `serverUrl` is
