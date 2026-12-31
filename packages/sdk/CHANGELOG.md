@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.8.2](https://github.com/orcher-io/sdk-ts/compare/v0.8.1...v0.8.2) (2026-12-31)
+
+
+### Features
+
+* **logging:** send the core's log lines to the worker's logger ([#180](https://github.com/orcher-io/sdk-ts/issues/180)) ([42d6bc8](https://github.com/orcher-io/sdk-ts/commit/42d6bc86730ff0adceccb108fa112b2b2fe61c0e))
+* **worker:** wrap workflows, tasks and actor operations in interceptors, as in Go ([#177](https://github.com/orcher-io/sdk-ts/issues/177)) ([f941be9](https://github.com/orcher-io/sdk-ts/commit/f941be9fd421f794accf38e49d320c71fe59d91f))
+* **workflow:** let a task call set its own retry policy ([#179](https://github.com/orcher-io/sdk-ts/issues/179)) ([8662d2f](https://github.com/orcher-io/sdk-ts/commit/8662d2f42c48eb646595397a680a0121b5348442))
+
+
+### Bug Fixes
+
+* **deps:** move to sdk-core 0.30.0 ([#175](https://github.com/orcher-io/sdk-ts/issues/175)) ([e65b955](https://github.com/orcher-io/sdk-ts/commit/e65b955adbeedc619029cd6b4585b9af7ae8ffe1))
+* **deps:** move to sdk-core 0.30.1 ([#181](https://github.com/orcher-io/sdk-ts/issues/181)) ([0e4b309](https://github.com/orcher-io/sdk-ts/commit/0e4b309e28567974600b4ef33f8b1087b3937596))
+* **logging:** write the core's lines to stderr when no worker runs ([#183](https://github.com/orcher-io/sdk-ts/issues/183)) ([089b9ed](https://github.com/orcher-io/sdk-ts/commit/089b9ed069badd8593981948ff062044177786ff))
+* **worker:** log a failed task attempt as one line ([#182](https://github.com/orcher-io/sdk-ts/issues/182)) ([f2399cb](https://github.com/orcher-io/sdk-ts/commit/f2399cb5a7b9b4d5f3898d6b300adc3da469e0b6))
+
 ## [0.8.1](https://github.com/orcher-io/sdk-ts/compare/v0.8.0...v0.8.1) (2026-12-28)
 
 
