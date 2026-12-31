@@ -10,7 +10,7 @@ import type { ExecutionRequest, ExecutionResult, Logger } from './types';
 import { ExecutionError, ExecutionTimeoutError, describeTaskFailure } from './errors';
 import type { OrcherContainer } from '../di/container';
 import { globalRegistry as diGlobalRegistry } from '../di/registry';
-import { within, type Interceptor } from './interceptors';
+import { within, workerLogger, type Interceptor } from './interceptors';
 
 /** True if `v` is an array of byte values (integers 0-255), the form of a serialized payload. */
 function isByteArray(v: unknown): v is number[] {
@@ -308,10 +308,17 @@ export class TaskExecutor {
         this.stats.cancelledExecutions++;
       }
 
-      this.logger.error(
-        `Task failed: ${request.type} (${request.executionId}) after ${duration}ms`,
-        error
-      );
+      // Said once, here, unless a logging interceptor says it: the run sees
+      // only the last attempt's failure, so without it the failures before a
+      // retry would go unseen. A retried task fails on purpose before it
+      // succeeds, so it is one line, as in the other SDKs, and its stack is
+      // at debug. A cancelled task was meant to stop.
+      if (!cancellationToken.isCancelled && !this.failuresLogged()) {
+        this.logger.warn(
+          `Task failed: ${request.type} (task_id=${request.executionId}, attempt=${request.metadata.attempt ?? 1}) error=${raisedMessage(error)}`
+        );
+        this.logger.debug(`Stack of task ${request.executionId}`, error);
+      }
 
       return {
         executionId: request.executionId,
@@ -357,6 +364,11 @@ export class TaskExecutor {
       maxDuration: 0,
       totalHeartbeats: 0,
     };
+  }
+
+  /** Whether a logging interceptor on the worker logs failed tasks. */
+  private failuresLogged(): boolean {
+    return (this.options.interceptors ?? []).some((interceptor) => workerLogger in interceptor);
   }
 
   /** `inner` within the interceptors that wrap a task attempt. */
@@ -585,4 +597,11 @@ export class TaskExecutor {
     this.stats.minDuration = Math.min(this.stats.minDuration, duration);
     this.stats.maxDuration = Math.max(this.stats.maxDuration, duration);
   }
+}
+
+/** What the task's own code threw says, looking through the executor's wrapping. */
+function raisedMessage(error: unknown): string {
+  const raised =
+    error instanceof ExecutionError && error.cause instanceof Error ? error.cause : error;
+  return raised instanceof Error ? raised.message : String(raised);
 }
