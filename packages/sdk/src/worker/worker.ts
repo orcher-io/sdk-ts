@@ -13,6 +13,7 @@ import * as os from 'os';
 
 import { Client } from '../client/client';
 import { tlsForUrl } from '../core/tls';
+import { apiKeyOr, namespaceOr, serverUrlOr } from '../environment';
 import { PayloadEncryption, checkedCompression } from '../core/payload-options';
 import { durationToMillis } from '../workflow/types';
 import { toPayload } from '../core/bridge/payload';
@@ -294,7 +295,14 @@ export class Worker {
    * });
    * ```
    */
-  constructor(options: WorkerOptions) {
+  constructor(given: WorkerOptions) {
+    // An empty value in code counts as not given.
+    const options: WorkerOptions & { serverUrl: string; namespace: string } = {
+      ...given,
+      serverUrl: serverUrlOr(given.serverUrl),
+      namespace: namespaceOr(given.namespace),
+      apiKey: apiKeyOr(given.apiKey),
+    };
     this.validateOptions(options);
 
     // Auto-discover workflows and tasks from DI GlobalRegistry if not provided.
@@ -338,7 +346,12 @@ export class Worker {
       actorPollerCount: options.actorPollerCount ?? 2,
       interceptors: [...(options.interceptors ?? [])],
     };
-    const maxLiveRuns = resolveMaxLiveRuns(options.maxLiveRuns);
+    let maxLiveRuns: number;
+    try {
+      maxLiveRuns = resolveMaxLiveRuns(options.maxLiveRuns);
+    } catch (err) {
+      throw new WorkerError((err as Error).message);
+    }
     this.liveRuns = maxLiveRuns > 0 ? new LiveRuns(maxLiveRuns) : undefined;
 
     this.logger = this.options.logger;

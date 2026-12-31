@@ -133,14 +133,17 @@ export interface TlsConfig {
  */
 export interface ClientConfig {
   /**
-   * Orcher server URL (e.g., "http://localhost:50051")
+   * Orcher server URL (e.g., "http://localhost:50051"). Defaults to the
+   * `ORCHER_SERVER_URL` environment variable, else `http://localhost:50051`.
+   * An empty value counts as not given.
    */
-  serverUrl: string;
+  serverUrl?: string;
 
   /**
-   * Namespace for isolation (e.g., "default")
+   * Namespace for isolation (e.g., "default"). Defaults to the
+   * `ORCHER_NAMESPACE` environment variable, else `'default'`.
    */
-  namespace: string;
+  namespace?: string;
 
   /**
    * Optional identity for this client
@@ -150,7 +153,7 @@ export interface ClientConfig {
   /** TLS configuration for secure connections */
   tls?: TlsConfig;
 
-  /** API key for authentication */
+  /** API key for authentication. Defaults to the `ORCHER_API_KEY` environment variable, also when the key given is blank. */
   apiKey?: string;
 
   /**

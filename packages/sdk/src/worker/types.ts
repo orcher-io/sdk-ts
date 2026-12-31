@@ -39,15 +39,19 @@ export interface WorkerOptions {
   /**
    * URL of the Orcher engine to connect to.
    *
+   * Defaults to the `ORCHER_SERVER_URL` environment variable, else
+   * `http://localhost:50051`. An empty value counts as not given.
+   *
    * @example 'http://localhost:50051'
    * @example 'https://orcher.example.com'
    */
-  serverUrl: string;
+  serverUrl?: string;
 
   /**
-   * Namespace to operate in.
+   * Namespace to operate in. Defaults to the `ORCHER_NAMESPACE` environment
+   * variable, else `'default'`.
    */
-  namespace: string;
+  namespace?: string;
 
   /**
    * Task queue the worker polls for work.
@@ -201,7 +205,8 @@ export interface WorkerOptions {
    * API key for server authentication.
    *
    * When set, the worker sends it as a Bearer token on every request to the
-   * server, including polls.
+   * server, including polls. Defaults to the `ORCHER_API_KEY` environment
+   * variable, also when the key given is blank.
    */
   apiKey?: string;
 

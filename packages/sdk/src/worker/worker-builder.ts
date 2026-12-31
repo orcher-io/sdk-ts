@@ -16,7 +16,8 @@ import { autoDiscover, type AutoDiscoverOptions, type AutoDiscoverResult } from 
 /**
  * Fluent builder that configures and creates a {@link Worker}.
  *
- * `serverUrl`, `namespace` and `taskQueue` are required. Workflows and tasks come from the
+ * `taskQueue` is required. Without `serverUrl` or `namespace`, the worker uses `ORCHER_SERVER_URL`
+ * and `ORCHER_NAMESPACE`, else `http://localhost:50051` and `'default'`. Workflows and tasks come from the
  * global registry unless set explicitly, so decorated classes only need to be imported before
  * `build()`, either by `autoDiscover()` or by plain imports.
  *
@@ -391,7 +392,7 @@ export class WorkerBuilder {
    * the workflows and tasks in the global registry unless they were set explicitly.
    *
    * @returns Worker instance
-   * @throws Error if `serverUrl`, `namespace` or `taskQueue` is missing
+   * @throws Error if `taskQueue` is missing
    *
    * @example
    * ```typescript
@@ -417,14 +418,6 @@ export class WorkerBuilder {
             'Check logs for details.'
         );
       }
-    }
-
-    if (!this.options.serverUrl) {
-      throw new Error('serverUrl is required. Call .serverUrl(url) before .build()');
-    }
-
-    if (!this.options.namespace) {
-      throw new Error('namespace is required. Call .namespace(ns) before .build()');
     }
 
     if (!this.options.taskQueue) {

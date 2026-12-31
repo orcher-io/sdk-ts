@@ -15,6 +15,20 @@ what to use in place of anything deprecated.
 
 ## Unreleased
 
+A client or worker given no `serverUrl`, `namespace` or `apiKey` now reads
+`ORCHER_SERVER_URL`, `ORCHER_NAMESPACE` and `ORCHER_API_KEY`, before falling
+back to `http://localhost:50051`, `'default'` and no key, as every Orcher SDK
+now does. A value set in code always wins, and an empty one counts as not set,
+so `new Client()` and a builder without `.serverUrl()` or `.namespace()` no
+longer fail. If your deployment sets these variables for something else, set
+the values in code.
+
+A worker whose code does not set `maxLiveRuns` now refuses an
+`ORCHER_MAX_LIVE_RUNS` that is not a whole number of at least 0, naming the
+variable. Before, such a value meant 0 without a word.
+
+## 0.8.0 to 0.8.2
+
 Workers take interceptors, which wrap every workflow, task attempt and actor
 operation they run, as in the other Orcher SDKs: `interceptors` in
 `WorkerOptions`, or `WorkerBuilder.interceptor()`. `loggingInterceptor()` logs
