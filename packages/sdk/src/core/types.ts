@@ -940,9 +940,10 @@ export function extractErrorMessage(message: string): string {
 /**
  * How a worker takes work from the engine.
  *
- * - `poll`: each poller long-polls the engine. The default.
  * - `stream`: one stream per worker process, on which the engine pushes work
- *   as the worker has room for it. A worker whose engine does not serve the
- *   stream, or whose stream keeps failing, polls instead.
+ *   as the worker has room for it. The default. A worker whose engine does
+ *   not serve the stream, or whose stream keeps failing, polls instead and
+ *   goes back to the stream once it opens again.
+ * - `poll`: each poller long-polls the engine.
  */
 export type Transport = 'poll' | 'stream';

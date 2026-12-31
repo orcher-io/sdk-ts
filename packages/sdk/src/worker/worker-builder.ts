@@ -187,8 +187,9 @@ export class WorkerBuilder {
 
   /**
    * Choose how the worker takes work from the engine (see
-   * `WorkerOptions.transport`): `'stream'`, one stream per process on which
-   * the engine pushes work, or `'poll'`, the default.
+   * `WorkerOptions.transport`): `'stream'`, the default, one stream per
+   * process on which the engine pushes work, or `'poll'`, each poller
+   * long-polling, for networks that cut long-lived connections.
    *
    * @param transport - `'poll'` or `'stream'`
    * @returns Builder instance for chaining

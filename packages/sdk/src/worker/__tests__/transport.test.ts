@@ -1,6 +1,6 @@
 /**
- * How the worker takes work from the engine: polling by default, or the
- * worker stream.
+ * How the worker takes work from the engine: the worker stream by default,
+ * or polling.
  */
 import { Worker } from '../worker';
 import { WorkerError } from '../errors';
@@ -29,15 +29,19 @@ function workerWith(options: Partial<WorkerOptions>): Worker {
 }
 
 describe('worker transport', () => {
-  it('gives the worker host the transport, and none when none is set', async () => {
-    for (const transport of [undefined, 'poll', 'stream'] as const) {
+  it('gives the worker host the transport, and the stream when none is set', async () => {
+    for (const [transport, sent] of [
+      [undefined, 'stream'],
+      ['poll', 'poll'],
+      ['stream', 'stream'],
+    ] as const) {
       const native = fakeHostNative();
       (getNativeModule as jest.Mock).mockReturnValue(native);
       const worker = workerWith({ transport });
       await worker.run();
       await worker.shutdown();
       const host = JSON.parse(native.hostStart.mock.calls[0]![0]) as Record<string, unknown>;
-      expect(host['transport']).toEqual(transport);
+      expect(host['transport']).toEqual(sent);
     }
   });
 
@@ -46,7 +50,7 @@ describe('worker transport', () => {
   });
 
   it('is chained on the builder', () => {
-    const builder = new WorkerBuilder().transport('stream');
-    expect((builder as unknown as { options: WorkerOptions }).options.transport).toBe('stream');
+    const builder = new WorkerBuilder().transport('poll');
+    expect((builder as unknown as { options: WorkerOptions }).options.transport).toBe('poll');
   });
 });

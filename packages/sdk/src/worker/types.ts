@@ -243,12 +243,13 @@ export interface WorkerOptions {
   compression?: import('../core/types').PayloadCompression;
 
   /**
-   * How the worker takes work from the engine: `poll`, each poller
-   * long-polling, or `stream`, one stream per process on which the engine
-   * pushes work as the worker has room for it. A worker whose engine does
-   * not serve the stream polls instead.
+   * How the worker takes work from the engine: `stream`, one stream per
+   * process on which the engine pushes work as the worker has room for it,
+   * or `poll`, each poller long-polling. A worker whose engine does not
+   * serve the stream polls instead, and goes back to the stream once it
+   * opens again. Polling stays supported.
    *
-   * @default 'poll'
+   * @default 'stream'
    */
   transport?: import('../core/types').Transport;
 

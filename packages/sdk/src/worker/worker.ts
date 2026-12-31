@@ -1931,12 +1931,15 @@ function readWireMetrics(host: NativeHostHandle): WireMetrics {
   };
 }
 
-/** `transport`, refused unless it is one the worker knows. */
+/** `transport`, the stream when none is set, refused unless it is one the worker knows. */
 function checkedTransport(
   transport: Transport | undefined,
   invalid: (message: string) => Error
-): Transport | undefined {
-  if (transport === undefined || transport === 'poll' || transport === 'stream') {
+): Transport {
+  if (transport === undefined) {
+    return 'stream';
+  }
+  if (transport === 'poll' || transport === 'stream') {
     return transport;
   }
   throw invalid(`transport must be 'poll' or 'stream', not ${JSON.stringify(transport)}`);
