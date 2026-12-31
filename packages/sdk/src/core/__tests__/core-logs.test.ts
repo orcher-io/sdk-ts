@@ -62,4 +62,27 @@ describe('core log lines', () => {
     expect(l.debug).toHaveBeenCalledWith('trace line', { target: 't' });
     stop();
   });
+
+  it('writes to stderr, never stdout, when no worker runs, whatever the level', () => {
+    const stdout = [
+      jest.spyOn(console, 'log'),
+      jest.spyOn(console, 'info'),
+      jest.spyOn(console, 'debug'),
+    ];
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const spy of stdout) spy.mockImplementation(() => {});
+    writeCoreLog(1, 't', 'error line');
+    writeCoreLog(2, 't', 'warn line');
+    writeCoreLog(3, 't', 'info line');
+    writeCoreLog(4, 't', 'debug line');
+    for (const spy of stdout) expect(spy).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith('warn line', { target: 't' });
+    expect(error.mock.calls.map((call) => call[0])).toEqual([
+      'error line',
+      'info line',
+      'debug line',
+    ]);
+    for (const spy of [...stdout, error, warn]) spy.mockRestore();
+  });
 });
