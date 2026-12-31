@@ -342,17 +342,12 @@ jobs:
             gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --notes "First public release on npm."
 
   # @orcher/otel is plain TypeScript with a release of its own (tags
-  # otel-v0.x), built against the SDK at the same commit and published on its
-  # own. Like the SDK's, its first publish uses NPM_TOKEN; then a trusted
-  # publisher for it is configured on npmjs.com.
-  otel:
+  # otel-v0.x), built against the SDK at the same commit. As for the SDK, the
+  # job that builds it runs the dependencies' code, so it cannot publish.
+  pack-otel:
     needs: release-please
     if: needs.release-please.outputs.otel-released == 'true'
     runs-on: ubuntu-latest
-    environment: npm
-    permissions:
-      contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -360,21 +355,62 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
-      - run: npm install -g npm@11.15.0
+
+      - name: The tag must match the package version
+        env:
+          TAG: ${{ needs.release-please.outputs.otel-tag }}
+        run: |
+          version=$(node -p "require('./packages/otel/package.json').version")
+          if [ "otel-v$version" != "$TAG" ]; then
+            echo "::error::tag $TAG does not match package version otel-v$version"
+            exit 1
+          fi
+
       - run: npm ci
       - run: npm run build:ts --workspace packages/sdk
       - run: npm run build --workspace packages/otel
+      - name: Pack
+        run: |
+          mkdir packed-otel
+          npm pack ./packages/otel --ignore-scripts --pack-destination packed-otel
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packed-otel
+          path: packed-otel/*.tgz
+          if-no-files-found: error
+
+  # Publishes what `pack-otel` made, and runs nothing from it. Like the SDK's,
+  # its first publish uses NPM_TOKEN; then a trusted publisher for it is
+  # configured on npmjs.com.
+  publish-otel:
+    needs: pack-otel
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      # For trusted publishing and provenance.
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@11.15.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packed-otel
+          path: packed-otel
+      # A version already on npm is skipped, so a failed run can be run again.
       - name: Publish
-        working-directory: packages/otel
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
-          name=$(node -p "require('./package.json').name")
-          version=$(node -p "require('./package.json').version")
+          file=$(ls packed-otel/*.tgz)
+          manifest=$(tar -xzOf "$file" package/package.json)
+          name=$(jq -r .name <<<"$manifest")
+          version=$(jq -r .version <<<"$manifest")
           if [ "$(npm view "$name@$version" version 2>/dev/null)" = "$version" ]; then
             echo "$name@$version is already on npm; skipping."
             exit 0
           fi
-          npm publish --provenance --access public --ignore-scripts
+          npm publish "./$file" --provenance --access public --ignore-scripts
