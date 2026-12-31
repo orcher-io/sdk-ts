@@ -15,12 +15,14 @@ what to use in place of anything deprecated.
 
 ## Unreleased
 
-A worker now takes its work on the stream by default, in place of polling:
-one connection per worker process on which the engine pushes work, no more
-than the worker has room for. An engine that does not serve the stream
-answers that it can't, and the worker polls as before and asks again every
-5 minutes. To keep polling, set `transport: 'poll'` in the worker options or
-call `.transport('poll')` on the `WorkerBuilder`; polling stays supported.
+A worker now takes its work on the stream by default, in place of polling: one
+connection per worker process on which the engine pushes work, no more than
+the worker has room for. An engine that does not serve the stream answers that
+it can't, and the worker polls as before and asks again every 5 minutes. To
+keep polling, set `transport: 'poll'` in the worker options or call
+`.transport('poll')` on the `WorkerBuilder`; polling stays supported. After an
+engine upgrade that starts serving the stream, a running worker moves to it
+within about 5 to 6 minutes, or at once when it is restarted.
 
 Workers take interceptors, which wrap every workflow, task attempt and actor
 operation they run, as in the other Orcher SDKs: `interceptors` in
