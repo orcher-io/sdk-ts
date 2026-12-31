@@ -6,7 +6,7 @@
  */
 
 import { checkPriority } from '../di/priority';
-import { durationToMillis, type DurationInput, type TaskRetryPolicy } from './types';
+import { Duration, durationToMillis, type TaskRetryPolicy } from './types';
 
 /** The parts of a scheduled task's command a chained option sets. */
 export interface TaskCallCommand {
@@ -137,23 +137,26 @@ export class TaskCall<O> implements Promise<O> {
   }
 
   /** Set the maximum time for one run of the task. */
-  timeout(timeout: DurationInput): this {
+  timeout(timeout: Duration): this {
+    const ms = durationToMillis(timeout, 'timeout');
     return this.set((command) => {
-      command.timeout = durationToMillis(timeout);
+      command.timeout = ms;
     });
   }
 
   /** Set the maximum time between heartbeats before the run is failed. */
-  heartbeatTimeout(timeout: DurationInput): this {
+  heartbeatTimeout(timeout: Duration): this {
+    const ms = durationToMillis(timeout, 'heartbeatTimeout');
     return this.set((command) => {
-      command.heartbeatTimeoutMs = durationToMillis(timeout);
+      command.heartbeatTimeoutMs = ms;
     });
   }
 
   /** Set how long the task may wait in its queue before a worker starts it. */
-  queueTimeout(timeout: DurationInput): this {
+  queueTimeout(timeout: Duration): this {
+    const ms = durationToMillis(timeout, 'queueTimeout');
     return this.set((command) => {
-      command.queueTimeoutMs = durationToMillis(timeout);
+      command.queueTimeoutMs = ms;
     });
   }
 
@@ -185,10 +188,8 @@ export class TaskCall<O> implements Promise<O> {
         ['initialInterval', initialInterval],
         ['maxInterval', maxInterval],
       ] as const) {
-        if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
-          throw new TypeError(
-            `retryPolicy ${name} must be milliseconds of 0 or more, got ${value}`
-          );
+        if (value !== undefined && durationToMillis(value, `retryPolicy ${name}`) < 0) {
+          throw new TypeError(`retryPolicy ${name} must not be negative`);
         }
       }
       if (

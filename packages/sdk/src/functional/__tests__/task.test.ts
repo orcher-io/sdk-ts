@@ -5,6 +5,7 @@
 import { task } from '../task';
 import { GlobalRegistry } from '../../di/registry';
 import type { TaskReference } from '../../di/types';
+import { Duration } from '../../workflow/types';
 
 describe('task() functional API', () => {
   let registry: GlobalRegistry;
@@ -55,12 +56,12 @@ describe('task() functional API', () => {
   it('should store timeout in metadata', () => {
     task({
       name: 'timeout-task',
-      timeout: 30_000,
+      timeout: Duration.fromSeconds(30),
       execute: async () => 'done',
     });
 
     const metadata = registry.getTask('timeout-task');
-    expect(metadata!.timeout).toBe(30_000);
+    expect(metadata!.timeout).toEqual(Duration.fromMilliseconds(30_000));
   });
 
   it('should store retryPolicy in metadata', () => {

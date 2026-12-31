@@ -128,12 +128,7 @@ describe('WorkflowContext', () => {
 
       it('should calculate elapsed time', () => {
         const elapsed = ctx.time.elapsed();
-        expect(elapsed).toBeGreaterThanOrEqual(0);
-      });
-
-      it('should calculate elapsed seconds', () => {
-        const elapsedSecs = ctx.time.elapsedSecs();
-        expect(elapsedSecs).toBeGreaterThanOrEqual(0);
+        expect(elapsed.toMilliseconds()).toBeGreaterThanOrEqual(0);
       });
 
       it('should maintain same instance across access', () => {
@@ -270,7 +265,7 @@ describe('WorkflowContext', () => {
         name: 'testTask',
         handlerClass: MockTaskHandler,
         methodName: 'testTask',
-        timeout: 30000,
+        timeout: Duration.fromSeconds(30),
         retryPolicy: undefined,
       });
 
@@ -299,7 +294,7 @@ describe('WorkflowContext', () => {
         name: 't_reassert',
         handlerClass: MockTaskHandler,
         methodName: 'run',
-        timeout: 30000,
+        timeout: Duration.fromSeconds(30),
         retryPolicy: undefined,
       });
 
@@ -337,7 +332,7 @@ describe('WorkflowContext', () => {
         name: 'testTask',
         handlerClass: MockTaskHandler,
         methodName: 'testTask',
-        timeout: 30000,
+        timeout: Duration.fromSeconds(30),
         retryPolicy: undefined,
       });
 
@@ -489,7 +484,7 @@ describe('WorkflowContext', () => {
         name: 'sendEmail',
         handlerClass: EmailTaskHandler,
         methodName: 'sendEmail',
-        timeout: 30000,
+        timeout: Duration.fromSeconds(30),
         retryPolicy: undefined,
       });
 

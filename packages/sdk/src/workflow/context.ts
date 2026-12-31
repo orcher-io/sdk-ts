@@ -14,7 +14,7 @@
  * @packageDocumentation
  */
 
-import { durationToMillis, type DurationInput } from './types';
+import { durationToMillis } from './types';
 import { WorkflowRandom } from './random';
 import { WorkflowTime } from './time';
 import { EventManager, EventHelpers, type SendEventCommand } from './events';
@@ -121,22 +121,19 @@ type ScheduledTask<O> =
 
 /**
  * Per-call overrides when executing a task.
- *
- * Each option accepts the `Duration` helper or a bare number of milliseconds,
- * like the other user-facing duration options.
  */
 export interface TaskExecuteOptions {
   /** Overall time the task is allowed to take. */
-  timeout?: DurationInput;
+  timeout?: Duration;
   /** Maximum time between heartbeats before the task is considered failed.
    * Omitted, the heartbeat timeout declared on `task({ heartbeatTimeout })`
    * applies; with neither, heartbeat supervision is off. */
-  heartbeatTimeout?: DurationInput;
+  heartbeatTimeout?: Duration;
   /** How long the task may wait in its queue before a worker starts it.
    *
    * Omitted means it waits as long as it needs to. `timeout` covers only the
    * run itself, so the queue wait is limited separately by this option. */
-  queueTimeout?: DurationInput;
+  queueTimeout?: Duration;
   /** Dispatch priority among the queue's waiting tasks; higher starts first.
    * Omitted, the priority declared on `task({ priority })` or
    * `@Task({ priority })` applies; with neither, 0. */
@@ -712,17 +709,17 @@ export class WorkflowContext {
     // default: undeclared, heartbeat supervision is off. The queue timeout
     // comes from this call only.
     if (options?.timeout !== undefined) {
-      command.timeout = durationToMillis(options.timeout);
+      command.timeout = durationToMillis(options.timeout, 'timeout');
     } else if (taskRef.timeout !== undefined) {
-      command.timeout = taskRef.timeout;
+      command.timeout = durationToMillis(taskRef.timeout, 'timeout');
     }
     if (options?.heartbeatTimeout !== undefined) {
-      command.heartbeatTimeoutMs = durationToMillis(options.heartbeatTimeout);
+      command.heartbeatTimeoutMs = durationToMillis(options.heartbeatTimeout, 'heartbeatTimeout');
     } else if (taskRef.heartbeatTimeout !== undefined) {
-      command.heartbeatTimeoutMs = taskRef.heartbeatTimeout;
+      command.heartbeatTimeoutMs = durationToMillis(taskRef.heartbeatTimeout, 'heartbeatTimeout');
     }
     if (options?.queueTimeout !== undefined) {
-      command.queueTimeoutMs = durationToMillis(options.queueTimeout);
+      command.queueTimeoutMs = durationToMillis(options.queueTimeout, 'queueTimeout');
     }
     // Priority takes the same precedence as the timeouts, then 0.
     const priority = checkPriority(options?.priority ?? taskRef.priority);
@@ -792,8 +789,8 @@ export class WorkflowContext {
    * @example
    * ```typescript
    * const session = await ctx.createSession({
-   *   creationTimeout: 30_000,
-   *   executionTimeout: 600_000,
+   *   creationTimeout: Duration.fromSeconds(30),
+   *   executionTimeout: Duration.fromMinutes(10),
    * });
    *
    * const model = await session.executeTask(loadModel, { name: 'bert-base' });
@@ -811,8 +808,14 @@ export class WorkflowContext {
     } = await import('./session');
 
     const opts = {
-      creationTimeout: options?.creationTimeout ?? 30_000,
-      executionTimeout: options?.executionTimeout ?? 600_000,
+      creationTimeout: durationToMillis(
+        options?.creationTimeout ?? Duration.fromSeconds(30),
+        'creationTimeout'
+      ),
+      executionTimeout: durationToMillis(
+        options?.executionTimeout ?? Duration.fromMinutes(10),
+        'executionTimeout'
+      ),
     };
 
     // One number on every path, cached or not, like every other step.
@@ -1020,7 +1023,7 @@ export class WorkflowContext {
     return this.emitTimer(
       this.stepIdFor('timer', sequence, `timer_${sequence}`),
       sequence,
-      duration.toMilliseconds()
+      durationToMillis(duration, 'duration')
     );
   }
 
@@ -1043,7 +1046,7 @@ export class WorkflowContext {
     if (!timerId || timerId.trim().length === 0) {
       throw new Error('sleepWithId() requires a non-empty timer ID');
     }
-    const durationMs = duration.toMilliseconds();
+    const durationMs = durationToMillis(duration, 'duration');
     if (!Number.isFinite(durationMs) || durationMs < 0) {
       throw new Error('sleepWithId() requires a non-negative duration');
     }
@@ -2127,13 +2130,10 @@ export class WorkflowContext {
    * }
    * ```
    */
-  async waitForEventWithTimeout<T = any>(
-    eventName: string,
-    timeout: DurationInput
-  ): Promise<T | null> {
+  async waitForEventWithTimeout<T = any>(eventName: string, timeout: Duration): Promise<T | null> {
     EventHelpers.validateEventName(eventName);
 
-    const timeoutMs = durationToMillis(timeout);
+    const timeoutMs = durationToMillis(timeout, 'timeout');
     if (timeoutMs <= 0) {
       throw new Error('Timeout must be greater than 0');
     }
@@ -2356,7 +2356,7 @@ export class WorkflowContext {
    * ctx.registerQueryHandler(
    *   'getOrderTotal',
    *   () => ctx.getState('total'),
-   *   { cacheTtl: 60000 } // Cache for 1 minute
+   *   { cacheTtl: Duration.fromMinutes(1) }
    * );
    * ```
    */
@@ -2983,10 +2983,6 @@ function throwIfTaskFailed(taskType: string, cached: unknown, fallbackMessage: s
   }
 }
 
-/**
- * A child's execution timeout in milliseconds: `timeout` when set, else the
- * deprecated `executionTimeout`.
- */
 /** A child begun by a call, under the id it has now. */
 interface ChildStarted {
   workflowType: string;
@@ -2995,8 +2991,8 @@ interface ChildStarted {
 }
 
 function childTimeoutMillis(options?: ChildWorkflowOptions): number | undefined {
-  if (options?.timeout !== undefined) return durationToMillis(options.timeout);
-  return options?.executionTimeout;
+  if (options?.timeout !== undefined) return durationToMillis(options.timeout, 'timeout');
+  return undefined;
 }
 
 /** A call's rate limit, checked: a key that is not empty and a whole,

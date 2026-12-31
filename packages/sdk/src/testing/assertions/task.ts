@@ -6,6 +6,7 @@
 
 import type { MockTaskRegistry } from '../mocks/task-registry';
 import type { TaskCall } from '../types';
+import { durationToMillis, type Duration } from '../../workflow/types';
 import { AssertionError } from './workflow';
 
 /**
@@ -418,26 +419,29 @@ export function assertTaskCallOrder(
  * @example
  * ```typescript
  * const calls = registry.getCalls('chargeCard');
- * assertTaskCallDuration(calls[0], 100, 500);
+ * assertTaskCallDuration(calls[0], Duration.fromMilliseconds(100), Duration.fromMilliseconds(500));
  * ```
  */
 export function assertTaskCallDuration(
   call: TaskCall,
-  minMs: number,
-  maxMs: number,
+  min: Duration,
+  max: Duration,
   message?: string
 ): void {
+  const minMs = durationToMillis(min, 'min');
+  const maxMs = durationToMillis(max, 'max');
   if (call.duration === undefined) {
     throw new AssertionError(
       message ?? `Expected task '${call.taskName}' call to have duration recorded`
     );
   }
 
-  if (call.duration < minMs || call.duration > maxMs) {
+  const duration = call.duration.toMilliseconds();
+  if (duration < minMs || duration > maxMs) {
     throw new AssertionError(
       message ??
         `Expected task '${call.taskName}' call duration to be between ${minMs}ms and ${maxMs}ms, ` +
-          `but was ${call.duration}ms`
+          `but was ${duration}ms`
     );
   }
 }

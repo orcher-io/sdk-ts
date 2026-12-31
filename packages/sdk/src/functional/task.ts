@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import { checkDurations } from '../workflow/types';
 import { GlobalRegistry } from '../di/registry';
 import { checkPriority } from '../di/priority';
 import type {
@@ -45,7 +46,7 @@ import type {
  * ```typescript
  * export const chargeCard = task({
  *   name: 'charge-card',
- *   timeout: 30_000,
+ *   timeout: Duration.fromSeconds(30),
  *   retryPolicy: { maxAttempts: 3, backoffCoefficient: 2 },
  *   execute: async (ctx: TaskContext, input: ChargeInput): Promise<ChargeResult> => {
  *     return payments.charge({ amount: input.amount });
@@ -66,6 +67,7 @@ export function task<TInput, TOutput>(
   definition: TaskDefinition<TInput, TOutput>
 ): TaskReference<TInput, TOutput> {
   const { name, execute, timeout, heartbeatTimeout, priority, retryPolicy } = definition;
+  checkDurations({ timeout, heartbeatTimeout });
 
   if (!name || typeof name !== 'string' || name.trim().length === 0) {
     throw new Error('task() requires a non-empty name');

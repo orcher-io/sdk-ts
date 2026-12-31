@@ -10,8 +10,8 @@
  * @example
  * ```typescript
  * const session = await ctx.createSession({
- *   creationTimeout: 30_000,
- *   executionTimeout: 600_000,
+ *   creationTimeout: Duration.fromSeconds(30),
+ *   executionTimeout: Duration.fromMinutes(10),
  * });
  *
  * const model = await session.executeTask(loadModel, { name: 'bert-base' });
@@ -22,6 +22,7 @@
  */
 
 import type { WorkflowContext } from './context';
+import type { Duration } from './types';
 import { WorkflowCommandType, type ScheduleTaskCommand } from './context';
 import type { TaskReference } from '../di/types';
 import { TaskCall } from './task-call';
@@ -36,10 +37,10 @@ export const SESSION_QUEUE_SEPARATOR = '__session__';
 
 /** Configuration for creating a worker session. */
 export interface SessionOptions {
-  /** Maximum time (ms) to wait for a worker to accept the session. Default: 30000. */
-  creationTimeout?: number;
-  /** Total session lifetime (ms). Default: 600000. */
-  executionTimeout?: number;
+  /** Maximum time to wait for a worker to accept the session. Default: 30 seconds. */
+  creationTimeout?: Duration;
+  /** Total session lifetime. Default: 10 minutes. */
+  executionTimeout?: Duration;
 }
 
 /** Session lifecycle state. */

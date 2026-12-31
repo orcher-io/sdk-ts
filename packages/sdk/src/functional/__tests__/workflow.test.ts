@@ -5,6 +5,7 @@
 import { workflow } from '../workflow';
 import { GlobalRegistry } from '../../di/registry';
 import type { WorkflowReference } from '../../di/types';
+import { Duration } from '../../workflow/types';
 
 describe('workflow() functional API', () => {
   let registry: GlobalRegistry;
@@ -59,13 +60,13 @@ describe('workflow() functional API', () => {
     workflow({
       name: 'described-wf',
       description: 'A test workflow',
-      timeout: 60_000,
+      timeout: Duration.fromMinutes(1),
       run: async () => 'done',
     });
 
     const metadata = registry.getWorkflow('described-wf');
     expect(metadata!.description).toBe('A test workflow');
-    expect(metadata!.timeout).toBe(60_000);
+    expect(metadata!.timeout).toEqual(Duration.fromMilliseconds(60_000));
   });
 
   it('should store cronSchedule in metadata', () => {

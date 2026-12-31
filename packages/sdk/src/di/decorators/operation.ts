@@ -14,6 +14,7 @@ import 'reflect-metadata';
 import { GlobalRegistry } from '../registry';
 import type { OperationOptions, OperationMetadata, OperationReference, Type } from '../types';
 import { DecoratorError } from '../errors';
+import { checkDurations } from '../../workflow/types';
 
 /**
  * Marks a method as an actor operation and registers it with the global registry.
@@ -68,7 +69,7 @@ import { DecoratorError } from '../errors';
  * ```typescript
  * @Actor()
  * class ShoppingCart {
- *   @Operation({ name: 'add', timeout: 5000 })
+ *   @Operation({ name: 'add', timeout: Duration.fromSeconds(5) })
  *   async addItemImpl(ctx: ActorContext, item: CartItem): Promise<Cart> { ... }
  * }
  *
@@ -77,6 +78,8 @@ import { DecoratorError } from '../errors';
  * ```
  */
 export function Operation(options: OperationOptions = {}): MethodDecorator {
+  checkDurations({ timeout: options.timeout });
+
   return function (
     target: any,
     propertyKey: string | symbol,

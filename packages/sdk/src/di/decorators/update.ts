@@ -13,6 +13,7 @@ import 'reflect-metadata';
 import { GlobalRegistry } from '../registry';
 import type { UpdateOptions, UpdateMetadata, UpdateReference, Type } from '../types';
 import { DecoratorError } from '../errors';
+import { checkDurations } from '../../workflow/types';
 
 /**
  * Marks a method as an update handler and registers it with the global registry.
@@ -52,6 +53,8 @@ import { DecoratorError } from '../errors';
  * ```
  */
 export function Update(options: UpdateOptions = {}): MethodDecorator {
+  checkDurations({ timeout: options.timeout });
+
   return function (
     target: any,
     propertyKey: string | symbol,

@@ -3,7 +3,7 @@
  * @packageDocumentation
  */
 
-import type { TaskRetryPolicy } from '../workflow/types';
+import type { Duration, TaskRetryPolicy } from '../workflow/types';
 
 /**
  * Key that identifies a dependency: a class constructor, a string, or a symbol.
@@ -88,9 +88,9 @@ export interface TaskMetadata {
   name: string;
   handlerClass: Type<any>;
   methodName: string;
-  timeout?: number;
-  /** Heartbeat timeout declared on `@Task({ heartbeatTimeout })` or `task({ heartbeatTimeout })`, in milliseconds. */
-  heartbeatTimeout?: number;
+  timeout?: Duration;
+  /** Heartbeat timeout declared on `@Task({ heartbeatTimeout })` or `task({ heartbeatTimeout })`. */
+  heartbeatTimeout?: Duration;
   /** Priority declared on `@Task({ priority })` or `task({ priority })`. */
   priority?: number;
   retryPolicy?: RetryPolicy;
@@ -104,7 +104,7 @@ export interface WorkflowMetadata {
   version?: string;
   description?: string;
   workflowClass: Type<any>;
-  timeout?: number;
+  timeout?: Duration;
   cronSchedule?: string;
 }
 
@@ -153,21 +153,21 @@ export interface TaskReference<TInput = any, TOutput = any> {
   retryPolicy?: RetryPolicy;
 
   /**
-   * Run limit declared on `@Task({ timeout })`, in milliseconds.
+   * Run limit declared on `@Task({ timeout })`.
    *
    * Carried on the reference because the reference is what `executeTask` receives. Without it,
    * the task would run under the scheduler default whatever the decorator declared.
    */
-  timeout?: number;
+  timeout?: Duration;
 
   /**
    * Heartbeat timeout declared on `@Task({ heartbeatTimeout })` or
-   * `task({ heartbeatTimeout })`, in milliseconds.
+   * `task({ heartbeatTimeout })`.
    *
    * Carried on the reference for the same reason as `timeout`. A per-call
    * `heartbeatTimeout` passed to `executeTask` takes precedence.
    */
-  heartbeatTimeout?: number;
+  heartbeatTimeout?: Duration;
 
   /**
    * Priority declared on `@Task({ priority })` or `task({ priority })`.
@@ -191,7 +191,7 @@ export interface TaskReference<TInput = any, TOutput = any> {
  * ```typescript
  * const chargeCard = task({
  *   name: 'charge-card',
- *   timeout: 30_000,
+ *   timeout: Duration.fromSeconds(30),
  *   execute: async (ctx: TaskContext, input: ChargeInput): Promise<ChargeResult> => {
  *     return stripe.charges.create({ amount: input.amount });
  *   },
@@ -201,14 +201,13 @@ export interface TaskReference<TInput = any, TOutput = any> {
 export interface TaskDefinition<TInput = any, TOutput = any> {
   name: string;
   execute: (ctx: any, input: TInput) => Promise<TOutput>;
-  /** Overall time the task is allowed to take, in milliseconds. */
-  timeout?: number;
+  /** Overall time the task is allowed to take. */
+  timeout?: Duration;
   /**
-   * Maximum time between heartbeats before the task is considered failed, in
-   * milliseconds. Omitted, heartbeat supervision is off. A `heartbeatTimeout`
-   * passed to `ctx.executeTask()` overrides it for that call.
+   * Maximum time between heartbeats before the task is considered failed.
+   * Omitted, heartbeat supervision is off. A `heartbeatTimeout` passed to `ctx.executeTask()` overrides it for that call.
    */
-  heartbeatTimeout?: number;
+  heartbeatTimeout?: Duration;
   /**
    * Dispatch priority among the queue's waiting tasks; higher starts first.
    * A whole number from 0 to 2^32 - 1; omitted, 0. A retry keeps it. A
@@ -236,7 +235,7 @@ export interface WorkflowDefinition<TInput = any, TOutput = any> {
   name: string;
   version?: string;
   description?: string;
-  timeout?: number;
+  timeout?: Duration;
   cronSchedule?: string;
   run: (ctx: any, input: TInput) => Promise<TOutput>;
 }
@@ -366,7 +365,7 @@ export interface WorkflowOptions {
   name: string;
   version?: string;
   description?: string;
-  timeout?: number;
+  timeout?: Duration;
   cronSchedule?: string;
 }
 
@@ -375,14 +374,13 @@ export interface WorkflowOptions {
  */
 export interface TaskOptions {
   name?: string;
-  /** Overall time the task is allowed to take, in milliseconds. */
-  timeout?: number;
+  /** Overall time the task is allowed to take. */
+  timeout?: Duration;
   /**
-   * Maximum time between heartbeats before the task is considered failed, in
-   * milliseconds. Omitted, heartbeat supervision is off. A `heartbeatTimeout`
-   * passed to `ctx.executeTask()` overrides it for that call.
+   * Maximum time between heartbeats before the task is considered failed.
+   * Omitted, heartbeat supervision is off. A `heartbeatTimeout` passed to `ctx.executeTask()` overrides it for that call.
    */
-  heartbeatTimeout?: number;
+  heartbeatTimeout?: Duration;
   /**
    * Dispatch priority among the queue's waiting tasks; higher starts first.
    * A whole number from 0 to 2^32 - 1; omitted, 0. A retry keeps it. A
@@ -414,7 +412,7 @@ export interface UpdateHandlerMetadata {
  */
 export interface UpdateOptions {
   name?: string;
-  timeout?: number;
+  timeout?: Duration;
   description?: string;
 }
 
@@ -425,7 +423,7 @@ export interface UpdateMetadata {
   name: string;
   handlerClass: Type<any>;
   methodName: string;
-  timeout?: number;
+  timeout?: Duration;
   description?: string;
 }
 
@@ -515,8 +513,8 @@ export interface QueryHandlerMetadata {
  */
 export interface QueryOptions {
   name?: string;
-  /** Cache TTL in milliseconds (0 = no cache) */
-  cacheTtl?: number;
+  /** How long a result is cached; left out or zero, it is not cached */
+  cacheTtl?: Duration;
   /** Description of what the query returns */
   description?: string;
 }
@@ -528,7 +526,7 @@ export interface QueryMetadata {
   name: string;
   handlerClass: Type<any>;
   methodName: string;
-  cacheTtl?: number;
+  cacheTtl?: Duration;
   description?: string;
 }
 
@@ -612,8 +610,8 @@ export interface OperationOptions {
   name?: string;
   /** Concurrency mode. Defaults to `'exclusive'`. */
   mode?: OperationMode;
-  /** Operation timeout in milliseconds */
-  timeout?: number;
+  /** Operation timeout */
+  timeout?: Duration;
 }
 
 /**
@@ -632,7 +630,7 @@ export interface OperationMetadata {
   actorClass: Type<any>;
   methodName: string;
   mode: OperationMode;
-  timeout?: number;
+  timeout?: Duration;
 }
 
 /**

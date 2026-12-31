@@ -30,6 +30,7 @@
  * ```
  */
 
+import { durationToMillis, type Duration } from '../../workflow/types';
 import type { ExecutionTrace } from '../trace';
 import type { MockWorkflowHandle } from '../mocks/handle';
 import type { MockTaskRegistry } from '../mocks/task-registry';
@@ -154,10 +155,10 @@ export interface WorkflowMatchers<R = unknown> {
    *
    * @example
    * ```typescript
-   * expect(trace).toHaveDurationBetween(100, 500);
+   * expect(trace).toHaveDurationBetween(Duration.fromMilliseconds(100), Duration.fromMilliseconds(500));
    * ```
    */
-  toHaveDurationBetween(minMs: number, maxMs: number): R;
+  toHaveDurationBetween(min: Duration, max: Duration): R;
 }
 
 /**
@@ -441,7 +442,9 @@ export const workflowMatchers = {
     };
   },
 
-  toHaveDurationBetween(received: ExecutionTrace, minMs: number, maxMs: number): MatcherResult {
+  toHaveDurationBetween(received: ExecutionTrace, min: Duration, max: Duration): MatcherResult {
+    const minMs = durationToMillis(min, 'min');
+    const maxMs = durationToMillis(max, 'max');
     if (!received) {
       return {
         pass: false,
@@ -449,7 +452,7 @@ export const workflowMatchers = {
       };
     }
 
-    const duration = received.duration;
+    const duration = received.duration?.toMilliseconds();
     if (duration === undefined) {
       return {
         pass: false,

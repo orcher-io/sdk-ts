@@ -8,8 +8,9 @@
 
 import type { WorkflowContext } from '../workflow/context';
 import { EventHelpers } from '../workflow/events';
-import type { WorkflowFunction, Duration, DurationInput } from '../workflow/types';
-import { durationToMillis } from '../workflow/types';
+import type { WorkflowFunction } from '../workflow/types';
+import { Duration, durationToMillis } from '../workflow/types';
+import type { WorkflowTime } from '../workflow/time';
 import type { TaskReference } from '../di/types';
 import { ExecutionTrace } from './trace';
 import { ChildWorkflowCall } from '../workflow/child-call';
@@ -122,7 +123,7 @@ export class TestExecutor {
 
     const context = this.createMockContext(workflowId, trace, options);
 
-    const timeoutMs = options.timeout ?? 30000;
+    const timeoutMs = durationToMillis(options.timeout ?? Duration.fromSeconds(30), 'timeout');
     // The timeout runs on the real clock, not the test clock, so `advanceTime`
     // does not bring it closer. It is cleared once the workflow settles, so a
     // finished test leaves no real timer behind to hold the process open.
@@ -216,8 +217,8 @@ export class TestExecutor {
 
     const sleep = async (timerId: string, ms: number): Promise<void> => {
       const fireAt = new Date(self.timeController.now().getTime() + ms);
-      trace.recordTimer(timerId, ms, fireAt);
-      await self.timeController.sleep(ms);
+      trace.recordTimer(timerId, Duration.fromMilliseconds(ms), fireAt);
+      await self.timeController.sleep(Duration.fromMilliseconds(ms));
       trace.markTimerFired(timerId);
     };
 
@@ -259,7 +260,7 @@ export class TestExecutor {
             cancel = () => clearTimeout(timer);
           }
         } else if (deadline) {
-          const timer = self.timeController.createTimer(deadline.ms, () => {
+          const timer = self.timeController.createTimer(Duration.fromMilliseconds(deadline.ms), () => {
             remove();
             resolve(deadline.result);
           });
@@ -312,15 +313,15 @@ export class TestExecutor {
       },
 
       // `sleep` waits on the test clock. It takes a Duration like the real
-      // context, or a bare number of milliseconds.
-      sleep: async (duration: DurationInput): Promise<void> =>
-        sleep(self.generateTimerId(), durationToMillis(duration)),
+      // context.
+      sleep: async (duration: Duration): Promise<void> =>
+        sleep(self.generateTimerId(), durationToMillis(duration, 'duration')),
 
       sleepWithId: async (timerId: string, duration: Duration): Promise<void> => {
         if (!timerId || timerId.trim().length === 0) {
           throw new Error('sleepWithId() requires a non-empty timer ID');
         }
-        const ms = duration.toMilliseconds();
+        const ms = durationToMillis(duration, 'duration');
         if (!Number.isFinite(ms) || ms < 0) {
           throw new Error('sleepWithId() requires a non-negative duration');
         }
@@ -337,15 +338,18 @@ export class TestExecutor {
       // by `advanceTime`.
       time: createTestWorkflowTime(() => self.timeController.now().getTime(), startTimeMs),
 
-      waitForEvent: <T = any>(eventName: string, timeout?: number): Promise<T> =>
-        nextEvent<T>(eventName, timeout),
+      waitForEvent: <T = any>(eventName: string, timeout?: Duration): Promise<T> =>
+        nextEvent<T>(
+          eventName,
+          timeout === undefined ? undefined : durationToMillis(timeout, 'timeout')
+        ),
 
       waitForEventWithTimeout: async <T = any>(
         eventName: string,
-        timeout: DurationInput
+        timeout: Duration
       ): Promise<T | null> => {
         EventHelpers.validateEventName(eventName);
-        const ms = durationToMillis(timeout);
+        const ms = durationToMillis(timeout, 'timeout');
         if (!Number.isFinite(ms) || ms <= 0) {
           throw new Error('Timeout must be greater than 0');
         }
@@ -492,19 +496,25 @@ function resolveTaskName(taskRef: TaskReference<any, any> | string): string {
 /**
  * The `WorkflowTime` surface, read from the test clock.
  */
-function createTestWorkflowTime(clockMs: () => number, startTimeMs: number) {
-  const elapsed = (): number => clockMs() - startTimeMs;
+function createTestWorkflowTime(
+  clockMs: () => number,
+  startTimeMs: number
+): Pick<
+  WorkflowTime,
+  'now' | 'elapsed' | 'startedAt' | 'toISOString' | 'hasElapsed' | 'remaining'
+> {
+  const elapsedMs = (): number => clockMs() - startTimeMs;
   return {
     now: (): Date => new Date(clockMs()),
-    elapsed,
-    elapsedSecs: (): number => Math.floor(elapsed() / 1000),
-    startTimeMs: (): number => startTimeMs,
+    elapsed: (): Duration => Duration.fromMilliseconds(elapsedMs()),
     startedAt: (): Date => new Date(startTimeMs),
     toISOString: (): string => new Date(clockMs()).toISOString(),
-    hasElapsed: (durationMs: number): boolean => elapsed() >= durationMs,
-    remainingMs: (timeoutMs: number): number => Math.max(0, timeoutMs - elapsed()),
-    remainingSecs: (timeoutSecs: number): number =>
-      Math.max(0, timeoutSecs - Math.floor(elapsed() / 1000)),
+    hasElapsed: (duration: Duration): boolean =>
+      elapsedMs() >= durationToMillis(duration, 'hasElapsed'),
+    remaining: (timeout: Duration): Duration =>
+      Duration.fromMilliseconds(
+        Math.max(0, durationToMillis(timeout, 'remaining') - elapsedMs())
+      ),
   };
 }
 

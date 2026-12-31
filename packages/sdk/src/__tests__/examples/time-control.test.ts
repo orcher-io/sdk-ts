@@ -180,7 +180,7 @@ describe('Basic Time Control', () => {
     const startTime = testEnv.getCurrentTime();
 
     // Advance 1 hour (3,600,000 ms)
-    await testEnv.advanceTime(3600000);
+    await testEnv.advanceTime(Duration.fromHours(1));
 
     const endTime = testEnv.getCurrentTime();
     expect(endTime.getTime() - startTime.getTime()).toBe(3600000);
@@ -201,13 +201,13 @@ describe('Basic Time Control', () => {
     );
 
     // Advance 30 minutes
-    await testEnv.advanceTime(1800000);
+    await testEnv.advanceTime(Duration.fromMinutes(30));
     expect(testEnv.getCurrentTime().toISOString()).toBe(
       '2025-01-15T10:30:00.000Z'
     );
 
     // Advance another 30 minutes
-    await testEnv.advanceTime(1800000);
+    await testEnv.advanceTime(Duration.fromMinutes(30));
     expect(testEnv.getCurrentTime().toISOString()).toBe(
       '2025-01-15T11:00:00.000Z'
     );
@@ -257,7 +257,7 @@ describe('Timeout Testing', () => {
     });
 
     // Advance time past timeout
-    await testEnv.advanceTime(300001); // Just over 5 minutes
+    await testEnv.advanceTime(Duration.fromMilliseconds(300001)); // Just over 5 minutes
 
     const result = await promise;
 
@@ -300,7 +300,7 @@ describe('Timeout Testing', () => {
     });
 
     // Advance time to 2 minutes (when approval is granted)
-    await testEnv.advanceTime(120000);
+    await testEnv.advanceTime(Duration.fromMinutes(2));
 
     const result = await promise;
 
@@ -344,7 +344,7 @@ describe('Scheduled Task Testing', () => {
     });
 
     // Advance time to trigger all reminders
-    await testEnv.advanceTime(180000); // 3 minutes
+    await testEnv.advanceTime(Duration.fromMinutes(3));
 
     const result = await promise;
 
@@ -375,9 +375,9 @@ describe('Scheduled Task Testing', () => {
     });
 
     // Advance time gradually
-    await testEnv.advanceTime(120000); // 2 min - first reminder
-    await testEnv.advanceTime(120000); // 4 min - second reminder
-    await testEnv.advanceTime(120000); // 6 min - third reminder
+    await testEnv.advanceTime(Duration.fromMinutes(2)); // 2 min - first reminder
+    await testEnv.advanceTime(Duration.fromMinutes(2)); // 4 min - second reminder
+    await testEnv.advanceTime(Duration.fromMinutes(2)); // 6 min - third reminder
 
     await promise;
 
@@ -529,7 +529,7 @@ describe('Deterministic Time', () => {
         maxReminders: 2,
       });
 
-      await testEnv.advanceTime(60000); // 1 minute
+      await testEnv.advanceTime(Duration.fromMinutes(1));
 
       const result = await promise;
       results.push(result);
@@ -564,7 +564,7 @@ describe('Deterministic Time', () => {
       userId: 'user-1',
     });
 
-    await testEnv.advanceTime(10001);
+    await testEnv.advanceTime(Duration.fromMilliseconds(10001));
     await promise;
 
     // All timestamps should be monotonically increasing

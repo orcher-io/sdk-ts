@@ -14,6 +14,7 @@ import 'reflect-metadata';
 import { GlobalRegistry } from '../registry';
 import type { TaskOptions, TaskMetadata, TaskReference, Type } from '../types';
 import { DecoratorError } from '../errors';
+import { checkDurations } from '../../workflow/types';
 import { checkPriority } from '../priority';
 
 /**
@@ -57,10 +58,10 @@ import { checkPriority } from '../priority';
  * @Tasks()
  * export class PaymentTasks {
  *   @Task({
- *     timeout: 30000,
+ *     timeout: Duration.fromSeconds(30),
  *     retryPolicy: {
  *       maxAttempts: 3,
- *       initialInterval: 1000,
+ *       initialInterval: Duration.fromSeconds(1),
  *       backoffCoefficient: 2
  *     }
  *   })
@@ -93,6 +94,8 @@ import { checkPriority } from '../priority';
  * ```
  */
 export function Task(options: TaskOptions = {}): MethodDecorator {
+  checkDurations({ timeout: options.timeout, heartbeatTimeout: options.heartbeatTimeout });
+
   return function (
     target: any,
     propertyKey: string | symbol,
@@ -213,7 +216,7 @@ export function isTask(target: any, propertyKey: string): boolean {
  * ```typescript
  * @Tasks()
  * class MyTasks {
- *   @Task({ timeout: 5000 })
+ *   @Task({ timeout: Duration.fromSeconds(5) })
  *   async myTask() {}
  * }
  *

@@ -17,7 +17,7 @@ import type {
   StepFailure,
   TaskRetryPolicy,
 } from './types';
-import { DEFAULT_MAX_ATTEMPTS } from '../../workflow/types';
+import { DEFAULT_MAX_ATTEMPTS, Duration } from '../../workflow/types';
 
 /**
  * Create a successful ExecutionResult
@@ -365,8 +365,8 @@ export function respondToQueryFromError(queryId: string, error: Error): Command 
 export function defaultRetryPolicy(): TaskRetryPolicy {
   return {
     maxAttempts: DEFAULT_MAX_ATTEMPTS,
-    initialInterval: 1000, // 1 second
-    maxInterval: 60000, // 1 minute
+    initialInterval: Duration.fromSeconds(1),
+    maxInterval: Duration.fromMinutes(1),
     backoffCoefficient: 2.0,
     nonRetryableErrorTypes: [],
   };
@@ -396,8 +396,8 @@ export function noRetryPolicy(): TaskRetryPolicy {
  */
 export function exponentialRetryPolicy(
   maxAttempts: number,
-  initialInterval: number,
-  maxInterval: number,
+  initialInterval: Duration,
+  maxInterval: Duration,
   backoffCoefficient = 2.0
 ): TaskRetryPolicy {
   return {

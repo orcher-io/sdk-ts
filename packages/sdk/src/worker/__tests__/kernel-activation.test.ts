@@ -19,6 +19,7 @@ import {
 } from '../../core/generated/kernel';
 import { taskRef } from './support/fake-engine';
 import { SESSION_CREATE_TASK } from '../../workflow/session';
+import { Duration } from '../../workflow/types';
 
 // A worker connects to nothing until run(), which none of these call.
 jest.mock('../../core/native', () => ({
@@ -199,7 +200,7 @@ describe('a kernel activation', () => {
           taskType: 'ship',
           taskQueue: 'q',
           input: {},
-          retryPolicy: { initialInterval: 1_000, ...counts },
+          retryPolicy: { initialInterval: Duration.fromMilliseconds(1_000), ...counts },
         },
       ],
       [{ kind: 'task' as const, id: 'ship_0' }]
@@ -237,8 +238,8 @@ describe('a kernel activation', () => {
 
     const given = sent({
       maxAttempts: 4,
-      initialInterval: 250,
-      maxInterval: 9_000,
+      initialInterval: Duration.fromMilliseconds(250),
+      maxInterval: Duration.fromMilliseconds(9_000),
       backoffCoefficient: 1.5,
     });
     expect(given.firstDelay).toEqual({ seconds: '0', nanos: 250_000_000 });

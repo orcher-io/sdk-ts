@@ -24,6 +24,8 @@ import { WorkflowCommandType, WorkflowContext, type ReachedStep } from '../workf
 import {
   DEFAULT_MAX_ATTEMPTS,
   ParentClosePolicy,
+  durationToMillis,
+  type Duration as SdkDuration,
   type RetryPolicy as WorkflowRetryPolicy,
 } from '../workflow/types';
 import type { Duration } from '../core/generated/google/protobuf/duration';
@@ -875,12 +877,10 @@ function payloadOf(payload: HandlerPayload | undefined): Payload {
  * coefficient is left unset, and the kernel applies its defaults.
  */
 function retryPolicy(policy: any): RetryPolicy {
-  const firstDelay = policy.initialInterval ?? policy.initial_interval;
-  const maxDelay = policy.maxInterval ?? policy.max_interval;
   return RetryPolicy.create({
     maxAttempts: policy.maxAttempts ?? policy.max_attempts ?? DEFAULT_MAX_ATTEMPTS,
-    firstDelay: typeof firstDelay === 'number' ? duration(firstDelay) : undefined,
-    maxDelay: typeof maxDelay === 'number' ? duration(maxDelay) : undefined,
+    firstDelay: retryDelay('initialInterval', policy.initialInterval),
+    maxDelay: retryDelay('maxInterval', policy.maxInterval),
     delayMultiplier: policy.backoffCoefficient ?? policy.backoff_coefficient ?? 0,
     // `nonRetryableErrorTypes` is the typed field; the other two spellings
     // are accepted from untyped policies.
@@ -894,19 +894,23 @@ function retryPolicy(policy: any): RetryPolicy {
 
 /**
  * A child's or a restart-fresh's retry policy, sent as a workflow start sends
- * one: an omitted count is the default of 3 and 0 is unlimited, intervals are
- * milliseconds and an omitted one is left to the engine, and an omitted
- * backoff coefficient is 2.
+ * one: an omitted count is the default of 3 and 0 is unlimited, an omitted
+ * interval is left to the engine, and an omitted backoff coefficient is 2.
  */
 function workflowRetryPolicy(policy: Partial<WorkflowRetryPolicy>): RetryPolicy {
   return RetryPolicy.create({
     maxAttempts: policy.maxAttempts ?? DEFAULT_MAX_ATTEMPTS,
-    firstDelay:
-      typeof policy.initialInterval === 'number' ? duration(policy.initialInterval) : undefined,
-    maxDelay: typeof policy.maxInterval === 'number' ? duration(policy.maxInterval) : undefined,
+    firstDelay: retryDelay('initialInterval', policy.initialInterval),
+    maxDelay: retryDelay('maxInterval', policy.maxInterval),
     delayMultiplier: policy.backoffCoefficient ?? 2.0,
     neverRetryTypes: policy.nonRetryableErrorTypes ?? [],
   });
+}
+
+/** A retry policy's interval for the kernel, or undefined when it is left out. */
+function retryDelay(name: string, value: SdkDuration | undefined): Duration | undefined {
+  if (value === undefined || value === null) return undefined;
+  return duration(Math.max(0, durationToMillis(value, `retryPolicy.${name}`)));
 }
 
 function orphanPolicy(policy: unknown): OrphanPolicy {

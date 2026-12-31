@@ -11,7 +11,7 @@ import { ClientError, wrapError } from '../core/errors';
 import { tlsForUrl } from '../core/tls';
 import { PayloadEncryption, checkedCompression } from '../core/payload-options';
 import { wrapWorkflowError } from '../errors/from-native';
-import { durationToMillis, type DurationInput } from '../workflow/types';
+import { durationToMillis, optionalDurationToMillis } from '../workflow/types';
 import { getNativeModule } from '../core/native';
 import { forwardCoreLogs } from '../core/core-logs';
 import type {
@@ -83,35 +83,24 @@ function rejectUnsupportedStartOptions(options: WorkflowStartOptions): void {
   }
 }
 
-/** Convert an optional duration option to milliseconds, preserving `undefined`
- * so an unset timeout stays unset rather than becoming 0. */
-function optionalMillis(value: DurationInput | undefined): number | undefined {
-  return value === undefined ? undefined : durationToMillis(value);
-}
-
 /** The attempts a retry policy allows when it leaves `maxAttempts` out, the
  * first one included: the SDKs' documented default. */
 const DEFAULT_MAX_ATTEMPTS = 3;
 
 /**
- * The start the options ask for. The deprecated timeout spellings of the
- * native start options (`workflowTimeout`, `runTimeout`, `taskTimeout`) are
- * still read, so a caller passing them is not silently ignored.
+ * The start the options ask for.
  */
 function startMessage(
   options: WorkflowStartOptions,
   workflowId: string,
   taskQueue: string
 ): StartWorkflow {
-  const legacy = options as WorkflowStartOptions & {
-    workflowTimeout?: number;
-    runTimeout?: number;
-    taskTimeout?: number;
-  };
-  const executionTimeout =
-    optionalMillis(options.workflowExecutionTimeout) ?? legacy.workflowTimeout;
-  const runTimeout = optionalMillis(options.workflowRunTimeout) ?? legacy.runTimeout;
-  const taskTimeout = optionalMillis(options.workflowTaskTimeout) ?? legacy.taskTimeout;
+  const executionTimeout = optionalDurationToMillis(
+    options.workflowExecutionTimeout,
+    'workflowExecutionTimeout'
+  );
+  const runTimeout = optionalDurationToMillis(options.workflowRunTimeout, 'workflowRunTimeout');
+  const taskTimeout = optionalDurationToMillis(options.workflowTaskTimeout, 'workflowTaskTimeout');
   const retry = options.retryPolicy;
   const policy = options.workflowIdReusePolicy;
   return {
@@ -133,10 +122,21 @@ function startMessage(
             // A negative count reads as unlimited, as 0 does.
             maxAttempts: Math.max(0, Math.floor(retry.maxAttempts ?? DEFAULT_MAX_ATTEMPTS)),
             ...(retry.initialInterval !== undefined
-              ? { initialInterval: protocol.duration(Math.max(0, retry.initialInterval)) }
+              ? {
+                  initialInterval: protocol.duration(
+                    Math.max(
+                      0,
+                      durationToMillis(retry.initialInterval, 'retryPolicy.initialInterval')
+                    )
+                  ),
+                }
               : {}),
             ...(retry.maxInterval !== undefined
-              ? { maxInterval: protocol.duration(Math.max(0, retry.maxInterval)) }
+              ? {
+                  maxInterval: protocol.duration(
+                    Math.max(0, durationToMillis(retry.maxInterval, 'retryPolicy.maxInterval'))
+                  ),
+                }
               : {}),
             backoffCoefficient: retry.backoffCoefficient ?? 2.0,
             nonRetryableErrors: [...(retry.nonRetryableErrorTypes ?? [])],
@@ -231,6 +231,7 @@ export class Client implements Disposable {
     const { encryption, ...rest } = config;
     this.config = { ...rest, tls: tlsForUrl(config.serverUrl, config.tls) };
     this.validateConfig();
+    optionalDurationToMillis(config.timeout, 'timeout');
     const invalid = (message: string) => new ClientError(message);
     this.config.compression = checkedCompression(config.compression, invalid);
     this.encryption = PayloadEncryption.from(encryption, invalid);
@@ -266,6 +267,7 @@ export class Client implements Disposable {
       // handle synchronously.
       const result = nativeModule.clientConnect({
         ...this.config,
+        timeout: optionalDurationToMillis(this.config.timeout, 'timeout'),
         encryption: this.encryption?.toClientConfig(),
       });
       // A promise from the binding is made in Node's own realm, so it is

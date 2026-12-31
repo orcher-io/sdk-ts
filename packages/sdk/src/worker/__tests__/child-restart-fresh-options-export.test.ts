@@ -110,16 +110,8 @@ describe('ChildWorkflowOptions', () => {
     expect(await childTimeout({ timeout: Duration.fromSeconds(90) })).toEqual(at(90_000));
   });
 
-  it('sends a timeout given in milliseconds', async () => {
-    expect(await childTimeout({ timeout: 1_500 })).toEqual(at(1_500));
-  });
-
-  it('still honours the deprecated executionTimeout', async () => {
-    expect(await childTimeout({ executionTimeout: 2_000 })).toEqual(at(2_000));
-  });
-
-  it('prefers timeout over the deprecated executionTimeout', async () => {
-    expect(await childTimeout({ timeout: 3_000, executionTimeout: 2_000 })).toEqual(at(3_000));
+  it('sends a timeout under a second', async () => {
+    expect(await childTimeout({ timeout: Duration.fromMilliseconds(1500) })).toEqual(at(1_500));
   });
 
   it('sends no timeout when neither is set', async () => {

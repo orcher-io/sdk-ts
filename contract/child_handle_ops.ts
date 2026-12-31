@@ -99,7 +99,7 @@ async function main(): Promise<void> {
       taskQueue,
       args: [{}],
     });
-    return handle.resultWithTimeout(deadlineMs);
+    return handle.resultWithTimeout(Duration.fromMilliseconds(deadlineMs));
   };
 
   const failures: string[] = [];

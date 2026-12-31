@@ -15,7 +15,8 @@
 
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { Pressure } from '../core/generated/kernel';
-import type { PressureLimits } from '../core/types';
+import type { HostPressureLimits, PressureLimits } from '../core/types';
+import { durationToMillis } from '../workflow/types';
 
 /** How often the loop is read and reported. sdk-core counts a report for ten seconds. */
 export const REPORT_EVERY_MS = 1000;
@@ -60,17 +61,37 @@ export function checkedPressureLimits(
   invalid: (message: string) => Error
 ): PressureLimits | undefined {
   if (limits === undefined) return undefined;
-  const { maxLoopDelayMs, maxMemoryBytes, maxCpu } = limits;
-  for (const [name, value] of [
-    ['maxLoopDelayMs', maxLoopDelayMs],
-    ['maxMemoryBytes', maxMemoryBytes],
-  ] as const) {
-    if (value !== undefined && !(Number.isSafeInteger(value) && value >= 0)) {
-      throw invalid(`pressureLimits.${name} must be a whole number >= 0, not ${value}`);
+  const { maxLoopDelay, maxMemoryBytes, maxCpu } = limits;
+  if (maxLoopDelay !== undefined) {
+    const ms = durationToMillis(maxLoopDelay, 'pressureLimits.maxLoopDelay');
+    if (!(ms >= 0)) {
+      throw invalid(`pressureLimits.maxLoopDelay must not be negative, not ${ms} ms`);
     }
+  }
+  if (
+    maxMemoryBytes !== undefined &&
+    !(Number.isSafeInteger(maxMemoryBytes) && maxMemoryBytes >= 0)
+  ) {
+    throw invalid(
+      `pressureLimits.maxMemoryBytes must be a whole number >= 0, not ${maxMemoryBytes}`
+    );
   }
   if (maxCpu !== undefined && !(maxCpu > 0 && maxCpu <= 1)) {
     throw invalid(`pressureLimits.maxCpu must be greater than 0 and at most 1, not ${maxCpu}`);
   }
-  return { maxLoopDelayMs, maxMemoryBytes, maxCpu };
+  return { maxLoopDelay, maxMemoryBytes, maxCpu };
+}
+
+/** `limits` as the worker host takes them: the loop delay in whole milliseconds. */
+export function hostPressureLimits(
+  limits: PressureLimits | undefined
+): HostPressureLimits | undefined {
+  if (limits === undefined) return undefined;
+  const { maxLoopDelay, maxMemoryBytes, maxCpu } = limits;
+  return {
+    maxLoopDelayMs:
+      maxLoopDelay === undefined ? undefined : Math.round(maxLoopDelay.toMilliseconds()),
+    maxMemoryBytes,
+    maxCpu,
+  };
 }

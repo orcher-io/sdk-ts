@@ -4,6 +4,7 @@
  * @module @orcher/sdk/worker/errors
  */
 
+import { Duration } from '../workflow/types';
 import { RateLimitedError } from '../errors';
 
 /**
@@ -216,7 +217,7 @@ export class ConcurrencyLimitError extends WorkerError {
  *
  * @example
  * ```typescript
- * throw new ExecutionTimeoutError('workflow', 'orderWorkflow', 30000);
+ * throw new ExecutionTimeoutError('workflow', 'orderWorkflow', Duration.fromSeconds(30));
  * ```
  */
 export class ExecutionTimeoutError extends WorkerError {
@@ -231,12 +232,12 @@ export class ExecutionTimeoutError extends WorkerError {
   public readonly handlerName: string;
 
   /**
-   * The timeout duration in milliseconds
+   * The timeout that ran out
    */
-  public readonly timeout: number;
+  public readonly timeout: Duration;
 
-  constructor(executionType: 'workflow' | 'task', handlerName: string, timeout: number) {
-    super(`${executionType} '${handlerName}' timed out after ${timeout}ms`);
+  constructor(executionType: 'workflow' | 'task', handlerName: string, timeout: Duration) {
+    super(`${executionType} '${handlerName}' timed out after ${timeout.toMilliseconds()}ms`);
     this.name = 'ExecutionTimeoutError';
     this.executionType = executionType;
     this.handlerName = handlerName;
@@ -336,7 +337,7 @@ export function describeTaskFailure(error: unknown): {
 }
 
 /**
- * The wait a provider asked for, in milliseconds, when what a task threw is a
+ * The wait a provider asked for, in milliseconds for the host, when what a task threw is a
  * `RateLimitedError` (the executor's wrapping looked through); `undefined`
  * for any other error.
  */
@@ -344,7 +345,7 @@ export function rateLimitedFor(error: unknown): number | undefined {
   let seen: unknown = error;
   for (let depth = 0; depth < 5 && seen instanceof Error; depth++) {
     if (seen instanceof RateLimitedError) {
-      return seen.retryAfterMs;
+      return seen.retryAfter.toMilliseconds();
     }
     seen = seen.cause;
   }

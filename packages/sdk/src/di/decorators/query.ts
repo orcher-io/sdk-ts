@@ -12,6 +12,7 @@ import 'reflect-metadata';
 import { GlobalRegistry } from '../registry';
 import type { QueryOptions, QueryMetadata, QueryReference, Type } from '../types';
 import { DecoratorError } from '../errors';
+import { checkDurations } from '../../workflow/types';
 
 /**
  * Marks a method as a query handler and registers it with the global registry.
@@ -49,6 +50,8 @@ import { DecoratorError } from '../errors';
  * ```
  */
 export function Query(options: QueryOptions = {}): MethodDecorator {
+  checkDurations({ cacheTtl: options.cacheTtl });
+
   return function (
     target: any,
     propertyKey: string | symbol,

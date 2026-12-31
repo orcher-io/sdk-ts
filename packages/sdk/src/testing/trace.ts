@@ -7,6 +7,7 @@
  * @module @orcher/sdk/testing/trace
  */
 
+import { Duration } from '../workflow/types';
 import type {
   ExecutionTrace as IExecutionTrace,
   ExecutionStatus,
@@ -123,11 +124,11 @@ export class ExecutionTrace {
     return this._result;
   }
 
-  get duration(): number | undefined {
+  get duration(): Duration | undefined {
     if (!this._endTime) {
       return undefined;
     }
-    return this._endTime.getTime() - this._startTime.getTime();
+    return Duration.fromMilliseconds(this._endTime.getTime() - this._startTime.getTime());
   }
 
   // ============================================================================
@@ -413,7 +414,7 @@ export class ExecutionTrace {
   /**
    * Record timer creation.
    */
-  recordTimer(id: string, duration: number, fireAt: Date): void {
+  recordTimer(id: string, duration: Duration, fireAt: Date): void {
     const timer: TimerExecution = {
       id,
       duration,
@@ -487,7 +488,7 @@ export class ExecutionTrace {
     const lines: string[] = [
       `Workflow: ${this._workflowType} (${this._workflowId})`,
       `Status: ${this._status}`,
-      `Duration: ${this.duration ? `${this.duration}ms` : 'N/A'}`,
+      `Duration: ${this.duration ? `${this.duration.toMilliseconds()}ms` : 'N/A'}`,
       `Tasks: ${this._tasksExecuted.length}`,
       `Events: ${this._eventsReceived.length}`,
       `Queries: ${this._queriesHandled.length}`,

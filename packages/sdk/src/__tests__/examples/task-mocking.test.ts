@@ -18,6 +18,7 @@ import { TestWorkflowEnvironment } from '../../testing';
 import { Tasks, Task, createTaskRefs } from '../../di';
 import type { TaskContext } from '../../task';
 import type { WorkflowContext } from '../../workflow';
+import { Duration } from '../../workflow/types';
 
 // ============================================================================
 // Test Tasks and Workflows
@@ -609,7 +610,7 @@ describe('Pattern 5: Advanced Patterns', () => {
   it('resolves after delay', async () => {
     testEnv.mockTask('processPayment').resolvesAfter(
       { transactionId: 'txn_delayed', success: true },
-      5000 // 5 second delay
+      Duration.fromMilliseconds(5000) // 5 second delay
     );
 
     testEnv.mockTask('calculateDiscount').returns({
@@ -631,7 +632,7 @@ describe('Pattern 5: Advanced Patterns', () => {
     });
 
     // Advance time to trigger delayed response
-    await testEnv.advanceTime(5000);
+    await testEnv.advanceTime(Duration.fromSeconds(5));
 
     const result = await promise;
     const endTime = testEnv.getCurrentTime();

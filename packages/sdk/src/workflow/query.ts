@@ -10,6 +10,7 @@
 
 import { hasValidNameCharacters, NAME_RULE } from '../core/names';
 import { parseJson } from '../core/json-text';
+import { optionalDurationToMillis, type Duration } from './types';
 
 /**
  * Signature of a query handler.
@@ -29,11 +30,11 @@ export interface QueryOptions {
   /** Query name */
   name?: string;
 
-  /** Query timeout in milliseconds */
-  timeout?: number;
+  /** Query timeout */
+  timeout?: Duration;
 
-  /** Cache TTL in milliseconds (0 = no cache) */
-  cacheTtl?: number;
+  /** How long a result is cached; left out or zero, it is not cached */
+  cacheTtl?: Duration;
 
   /** Description of what the query returns */
   description?: string;
@@ -101,8 +102,8 @@ export class QueryManager {
   /**
    * Runs the handler registered under `name`
    *
-   * With a positive `options.cacheTtl`, a result cached within that many
-   * milliseconds is returned instead of calling the handler, and a fresh result
+   * With a positive `options.cacheTtl`, a result cached within that long is
+   * returned instead of calling the handler, and a fresh result
    * is cached for that long.
    *
    * @param name - Query name
@@ -117,7 +118,8 @@ export class QueryManager {
       throw new QueryError(`Query handler not found: ${name}`, name);
     }
 
-    if (options?.cacheTtl && options.cacheTtl > 0) {
+    const cacheMs = optionalDurationToMillis(options?.cacheTtl, 'cacheTtl') ?? 0;
+    if (cacheMs > 0) {
       const cached = this.cache.get(name);
       if (cached && Date.now() < cached.expiry) {
         return {
@@ -132,10 +134,10 @@ export class QueryManager {
     try {
       const value = handler();
 
-      if (options?.cacheTtl && options.cacheTtl > 0) {
+      if (cacheMs > 0) {
         this.cache.set(name, {
           value,
-          expiry: Date.now() + options.cacheTtl,
+          expiry: Date.now() + cacheMs,
         });
       }
 

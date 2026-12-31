@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import type { Duration } from './types';
+
 /**
  * Handle for a child workflow started with `ctx.startChildWorkflow()`.
  *
@@ -273,9 +275,11 @@ export class ChildWorkflowTimedOutError extends Error {
   constructor(
     public readonly workflowType: string,
     public readonly workflowId: string,
-    public readonly timeout: number
+    public readonly timeout: Duration
   ) {
-    super(`Child workflow timed out: ${workflowType} (${workflowId}) after ${timeout}ms`);
+    super(
+      `Child workflow timed out: ${workflowType} (${workflowId}) after ${timeout.toMilliseconds()}ms`
+    );
     this.name = 'ChildWorkflowTimedOutError';
     Object.setPrototypeOf(this, ChildWorkflowTimedOutError.prototype);
   }

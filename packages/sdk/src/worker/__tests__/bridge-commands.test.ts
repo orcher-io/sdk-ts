@@ -31,10 +31,8 @@ describe('commands as the kernel protocol carries them', () => {
     });
   });
 
-  it.each([
-    ['milliseconds', 90_000],
-    ['a Duration', Duration.fromSeconds(90)],
-  ])('sends a restart timeout, given in %s, as a Duration', async (_label, timeout) => {
+  it('sends a restart timeout as a Duration', async () => {
+    const timeout = Duration.fromSeconds(90);
     const commands = await firstActivation(async (ctx) => {
       ctx.restartFresh({ n: 1 }, { timeout });
       return null;

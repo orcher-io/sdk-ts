@@ -13,6 +13,7 @@ import { type WorkflowContext } from '../../workflow/context';
 import { RunRandom, seedForLineage } from '../../workflow/kernel-random';
 import { StepIdScheme, type Resolution, type RunActivation } from '../../core/generated/kernel';
 import { taskRef } from './support/fake-engine';
+import { Duration } from '../../workflow/types';
 
 // A worker connects to nothing until run(), which none of these call.
 jest.mock('../../core/native', () => ({
@@ -100,7 +101,7 @@ describe("a run under the kernel's step-id scheme", () => {
       const first = await ctx.executeTask(taskRef('charge'), 1);
       await ctx.execute('note', async () => (first as number) + 1);
       await ctx.startChildWorkflow('ship', 7);
-      return ctx.waitForEventWithTimeout('paid', 5_000);
+      return ctx.waitForEventWithTimeout('paid', Duration.fromMilliseconds(5_000));
     });
     const answer = await (worker as any).runActivation(
       activationOf('kernel-ids', [

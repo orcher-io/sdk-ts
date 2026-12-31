@@ -11,6 +11,7 @@
 import { WorkflowCommandType } from './context';
 import { hasValidNameCharacters, NAME_RULE } from '../core/names';
 import { parseJson } from '../core/json-text';
+import { durationToMillis, type Duration } from './types';
 
 /**
  * Command emitted when a workflow waits for an event.
@@ -222,13 +223,14 @@ export class EventManager {
    * abandoned wait and is neither buffered nor returned to a later caller.
    *
    * @param eventName - Name of the event
-   * @param timeoutMs - Timeout in milliseconds
+   * @param timeout - How long to wait, a `Duration`
    * @returns Promise that resolves with the event payload, or null on timeout
    */
   async waitForEventWithTimeout<T = any>(
     eventName: string,
-    timeoutMs: number
+    timeout: Duration
   ): Promise<T | null> {
+    const timeoutMs = durationToMillis(timeout, 'timeout');
     if (this.buffer.has(eventName)) {
       return this.buffer.pop(eventName) as T;
     }

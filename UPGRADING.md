@@ -15,6 +15,41 @@ what to use in place of anything deprecated.
 
 ## Unreleased
 
+Every length of time is now a `Duration`, as in Go, Java and Rust. A bare
+number had no unit: `timeout: 30` on `task()` was 30 milliseconds, and nothing
+in the number said so. Anything that takes a length of time now refuses a
+number with a `TypeError` that says to pass a `Duration` (a string such as
+`'5m'` is pointed at `Duration.from('5m')`). Names ending in `Ms` or `Seconds`
+lose the suffix, and values the SDK gives back are `Duration`s too. The
+`DurationInput` type is gone; use `Duration`.
+
+| Before | Now |
+| --- | --- |
+| `task({ timeout: 30_000, heartbeatTimeout: 10_000 })`, `@Task({ ... })` | `Duration.fromSeconds(30)`, `Duration.fromSeconds(10)` |
+| `@Workflow({ timeout })`, `@Update({ timeout })`, `@Operation({ timeout })`, `@Query({ cacheTtl })` as numbers | the same names, as `Duration`s |
+| `ctx.sleep(5000)`, `ctx.waitForEventWithTimeout(name, 5000)`, `.timeout(5000)` and the other chained call options as numbers | `Duration.fromSeconds(5)` |
+| `ctx.createSession({ creationTimeout, executionTimeout })` as numbers | `Duration`s |
+| `ctx.registerQueryHandler(name, fn, { cacheTtl: 60000 })` | `{ cacheTtl: Duration.fromMinutes(1) }` |
+| `ctx.time.elapsed()` (a number), `elapsedSecs()`, `startTimeMs()`, `hasElapsed(ms)`, `remainingMs(ms)`, `remainingSecs(s)` | `elapsed()` (a `Duration`), `startedAt()`, `hasElapsed(duration)`, `remaining(timeout)` |
+| `retryPolicy: { initialInterval: 1000, maxInterval: 60000 }`, `exponentialRetryPolicy(n, 1000, 60000)` | `Duration.fromSeconds(1)`, `Duration.fromMinutes(1)` |
+| Start options `workflowExecutionTimeout` etc. as numbers; the old `workflowTimeout`, `runTimeout`, `taskTimeout` | `Duration`s; the old names are removed |
+| `ChildWorkflowOptions.executionTimeout` (a number) | `timeout`, a `Duration` |
+| `handle.resultWithTimeout(5000)`, `cancel({ cleanupTimeout: 30000 })`, `QueryOptions.timeout` | `Duration`s |
+| `new Client({ timeout: 180000 })` | `timeout: Duration.fromMinutes(3)` |
+| `WorkerOptions` `shutdownGraceTime`, `forceShutdownTimeout`, `workflowPollInterval`, `taskPollInterval`, `heartbeatInterval` as numbers, and the builder's methods of those names | `Duration`s |
+| `pressureLimits: { maxLoopDelayMs: 200 }` | `pressureLimits: { maxLoopDelay: Duration.fromMilliseconds(200) }` |
+| `new RateLimitedError(retryAfterMs)`, `.retryAfterMs` | `new RateLimitedError(Duration.fromSeconds(n))`, `.retryAfter` |
+| `WorkflowError.timeout(ms)`, `TaskError.timeout(ms)`, `TaskError.heartbeatTimeout(ms)` | a `Duration` |
+| `ctx.heartbeatTimeout()` in a task, `ExecutionTimeoutError.timeout`, `ExecutionResult.duration`, `WorkerStats.uptime` | `Duration`s |
+| `describe()`: `config.executionTimeoutSeconds`, `runTimeoutSeconds`, `defaultTaskTimeoutSeconds`, `retryPolicy.initialIntervalSeconds`, `maxIntervalSeconds`, `executionDurationSeconds` | `executionTimeout`, `runTimeout`, `taskTimeout`, `retryPolicy.initialInterval`, `maxInterval`, `executionDuration`, all `Duration`s |
+| Testing: `testEnv.advanceTime(5000)`, `controller.advance(5000)`, `createTimer(5000, fn)`, `controller.sleep(5000)` | `Duration.fromSeconds(5)` in each |
+| Testing: `resolvesAfter(value, 5000)`, `rejectsAfter(error, 5000)`, `withTimeout(5000)`, `waitForStatus(status, 5000)`, `TestEnvOptions.timeout` | `Duration`s |
+| Testing: `trace.duration`, `TimerExecution.duration`, `TaskCall.duration` | `Duration`s |
+| Testing: `assertWorkflowDuration(trace, 100, 500)`, `assertTaskCallDuration(call, 100, 500)`, `toHaveDurationBetween(100, 500)` | `Duration`s for the bounds |
+
+Environment variables such as `ORCHER_MAX_LIVE_RUNS` keep their names.
+`retentionDays` stays a whole number of days, as Go's `RetentionDays` is.
+
 Workers take interceptors, which wrap every workflow, task attempt and actor
 operation they run, as in the other Orcher SDKs: `interceptors` in
 `WorkerOptions`, or `WorkerBuilder.interceptor()`. `loggingInterceptor()` logs

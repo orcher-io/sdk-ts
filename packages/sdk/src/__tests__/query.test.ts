@@ -17,6 +17,7 @@ import {
   QueryOptions,
   QueryResult,
 } from '../workflow/query';
+import { Duration } from '../workflow/types';
 
 describe('QueryManager', () => {
   let manager: QueryManager;
@@ -174,12 +175,12 @@ describe('QueryManager', () => {
       });
 
       // First call - not cached
-      const result1 = manager.executeQuery('cachedQuery', { cacheTtl: 1000 });
+      const result1 = manager.executeQuery('cachedQuery', { cacheTtl: Duration.fromSeconds(1) });
       expect(result1.value).toBe('call-1');
       expect(result1.cached).toBe(false);
 
       // Second call - should be cached
-      const result2 = manager.executeQuery('cachedQuery', { cacheTtl: 1000 });
+      const result2 = manager.executeQuery('cachedQuery', { cacheTtl: Duration.fromSeconds(1) });
       expect(result2.value).toBe('call-1'); // Same value
       expect(result2.cached).toBe(true);
       expect(callCount).toBe(1); // Handler called only once
@@ -192,8 +193,8 @@ describe('QueryManager', () => {
         return `call-${callCount}`;
       });
 
-      const result1 = manager.executeQuery('noCacheQuery', { cacheTtl: 0 });
-      const result2 = manager.executeQuery('noCacheQuery', { cacheTtl: 0 });
+      const result1 = manager.executeQuery('noCacheQuery', { cacheTtl: Duration.fromMilliseconds(0) });
+      const result2 = manager.executeQuery('noCacheQuery', { cacheTtl: Duration.fromMilliseconds(0) });
 
       expect(result1.value).toBe('call-1');
       expect(result2.value).toBe('call-2');
@@ -221,12 +222,12 @@ describe('QueryManager', () => {
       });
 
       // First call
-      const result1 = manager.executeQuery('expiringQuery', { cacheTtl: 50 });
+      const result1 = manager.executeQuery('expiringQuery', { cacheTtl: Duration.fromMilliseconds(50) });
       expect(result1.value).toBe('call-1');
       expect(result1.cached).toBe(false);
 
       // Immediate second call - cached
-      const result2 = manager.executeQuery('expiringQuery', { cacheTtl: 50 });
+      const result2 = manager.executeQuery('expiringQuery', { cacheTtl: Duration.fromMilliseconds(50) });
       expect(result2.value).toBe('call-1');
       expect(result2.cached).toBe(true);
 
@@ -234,7 +235,7 @@ describe('QueryManager', () => {
       await new Promise(resolve => setTimeout(resolve, 100));
 
       // Third call after expiry - not cached
-      const result3 = manager.executeQuery('expiringQuery', { cacheTtl: 50 });
+      const result3 = manager.executeQuery('expiringQuery', { cacheTtl: Duration.fromMilliseconds(50) });
       expect(result3.value).toBe('call-2');
       expect(result3.cached).toBe(false);
       expect(callCount).toBe(2);
@@ -255,12 +256,12 @@ describe('QueryManager', () => {
       });
 
       // Execute both with caching
-      manager.executeQuery('query1', { cacheTtl: 1000 });
-      manager.executeQuery('query2', { cacheTtl: 1000 });
+      manager.executeQuery('query1', { cacheTtl: Duration.fromSeconds(1) });
+      manager.executeQuery('query2', { cacheTtl: Duration.fromSeconds(1) });
 
       // Execute again
-      const result1 = manager.executeQuery('query1', { cacheTtl: 1000 });
-      const result2 = manager.executeQuery('query2', { cacheTtl: 1000 });
+      const result1 = manager.executeQuery('query1', { cacheTtl: Duration.fromSeconds(1) });
+      const result2 = manager.executeQuery('query2', { cacheTtl: Duration.fromSeconds(1) });
 
       expect(result1.value).toBe('q1-1');
       expect(result2.value).toBe('q2-1');
@@ -278,17 +279,17 @@ describe('QueryManager', () => {
       });
 
       // Cache result
-      manager.executeQuery('query', { cacheTtl: 1000 });
+      manager.executeQuery('query', { cacheTtl: Duration.fromSeconds(1) });
       expect(callCount).toBe(1);
 
       // Verify cached
-      manager.executeQuery('query', { cacheTtl: 1000 });
+      manager.executeQuery('query', { cacheTtl: Duration.fromSeconds(1) });
       expect(callCount).toBe(1);
 
       manager.clearCache('query');
 
       // Execute again - not cached
-      const result = manager.executeQuery('query', { cacheTtl: 1000 });
+      const result = manager.executeQuery('query', { cacheTtl: Duration.fromSeconds(1) });
       expect(result.cached).toBe(false);
       expect(callCount).toBe(2);
     });
@@ -298,14 +299,14 @@ describe('QueryManager', () => {
       manager.registerHandler('query2', () => 'value2');
 
       // Cache both
-      manager.executeQuery('query1', { cacheTtl: 1000 });
-      manager.executeQuery('query2', { cacheTtl: 1000 });
+      manager.executeQuery('query1', { cacheTtl: Duration.fromSeconds(1) });
+      manager.executeQuery('query2', { cacheTtl: Duration.fromSeconds(1) });
 
       manager.clearCache();
 
       // Both should be uncached
-      const result1 = manager.executeQuery('query1', { cacheTtl: 1000 });
-      const result2 = manager.executeQuery('query2', { cacheTtl: 1000 });
+      const result1 = manager.executeQuery('query1', { cacheTtl: Duration.fromSeconds(1) });
+      const result2 = manager.executeQuery('query2', { cacheTtl: Duration.fromSeconds(1) });
 
       expect(result1.cached).toBe(false);
       expect(result2.cached).toBe(false);
@@ -375,8 +376,8 @@ describe('QueryManager', () => {
       manager.registerHandler('query1', () => 'value1');
       manager.registerHandler('query2', () => 'value2');
 
-      manager.executeQuery('query1', { cacheTtl: 1000 });
-      manager.executeQuery('query2', { cacheTtl: 1000 });
+      manager.executeQuery('query1', { cacheTtl: Duration.fromSeconds(1) });
+      manager.executeQuery('query2', { cacheTtl: Duration.fromSeconds(1) });
 
       const stats = manager.getStats();
       expect(stats.cacheSize).toBe(2);
@@ -396,7 +397,7 @@ describe('QueryManager', () => {
     it('should clear all handlers and cache', () => {
       manager.registerHandler('query1', () => 'value1');
       manager.registerHandler('query2', () => 'value2');
-      manager.executeQuery('query1', { cacheTtl: 1000 });
+      manager.executeQuery('query1', { cacheTtl: Duration.fromSeconds(1) });
 
       manager.clear();
 

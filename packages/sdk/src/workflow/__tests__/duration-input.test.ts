@@ -1,35 +1,65 @@
 /**
- * A wrong unit is not a type error and not a test failure — it is a silent
- * 1000x. These lock the one conversion every user-facing duration goes through.
+ * Every duration the SDK takes is a `Duration`, as in Go, Java and Rust. A
+ * bare number has no unit: `30` was 30 milliseconds on `task({ timeout })`
+ * and could be read as 30 seconds anywhere else. These lock that a number is
+ * refused, loudly, wherever JavaScript can still pass one.
  */
 
-import { Duration, durationToMillis } from '../types';
+import { Duration, durationToMillis, checkDurations } from '../types';
+import { task } from '../../functional/task';
+import { Task } from '../../di/decorators/task';
+import { WorkerBuilder } from '../../worker/worker-builder';
+import { RateLimitedError } from '../../errors';
+
+const bare = (value: unknown) => value as Duration;
 
 describe('durationToMillis', () => {
-  it('treats a bare number as milliseconds, the pre-existing contract', () => {
-    expect(durationToMillis(90_000)).toBe(90_000);
-  });
-
-  it('converts the helper to milliseconds', () => {
+  it('converts a Duration to milliseconds', () => {
     expect(durationToMillis(Duration.fromSeconds(90))).toBe(90_000);
     expect(durationToMillis(Duration.fromMilliseconds(1_500))).toBe(1_500);
     expect(durationToMillis(Duration.fromMinutes(2))).toBe(120_000);
-  });
-
-  it('makes the two spellings of the same duration identical', () => {
-    // The whole point: `Duration.fromSeconds(90)` and `90000` must be
-    // indistinguishable by the time they reach the wire.
-    expect(durationToMillis(Duration.fromSeconds(90))).toBe(durationToMillis(90_000));
-  });
-
-  it('does not silently treat seconds as milliseconds', () => {
-    // A bare 90 meant as seconds is 90ms, not 90s. The helper is the way to
-    // say seconds; a bare number is always milliseconds.
-    expect(durationToMillis(90)).not.toBe(durationToMillis(Duration.fromSeconds(90)));
-    expect(durationToMillis(90)).toBe(90);
-  });
-
-  it('preserves sub-second precision', () => {
     expect(durationToMillis(Duration.fromMilliseconds(250))).toBe(250);
+  });
+
+  it.each([90_000, '90s', null, {}])('refuses %p, naming the option and Duration', (value) => {
+    expect(() => durationToMillis(bare(value), 'timeout')).toThrow(
+      /timeout takes a Duration, such as Duration\.fromSeconds\(30\)/
+    );
+  });
+
+  it('points a string at Duration.from', () => {
+    expect(() => durationToMillis(bare('5m'), 'timeout')).toThrow(/Duration\.from\("5m"\)/);
+  });
+});
+
+describe('a number where a duration is declared', () => {
+  it('is refused by checkDurations, naming the option', () => {
+    expect(() => checkDurations({ heartbeatTimeout: bare(30) })).toThrow(/heartbeatTimeout/);
+    expect(() => checkDurations({ timeout: undefined })).not.toThrow();
+  });
+
+  it('is refused by task() where the task is declared', () => {
+    expect(() =>
+      task({ name: 'duration-refused', timeout: bare(30_000), execute: async () => null })
+    ).toThrow(/timeout takes a Duration/);
+  });
+
+  it('is refused by @Task() where the decorator is written', () => {
+    expect(() => Task({ heartbeatTimeout: bare(10_000) })).toThrow(
+      /heartbeatTimeout takes a Duration/
+    );
+  });
+
+  it('is refused by the worker builder where it is set', () => {
+    expect(() => new WorkerBuilder().shutdownGraceTime(bare(30_000))).toThrow(
+      /shutdownGraceTime takes a Duration/
+    );
+  });
+
+  it('is refused by RateLimitedError', () => {
+    expect(() => new RateLimitedError(bare(1_000))).toThrow(/retryAfter takes a Duration/);
+    expect(new RateLimitedError(Duration.fromSeconds(2)).retryAfter).toEqual(
+      Duration.fromSeconds(2)
+    );
   });
 });

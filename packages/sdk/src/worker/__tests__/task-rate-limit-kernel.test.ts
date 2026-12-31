@@ -9,6 +9,7 @@ import { Tasks } from '../../di/decorators/tasks';
 import { createTaskRefs } from '../../di/types';
 import { Task } from '../../di/decorators/task';
 import { FakeEngine, runner } from './support/fake-engine';
+import { Duration } from '../../workflow/types';
 
 // A worker connects to nothing until run(), which none of these call.
 jest.mock('../../core/native', () => ({
@@ -23,7 +24,7 @@ class ModelTasks {
     return '';
   }
 
-  @Task({ priority: 3, retryPolicy: { maxAttempts: 7, initialInterval: 2_000 } })
+  @Task({ priority: 3, retryPolicy: { maxAttempts: 7, initialInterval: Duration.fromSeconds(2) } })
   async summarize(_ctx: unknown) {
     return '';
   }
@@ -52,7 +53,7 @@ describe('task rate limit on the kernel command', () => {
 
   it("overrides the task's declared options with chained ones", async () => {
     const runTask = await scheduled(async (ctx) =>
-      ctx.executeTask(tasks.summarize, null).priority(9).timeout(60_000)
+      ctx.executeTask(tasks.summarize, null).priority(9).timeout(Duration.fromMinutes(1))
     );
     expect(runTask.priority).toBe(9);
     expect(runTask.attemptTimeout).toEqual({ seconds: '60', nanos: 0 });
@@ -147,7 +148,8 @@ describe('task rate limit on the kernel command', () => {
     for (const policy of [
       { maxAttempts: -1 },
       { maxAttempts: 1.5 },
-      { initialInterval: -1 },
+      { initialInterval: Duration.fromMilliseconds(-1) },
+      { initialInterval: 1_000 as unknown as Duration },
       { backoffCoefficient: 0.5 },
     ]) {
       await expect(

@@ -39,18 +39,18 @@ describe('task({ heartbeatTimeout })', () => {
   it('is carried on the reference and sent with the task', async () => {
     const ref = task({
       name: 'long-export',
-      heartbeatTimeout: 30_000,
+      heartbeatTimeout: Duration.fromSeconds(30),
       execute: async () => 'done',
     });
 
-    expect(ref.heartbeatTimeout).toBe(30_000);
+    expect(ref.heartbeatTimeout).toEqual(Duration.fromMilliseconds(30_000));
     expect((await schedule(ref)).heartbeatTimeoutMs).toBe(30_000);
   });
 
   it('gives way to a heartbeat timeout passed for one call', async () => {
     const ref = task({
       name: 'long-export',
-      heartbeatTimeout: 30_000,
+      heartbeatTimeout: Duration.fromSeconds(30),
       execute: async () => 'done',
     });
 

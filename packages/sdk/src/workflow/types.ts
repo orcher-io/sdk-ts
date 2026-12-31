@@ -27,18 +27,62 @@ export type TaskFunction<I = any, O = any> = (
 ) => Promise<O>;
 
 /**
- * A duration on a user-facing option.
+ * Converts a {@link Duration} to milliseconds for the wire.
  *
- * Accepts the {@link Duration} helper, which states its unit at the call site,
- * or a bare `number` of **milliseconds**. Prefer the helper: a bare number lets
- * a seconds/milliseconds mix-up through silently, since both are just `number`
- * to the compiler.
+ * @param name - The option's name, for the error.
+ * @throws TypeError when `value` is not a `Duration`, such as a bare number
+ *   from JavaScript code the compiler did not check.
  */
-export type DurationInput = Duration | number;
+export function durationToMillis(value: Duration, name = 'duration'): number {
+  if (value instanceof Duration) {
+    return value.toMilliseconds();
+  }
+  throw new TypeError(
+    `${name} takes a Duration, such as Duration.fromSeconds(30), not ${describeValue(value)}`
+  );
+}
 
-/** Converts a {@link DurationInput} to milliseconds for the wire. */
-export function durationToMillis(value: DurationInput): number {
-  return typeof value === 'number' ? value : value.toMilliseconds();
+/**
+ * `value` itself when it is a {@link Duration}.
+ *
+ * @throws TypeError naming `name` when it is not, such as a bare number.
+ */
+export function checkedDuration(name: string, value: Duration): Duration {
+  durationToMillis(value, name);
+  return value;
+}
+
+/**
+ * Checks that each value given is a {@link Duration}, so a declaration with a
+ * bare number fails where it is written.
+ *
+ * @throws TypeError naming the first option that is not a `Duration`
+ */
+export function checkDurations(values: Record<string, Duration | undefined>): void {
+  for (const [name, value] of Object.entries(values)) {
+    if (value !== undefined) durationToMillis(value, name);
+  }
+}
+
+/** {@link durationToMillis} for an option that may be left out. */
+export function optionalDurationToMillis(
+  value: Duration | undefined,
+  name = 'duration'
+): number | undefined {
+  return value === undefined ? undefined : durationToMillis(value, name);
+}
+
+/** A {@link Duration} of `ms` milliseconds, or undefined for undefined. */
+export function optionalDurationFromMillis(ms: number | undefined): Duration | undefined {
+  return ms === undefined ? undefined : Duration.fromMilliseconds(ms);
+}
+
+function describeValue(value: unknown): string {
+  if (value === null) return 'null';
+  if (typeof value === 'string') return `the string "${value}" (use Duration.from("${value}"))`;
+  if (typeof value === 'object')
+    return `an object (${String((value as object).constructor?.name ?? 'Object')})`;
+  return `${typeof value} ${String(value)}`;
 }
 
 /**
@@ -187,8 +231,8 @@ export const DEFAULT_MAX_ATTEMPTS = 3;
 /**
  * Retry policy for tasks and workflows.
  *
- * Intervals are in milliseconds. The engine works in whole seconds, so
- * sub-second intervals are rounded down.
+ * The engine works in whole seconds, so sub-second intervals are rounded
+ * down.
  */
 export interface RetryPolicy {
   /**
@@ -199,14 +243,14 @@ export interface RetryPolicy {
   maxAttempts: number;
 
   /**
-   * Initial retry interval in milliseconds
+   * Initial retry interval
    */
-  initialInterval: number;
+  initialInterval: Duration;
 
   /**
-   * Maximum retry interval in milliseconds
+   * Maximum retry interval
    */
-  maxInterval: number;
+  maxInterval: Duration;
 
   /**
    * Backoff coefficient (multiplier for each retry)
@@ -240,23 +284,15 @@ export interface ChildWorkflowOptions {
   workflowId?: string;
   /** Task queue for the child workflow (inherits from parent if not provided) */
   taskQueue?: string;
-  /** Execution timeout: a `Duration`, or a number of milliseconds */
-  timeout?: DurationInput;
-  /**
-   * Execution timeout in milliseconds.
-   *
-   * @deprecated Use `timeout`, which also takes a `Duration`. This is the name
-   * an older copy of this type used; it is still honoured when `timeout` is
-   * not set.
-   */
-  executionTimeout?: number;
+  /** Execution timeout */
+  timeout?: Duration;
   /** What happens to the child when the parent closes */
   parentClosePolicy?: ParentClosePolicy;
   /**
    * How the child is retried when a run of it fails, with the same meaning as
    * a workflow start's `retryPolicy`: `maxAttempts` counts the first run, `0`
-   * retries without limit, and leaving it out allows 3. Intervals are in
-   * milliseconds. When unset, no policy is sent: a failed child is not
+   * retries without limit, and leaving it out allows 3. When unset, no
+   * policy is sent: a failed child is not
    * retried and its failure reaches the parent.
    */
   retryPolicy?: Partial<RetryPolicy>;
@@ -328,10 +364,9 @@ export interface RestartFreshOptions {
   /**
    * New execution timeout (optional).
    *
-   * If provided, the restarted workflow will use this timeout: a `Duration`,
-   * or a number of milliseconds.
+   * If provided, the restarted workflow will use this timeout.
    */
-  timeout?: DurationInput;
+  timeout?: Duration;
 
   /**
    * Retry policy for the new execution (optional), with the same meaning as a
@@ -350,7 +385,7 @@ export interface EventOptions {
   /**
    * Timeout for sending the event
    */
-  timeout?: number;
+  timeout?: Duration;
 }
 
 /**
@@ -360,7 +395,7 @@ export interface QueryOptions {
   /**
    * Timeout for the query
    */
-  timeout?: number;
+  timeout?: Duration;
 
   /**
    * Reject condition

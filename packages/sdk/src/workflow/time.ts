@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import { Duration, durationToMillis } from './types';
+
 /**
  * Time helper for workflows, available as `ctx.time`.
  *
@@ -35,7 +37,7 @@
  *     const receivedAt = ctx.time.now();
  *
  *     await ctx.executeTask(orderTasks.processPayment, order);
- *     if (ctx.time.hasElapsed(5 * 60 * 1000)) {
+ *     if (ctx.time.hasElapsed(Duration.fromMinutes(5))) {
  *       await ctx.executeTask(orderTasks.sendAlert, { message: 'Slow payment' });
  *     }
  *
@@ -110,21 +112,6 @@ export class WorkflowTime {
   }
 
   /**
-   * Returns the workflow start time in milliseconds since the Unix epoch.
-   *
-   * @returns Start time in milliseconds since the Unix epoch
-   *
-   * @example
-   * Derive a deadline that is the same on every replay:
-   * ```typescript
-   * const deadline = new Date(ctx.time.startTimeMs() + 24 * 60 * 60 * 1000);
-   * ```
-   */
-  startTimeMs(): number {
-    return this._startTimeMs;
-  }
-
-  /**
    * Returns the workflow's current time as an ISO 8601 string.
    *
    * @returns ISO 8601 formatted timestamp of {@link now}
@@ -134,74 +121,54 @@ export class WorkflowTime {
   }
 
   /**
-   * Returns the milliseconds from the workflow's start to its current time,
-   * both read from the journal.
+   * Returns the time from the workflow's start to its current time, both read
+   * from the journal.
    *
-   * @returns Elapsed milliseconds since workflow start
+   * @returns Elapsed time since workflow start
    *
    * @example
    * ```typescript
    * await ctx.executeTask(orderTasks.processPayment, order);
-   * if (ctx.time.elapsed() > 4 * 60 * 1000) {
+   * if (ctx.time.elapsed().toMinutes() > 4) {
    *   await ctx.executeTask(orderTasks.sendWarning, { orderId: order.id });
    * }
    * ```
    */
-  elapsed(): number {
-    return this._nowMs - this._startTimeMs;
+  elapsed(): Duration {
+    return Duration.fromMilliseconds(this._nowMs - this._startTimeMs);
   }
 
   /**
-   * Returns the whole seconds from the workflow's start to its current time.
-   *
-   * @returns Elapsed seconds since workflow start, rounded down
-   */
-  elapsedSecs(): number {
-    return Math.floor(this.elapsed() / 1000);
-  }
-
-  /**
-   * Returns whether at least `durationMs` has passed between the workflow's
+   * Returns whether at least `duration` has passed between the workflow's
    * start and its current time.
    *
-   * @param durationMs - Duration to check in milliseconds
+   * @param duration - How long, a `Duration`
    * @returns True if the duration has elapsed
-   * @throws Error if `durationMs` is negative or not finite
+   * @throws TypeError if `duration` is not a `Duration`
+   * @throws RangeError if `duration` is negative
    */
-  hasElapsed(durationMs: number): boolean {
-    if (!Number.isFinite(durationMs) || durationMs < 0) {
-      throw new Error('hasElapsed requires a non-negative duration in milliseconds');
+  hasElapsed(duration: Duration): boolean {
+    const ms = durationToMillis(duration, 'hasElapsed');
+    if (!(ms >= 0)) {
+      throw new RangeError('hasElapsed requires a duration that is not negative');
     }
-    return this.elapsed() >= durationMs;
+    return this._nowMs - this._startTimeMs >= ms;
   }
 
   /**
-   * Returns the milliseconds left until `timeoutMs` after the workflow's start,
-   * at its current time; 0 once that has passed.
+   * Returns the time left until `timeout` after the workflow's start, at its
+   * current time; zero once that has passed.
    *
-   * @param timeoutMs - Timeout duration in milliseconds
-   * @returns Remaining milliseconds (0 if the timeout passed)
-   * @throws Error if `timeoutMs` is negative or not finite
+   * @param timeout - The timeout from the workflow's start, a `Duration`
+   * @returns The time left, never negative
+   * @throws TypeError if `timeout` is not a `Duration`
+   * @throws RangeError if `timeout` is negative
    */
-  remainingMs(timeoutMs: number): number {
-    if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
-      throw new Error('remainingMs requires a non-negative timeout in milliseconds');
+  remaining(timeout: Duration): Duration {
+    const ms = durationToMillis(timeout, 'remaining');
+    if (!(ms >= 0)) {
+      throw new RangeError('remaining requires a timeout that is not negative');
     }
-    return Math.max(0, timeoutMs - this.elapsed());
-  }
-
-  /**
-   * Returns the whole seconds left until `timeoutSecs` after the workflow's
-   * start, at its current time; 0 once that has passed.
-   *
-   * @param timeoutSecs - Timeout duration in seconds
-   * @returns Remaining seconds (0 if the timeout passed)
-   * @throws Error if `timeoutSecs` is negative or not finite
-   */
-  remainingSecs(timeoutSecs: number): number {
-    if (!Number.isFinite(timeoutSecs) || timeoutSecs < 0) {
-      throw new Error('remainingSecs requires a non-negative timeout in seconds');
-    }
-    return Math.max(0, timeoutSecs - this.elapsedSecs());
+    return Duration.fromMilliseconds(Math.max(0, ms - (this._nowMs - this._startTimeMs)));
   }
 }

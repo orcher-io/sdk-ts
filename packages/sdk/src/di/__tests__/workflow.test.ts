@@ -13,6 +13,7 @@ import {
 import { GlobalRegistry } from '../registry';
 import { DecoratorError } from '../errors';
 import type { WorkflowMetadata } from '../types';
+import { Duration } from '../../workflow/types';
 
 describe('@Workflow() Decorator', () => {
   let registry: GlobalRegistry;
@@ -93,13 +94,13 @@ describe('@Workflow() Decorator', () => {
     });
 
     it('should store timeout if provided', () => {
-      @Workflow({ name: 'test-workflow', timeout: 60000 })
+      @Workflow({ name: 'test-workflow', timeout: Duration.fromMinutes(1) })
       class TestWorkflow {
         async run() {}
       }
 
       const metadata = getWorkflowMetadata(TestWorkflow);
-      expect(metadata?.timeout).toBe(60000);
+      expect(metadata?.timeout).toEqual(Duration.fromMilliseconds(60000));
     });
 
     it('should store description if provided', () => {
@@ -221,7 +222,7 @@ describe('@Workflow() Decorator', () => {
         name: 'full-workflow',
         version: '2.0',
         description: 'A complete workflow',
-        timeout: 120000,
+        timeout: Duration.fromMinutes(2),
       })
       class FullWorkflow {
         async run() {}
@@ -233,7 +234,7 @@ describe('@Workflow() Decorator', () => {
         version: '2.0',
         description: 'A complete workflow',
         workflowClass: FullWorkflow,
-        timeout: 120000,
+        timeout: Duration.fromMinutes(2),
       });
     });
 
@@ -487,7 +488,7 @@ describe('@Workflow() Decorator', () => {
       @Workflow({
         name: 'payment-workflow',
         version: '1.0',
-        timeout: 60000,
+        timeout: Duration.fromMinutes(1),
         description: 'Process payment with validation and confirmation',
       })
       class PaymentWorkflow {
@@ -500,7 +501,7 @@ describe('@Workflow() Decorator', () => {
       expect(isWorkflow(PaymentWorkflow)).toBe(true);
       const metadata = getWorkflowMetadata(PaymentWorkflow);
       expect(metadata?.name).toBe('payment-workflow');
-      expect(metadata?.timeout).toBe(60000);
+      expect(metadata?.timeout).toEqual(Duration.fromMilliseconds(60000));
     });
 
     it('should support multi-step workflow', () => {

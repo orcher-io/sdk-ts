@@ -87,19 +87,19 @@ describe('WorkflowContext Event Methods', () => {
 
   describe('waitForEventWithTimeout', () => {
     it('should validate event name', async () => {
-      await expect(ctx.waitForEventWithTimeout('', 1000)).rejects.toThrow(
-        'Event name must be a non-empty string'
-      );
+      await expect(
+        ctx.waitForEventWithTimeout('', Duration.fromMilliseconds(1000))
+      ).rejects.toThrow('Event name must be a non-empty string');
     });
 
     it('should validate timeout is positive', async () => {
-      await expect(ctx.waitForEventWithTimeout('approve', 0)).rejects.toThrow(
-        'Timeout must be greater than 0'
-      );
+      await expect(
+        ctx.waitForEventWithTimeout('approve', Duration.fromMilliseconds(0))
+      ).rejects.toThrow('Timeout must be greater than 0');
 
-      await expect(ctx.waitForEventWithTimeout('approve', -100)).rejects.toThrow(
-        'Timeout must be greater than 0'
-      );
+      await expect(
+        ctx.waitForEventWithTimeout('approve', Duration.fromMilliseconds(-100))
+      ).rejects.toThrow('Timeout must be greater than 0');
     });
 
     it('should accept valid timeout values', async () => {
@@ -107,9 +107,12 @@ describe('WorkflowContext Event Methods', () => {
 
       for (const timeout of validTimeouts) {
         // Waits for the event; a validation error would reject the call instead.
-        expect(await waiting(ctx, ctx.waitForEventWithTimeout('approve', timeout))).toBe(
-          'Waiting for event (with timeout): approve'
-        );
+        expect(
+          await waiting(
+            ctx,
+            ctx.waitForEventWithTimeout('approve', Duration.fromMilliseconds(timeout))
+          )
+        ).toBe('Waiting for event (with timeout): approve');
       }
     });
 
@@ -240,7 +243,7 @@ describe('WorkflowContext Event Methods', () => {
       // Generate commands in sequence
       await waiting(ctx, ctx.waitForEvent('event1'));
 
-      await waiting(ctx, ctx.waitForEventWithTimeout('event2', 1000));
+      await waiting(ctx, ctx.waitForEventWithTimeout('event2', Duration.fromMilliseconds(1000)));
 
       // The wait with a timeout also emits its deadline timer.
       const commands = ctx.takeCommands();
@@ -282,7 +285,10 @@ describe('WorkflowContext Event Methods', () => {
   describe('integration scenarios', () => {
     it('should handle approval workflow pattern', async () => {
       // Simulate approval workflow
-      await waiting(ctx, ctx.waitForEventWithTimeout('approve', 24 * 60 * 60 * 1000));
+      await waiting(
+        ctx,
+        ctx.waitForEventWithTimeout('approve', Duration.fromMilliseconds(24 * 60 * 60 * 1000))
+      );
 
       // The wait, and the durable timer that enforces its 24-hour deadline.
       const commands = ctx.takeCommands();
@@ -295,10 +301,16 @@ describe('WorkflowContext Event Methods', () => {
 
     it('should handle multi-step approval', async () => {
       // Department approval
-      await waiting(ctx, ctx.waitForEventWithTimeout('dept_approve', 48 * 60 * 60 * 1000));
+      await waiting(
+        ctx,
+        ctx.waitForEventWithTimeout('dept_approve', Duration.fromMilliseconds(48 * 60 * 60 * 1000))
+      );
 
       // Executive approval
-      await waiting(ctx, ctx.waitForEventWithTimeout('exec_approve', 72 * 60 * 60 * 1000));
+      await waiting(
+        ctx,
+        ctx.waitForEventWithTimeout('exec_approve', Duration.fromMilliseconds(72 * 60 * 60 * 1000))
+      );
 
       const waits = ctx.takeCommands().filter((c) => c.type === WorkflowCommandType.WAIT_FOR_EVENT);
       expect(waits).toHaveLength(2);
@@ -321,7 +333,10 @@ describe('WorkflowContext Event Methods', () => {
       await waiting(ctx, ctx.waitForEvent('order_received'));
 
       // Wait for payment with timeout
-      await waiting(ctx, ctx.waitForEventWithTimeout('payment_confirmed', 300000)); // 5 min
+      await waiting(
+        ctx,
+        ctx.waitForEventWithTimeout('payment_confirmed', Duration.fromMilliseconds(300000))
+      ); // 5 min
 
       // Get all commands: two waits, and the second one's deadline timer.
       const commands = ctx.takeCommands();
@@ -356,7 +371,7 @@ describe('WorkflowContext Event Methods', () => {
       // The call is typed by the payload, or null for a timeout.
       const order: Promise<OrderData | null> = ctx.waitForEventWithTimeout<OrderData>(
         'order',
-        5000
+        Duration.fromMilliseconds(5000)
       );
       expect(await waiting(ctx, order)).toBe('Waiting for event (with timeout): order');
     });
@@ -374,7 +389,7 @@ describe('WorkflowContext Event Methods', () => {
 
     it('should provide clear error for invalid timeout', async () => {
       try {
-        await ctx.waitForEventWithTimeout('approve', -1);
+        await ctx.waitForEventWithTimeout('approve', Duration.fromMilliseconds(-1));
         fail('Should have thrown validation error');
       } catch (err: any) {
         expect(err.message).toContain('Timeout must be greater than 0');
@@ -384,7 +399,7 @@ describe('WorkflowContext Event Methods', () => {
     it('should validate event name before timeout', async () => {
       // Event name validation should happen first
       try {
-        await ctx.waitForEventWithTimeout('', 1000);
+        await ctx.waitForEventWithTimeout('', Duration.fromMilliseconds(1000));
         fail('Should have thrown validation error');
       } catch (err: any) {
         expect(err.message).toContain('Event name');
@@ -410,7 +425,7 @@ describe('WorkflowContext Event Methods', () => {
     });
 
     it('should handle very short timeouts', async () => {
-      await waiting(ctx, ctx.waitForEventWithTimeout('event', 1)); // 1ms
+      await waiting(ctx, ctx.waitForEventWithTimeout('event', Duration.fromMilliseconds(1))); // 1ms
 
       const commands = ctx.takeCommands();
       expect((commands[0] as any).timeoutMs).toBe(1);
@@ -419,7 +434,7 @@ describe('WorkflowContext Event Methods', () => {
     it('should handle very long timeouts', async () => {
       const oneWeek = 7 * 24 * 60 * 60 * 1000; // 1 week in ms
 
-      await waiting(ctx, ctx.waitForEventWithTimeout('event', oneWeek));
+      await waiting(ctx, ctx.waitForEventWithTimeout('event', Duration.fromMilliseconds(oneWeek)));
 
       const commands = ctx.takeCommands();
       expect((commands[0] as any).timeoutMs).toBe(oneWeek);

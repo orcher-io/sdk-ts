@@ -31,6 +31,7 @@ import {
   UnavailableError,
 } from '../../index';
 import { ErrorCode, WorkflowStatus, refusal } from './support/client-call';
+import { Duration } from '../../workflow/types';
 
 /** A run that ended without a result, as sdk-core refuses the wait. */
 const ended = (recorded: string, status = WorkflowStatus.UNSPECIFIED) =>
@@ -145,7 +146,7 @@ describe('WorkflowHandle.result() outcome errors', () => {
   it('gives resultWithTimeout() the same classes', async () => {
     mockNative.clientCall.mockResolvedValue(ended('boom', WorkflowStatus.CANCELLED));
 
-    expect(await rejection(handle().resultWithTimeout(1_000))).toBeInstanceOf(
+    expect(await rejection(handle().resultWithTimeout(Duration.fromSeconds(1)))).toBeInstanceOf(
       WorkflowCanceledError
     );
   });
@@ -153,7 +154,7 @@ describe('WorkflowHandle.result() outcome errors', () => {
   it('keeps the caller giving up waiting a TimeoutError, not a timed-out workflow', async () => {
     mockNative.clientCall.mockReturnValue(new Promise(() => undefined));
 
-    const err = await rejection(handle().resultWithTimeout(5));
+    const err = await rejection(handle().resultWithTimeout(Duration.fromMilliseconds(5)));
     expect(err).toBeInstanceOf(TimeoutError);
     expect(err).not.toBeInstanceOf(WorkflowTimedOutError);
   });

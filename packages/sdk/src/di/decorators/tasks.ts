@@ -57,7 +57,7 @@ import { DecoratorError } from '../errors';
  *     private logger: LoggerService
  *   ) {}
  *
- *   @Task({ timeout: 30000 })
+ *   @Task({ timeout: Duration.fromSeconds(30) })
  *   async chargeCard(ctx: TaskContext, input: ChargeInput): Promise<ChargeResult> {
  *     this.logger.log('Processing payment');
  *     return this.stripe.charge(input.amount, input.token);

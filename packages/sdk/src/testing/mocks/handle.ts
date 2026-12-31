@@ -5,6 +5,7 @@
  */
 
 import type { ExecutionStatus } from '../types';
+import { Duration, durationToMillis } from '../../workflow/types';
 
 /**
  * Mock workflow handle for testing.
@@ -527,7 +528,7 @@ export class MockWorkflowHandle<R = any> {
    * Polls every 10 ms of real time.
    *
    * @param status - Target status
-   * @param timeout - Timeout in real milliseconds (default: 5000)
+   * @param timeout - How long to wait, in real time (default: five seconds)
    * @returns Promise that resolves when status is reached
    *
    * @throws {Error} If timeout is reached
@@ -538,11 +539,15 @@ export class MockWorkflowHandle<R = any> {
    * await handle.waitForStatus('completed');
    * ```
    */
-  async waitForStatus(status: ExecutionStatus, timeout: number = 5000): Promise<void> {
+  async waitForStatus(
+    status: ExecutionStatus,
+    timeout: Duration = Duration.fromSeconds(5)
+  ): Promise<void> {
+    const timeoutMs = durationToMillis(timeout, 'timeout');
     const startTime = Date.now();
 
     while (this._status !== status) {
-      if (Date.now() - startTime > timeout) {
+      if (Date.now() - startTime > timeoutMs) {
         throw new Error(
           `Timeout waiting for workflow ${this._workflowId} to reach status ${status}. ` +
             `Current status: ${this._status}`

@@ -28,8 +28,15 @@ describe('workflow time', () => {
       const afterTimer = read('after timer', ctx.time.now().getTime());
       await ctx.execute('closure_c', async () => 1);
       const afterClosure = read('after closure', ctx.time.now().getTime());
-      const elapsed = read('elapsed', ctx.time.elapsedSecs());
-      return [started, afterTask, afterTimer, afterClosure, elapsed, ctx.time.startTimeMs()];
+      const elapsed = read('elapsed', ctx.time.elapsed().toSeconds());
+      return [
+        started,
+        afterTask,
+        afterTimer,
+        afterClosure,
+        elapsed,
+        ctx.time.startedAt().getTime(),
+      ];
       // Replayed from the start on every activation, so each reading is taken
       // again by each replay.
     }, 0);
@@ -115,11 +122,11 @@ describe('WorkflowTime', () => {
 
     expect(time.now().getTime()).toBe(1_090_000);
     expect(time.startedAt().getTime()).toBe(1_000_000);
-    expect(time.elapsed()).toBe(90_000);
-    expect(time.elapsedSecs()).toBe(90);
-    expect(time.hasElapsed(90_000)).toBe(true);
-    expect(time.hasElapsed(90_001)).toBe(false);
-    expect(time.remainingMs(100_000)).toBe(10_000);
-    expect(time.remainingSecs(60)).toBe(0);
+    expect(time.elapsed()).toEqual(Duration.fromSeconds(90));
+    expect(time.hasElapsed(Duration.fromSeconds(90))).toBe(true);
+    expect(time.hasElapsed(Duration.fromMilliseconds(90001))).toBe(false);
+    expect(time.remaining(Duration.fromSeconds(100))).toEqual(Duration.fromSeconds(10));
+    expect(time.remaining(Duration.fromSeconds(60))).toEqual(Duration.fromMilliseconds(0));
+    expect(() => time.hasElapsed(90_000 as unknown as Duration)).toThrow(/takes a Duration/);
   });
 });

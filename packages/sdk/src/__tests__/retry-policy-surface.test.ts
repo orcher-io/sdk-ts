@@ -18,6 +18,7 @@
 
 import * as sdk from '../index';
 import type { RetryPolicy, WorkflowStartOptions, DIRetryPolicy } from '../index';
+import { Duration } from '../workflow/types';
 
 describe('retry-policy public surface (B7)', () => {
   const removed = [
@@ -37,8 +38,8 @@ describe('retry-policy public surface (B7)', () => {
   it('still exports the durable RetryPolicy type usably', () => {
     const policy: RetryPolicy = {
       maxAttempts: 5,
-      initialInterval: 2000,
-      maxInterval: 30000,
+      initialInterval: Duration.fromSeconds(2),
+      maxInterval: Duration.fromSeconds(30),
       backoffCoefficient: 3.0,
       nonRetryableErrorTypes: ['ValidationError'],
     };
@@ -55,8 +56,8 @@ describe('retry-policy public surface (B7)', () => {
 // `nonRetryableErrorTypes` is optional.
 const _canonical: RetryPolicy = {
   maxAttempts: 3,
-  initialInterval: 1000,
-  maxInterval: 60000,
+  initialInterval: Duration.fromSeconds(1),
+  maxInterval: Duration.fromMinutes(1),
   backoffCoefficient: 2.0,
 };
 void _canonical;
