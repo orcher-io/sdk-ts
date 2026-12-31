@@ -158,7 +158,7 @@ jobs:
           npm run build:native --workspace packages/sdk
           npm run build:ts --workspace packages/sdk
           echo "ORCHER_CONTRACT_WIRE_REPORT=$RUNNER_TEMP/wire-reports" >> "$GITHUB_ENV"
-      - uses: orcher-io/sdk-core/.github/actions/contract@70e832fcae7e7b99424f77ea651f7562f37d7fda
+      - uses: orcher-io/sdk-core/.github/actions/contract@0c3ae722ef56b42f47c38f127ec836b74454d941
         with:
           sdk: typescript
           worker-command: npx ts-node --project contract/tsconfig.json contract/run.ts

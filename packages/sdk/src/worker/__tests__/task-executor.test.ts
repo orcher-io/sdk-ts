@@ -8,6 +8,7 @@
 
 import { TaskExecutor } from '../task-executor';
 import { describeTaskFailure } from '../errors';
+import { loggingInterceptor } from '../interceptors';
 import type { ExecutionRequest, Logger, TaskDefinition } from '../types';
 import { OrcherContainer } from '../../di/container';
 import { globalRegistry } from '../../di/registry';
@@ -225,9 +226,8 @@ describe('TaskExecutor', () => {
 
       expect(result.success).toBe(false);
       expect(diFailureLogged()).toBe(false);
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.stringContaining('Task failed: diTask (di-1)'),
-        expect.anything()
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('Task failed: diTask (task_id=di-1, attempt=')
       );
     });
 
@@ -701,10 +701,77 @@ describe('TaskExecutor', () => {
         createExecutionRequest({ type: 'failTask', executionId: 'fail-123' })
       );
 
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.stringContaining('Task failed: failTask (fail-123)'),
-        expect.any(Object)
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Task failed: failTask (task_id=fail-123, attempt=1) error=fail'
       );
+      // A retried task fails on purpose: one line, its stack at debug.
+      expect(logger.error).not.toHaveBeenCalled();
+      expect(logger.debug).toHaveBeenCalledWith('Stack of task fail-123', expect.any(Error));
+    });
+
+    it('logs the attempt that failed', async () => {
+      const executor = new TaskExecutor({ logger });
+      const task: TaskDefinition = async () => {
+        throw new Error('the carrier does not answer');
+      };
+      const request = createExecutionRequest({ type: 'ship', executionId: 'ship-1' });
+      request.metadata.attempt = 3;
+      await executor.execute(task, request);
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Task failed: ship (task_id=ship-1, attempt=3) error=the carrier does not answer'
+      );
+    });
+
+    it('leaves the failure to a logging interceptor on the worker', async () => {
+      const executor = new TaskExecutor({ logger, interceptors: [loggingInterceptor({ logger })] });
+      const task: TaskDefinition = async () => {
+        throw new Error('fail');
+      };
+      await executor.execute(
+        task,
+        createExecutionRequest({ type: 'failTask', executionId: 'f-2' })
+      );
+      expect(
+        (logger.warn as jest.Mock).mock.calls.some(([m]) => String(m).startsWith('Task failed:'))
+      ).toBe(false);
+    });
+
+    // A timeout cancels the task, but it is a failure, and the interceptor is
+    // still waiting for the task when it happens, so it can't log it.
+    it.each([
+      ['without a logging interceptor', false],
+      ['with a logging interceptor', true],
+    ])('logs a task that timed out, %s', async (_, intercepted) => {
+      const executor = new TaskExecutor({
+        logger,
+        defaultTimeout: 50,
+        enableTimeout: true,
+        interceptors: intercepted ? [loggingInterceptor({ logger })] : [],
+      });
+      const slow: TaskDefinition = async () => {
+        await new Promise((r) => setTimeout(r, 300));
+        return {};
+      };
+      await executor.execute(slow, createExecutionRequest({ type: 'slow', executionId: 't-1' }));
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringMatching(/^Task failed: slow \(task_id=t-1, attempt=1\) error=.*timed out/i)
+      );
+    });
+
+    it('logs a failure the logging interceptor never saw', async () => {
+      const executor = new TaskExecutor({ logger, interceptors: [loggingInterceptor({ logger })] });
+      const task: TaskDefinition = async () => ({});
+      // A failure outside the interceptors, as when a task's class can't be
+      // made, never reaches the logging interceptor.
+      jest.spyOn(executor as never, 'intercepted').mockImplementation((() => async () => {
+        throw new Error('no handler');
+      }) as never);
+      await executor.execute(task, createExecutionRequest({ type: 'big', executionId: 'b-1' }));
+      expect(
+        (logger.warn as jest.Mock).mock.calls.filter(([m]) =>
+          String(m).startsWith('Task failed: big (task_id=b-1')
+        )
+      ).toHaveLength(1);
     });
   });
 });

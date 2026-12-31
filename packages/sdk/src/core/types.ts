@@ -651,6 +651,18 @@ export interface NativeModule {
    */
   getRuntimeMode?(): string;
 
+  /**
+   * Send the core's log lines from `level` up (1 error, 2 warn, 3 info,
+   * 4 debug, 5 trace). Absent from bindings built before 0.9.
+   */
+  setCoreLogLevel?(level: number): void;
+
+  /**
+   * Call `write(level, target, text)` on the event loop for each of the
+   * core's log lines from now on. Absent from bindings built before 0.9.
+   */
+  forwardCoreLogs?(write: (level: number, target: string, text: string) => void): void;
+
   // Client operations
   /**
    * Connect to the Orcher server
