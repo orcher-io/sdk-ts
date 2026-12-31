@@ -10,7 +10,7 @@ import type { ExecutionRequest, ExecutionResult, Logger } from './types';
 import { ExecutionError, ExecutionTimeoutError, describeTaskFailure } from './errors';
 import type { OrcherContainer } from '../di/container';
 import { globalRegistry as diGlobalRegistry } from '../di/registry';
-import { within, workerLogger, type Interceptor } from './interceptors';
+import { within, loggedFailures, type Interceptor } from './interceptors';
 
 /** True if `v` is an array of byte values (integers 0-255), the form of a serialized payload. */
 function isByteArray(v: unknown): v is number[] {
@@ -308,12 +308,14 @@ export class TaskExecutor {
         this.stats.cancelledExecutions++;
       }
 
-      // Said once, here, unless a logging interceptor says it: the run sees
-      // only the last attempt's failure, so without it the failures before a
-      // retry would go unseen. A retried task fails on purpose before it
-      // succeeds, so it is one line, as in the other SDKs, and its stack is
-      // at debug. A cancelled task was meant to stop.
-      if (!cancellationToken.isCancelled && !this.failuresLogged()) {
+      // Said once, here, unless a logging interceptor already said it: the
+      // run sees only the last attempt's failure, so without it the failures
+      // before a retry would go unseen. A retried task fails on purpose before
+      // it succeeds, so it is one line, as in the other SDKs, and its stack is
+      // at debug. A cancelled task was meant to stop; a timeout cancels the
+      // task too, but is a failure.
+      const cancelled = cancellationToken.isCancelled && !(error instanceof ExecutionTimeoutError);
+      if (!cancelled && !alreadyLogged(error)) {
         this.logger.warn(
           `Task failed: ${request.type} (task_id=${request.executionId}, attempt=${request.metadata.attempt ?? 1}) error=${raisedMessage(error)}`
         );
@@ -364,11 +366,6 @@ export class TaskExecutor {
       maxDuration: 0,
       totalHeartbeats: 0,
     };
-  }
-
-  /** Whether a logging interceptor on the worker logs failed tasks. */
-  private failuresLogged(): boolean {
-    return (this.options.interceptors ?? []).some((interceptor) => workerLogger in interceptor);
   }
 
   /** `inner` within the interceptors that wrap a task attempt. */
@@ -597,6 +594,12 @@ export class TaskExecutor {
     this.stats.minDuration = Math.min(this.stats.minDuration, duration);
     this.stats.maxDuration = Math.max(this.stats.maxDuration, duration);
   }
+}
+
+/** Whether a logging interceptor logged `error`, or the error the executor wrapped in it. */
+function alreadyLogged(error: unknown): boolean {
+  const raised = error instanceof ExecutionError ? error.cause : undefined;
+  return [error, raised].some((e) => typeof e === 'object' && e !== null && loggedFailures.has(e));
 }
 
 /** What the task's own code threw says, looking through the executor's wrapping. */

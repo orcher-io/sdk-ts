@@ -735,6 +735,44 @@ describe('TaskExecutor', () => {
         (logger.warn as jest.Mock).mock.calls.some(([m]) => String(m).startsWith('Task failed:'))
       ).toBe(false);
     });
+
+    // A timeout cancels the task, but it is a failure, and the interceptor is
+    // still waiting for the task when it happens, so it can't log it.
+    it.each([
+      ['without a logging interceptor', false],
+      ['with a logging interceptor', true],
+    ])('logs a task that timed out, %s', async (_, intercepted) => {
+      const executor = new TaskExecutor({
+        logger,
+        defaultTimeout: 50,
+        enableTimeout: true,
+        interceptors: intercepted ? [loggingInterceptor({ logger })] : [],
+      });
+      const slow: TaskDefinition = async () => {
+        await new Promise((r) => setTimeout(r, 300));
+        return {};
+      };
+      await executor.execute(slow, createExecutionRequest({ type: 'slow', executionId: 't-1' }));
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringMatching(/^Task failed: slow \(task_id=t-1, attempt=1\) error=.*timed out/i)
+      );
+    });
+
+    it('logs a failure the logging interceptor never saw', async () => {
+      const executor = new TaskExecutor({ logger, interceptors: [loggingInterceptor({ logger })] });
+      const task: TaskDefinition = async () => ({});
+      // A failure outside the interceptors, as when a task's class can't be
+      // made, never reaches the logging interceptor.
+      jest.spyOn(executor as never, 'intercepted').mockImplementation((() => async () => {
+        throw new Error('no handler');
+      }) as never);
+      await executor.execute(task, createExecutionRequest({ type: 'big', executionId: 'b-1' }));
+      expect(
+        (logger.warn as jest.Mock).mock.calls.filter(([m]) =>
+          String(m).startsWith('Task failed: big (task_id=b-1')
+        )
+      ).toHaveLength(1);
+    });
   });
 });
 
