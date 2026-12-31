@@ -14,6 +14,7 @@
 import { StreamAppend, StreamAppended } from './core/generated/host';
 import type { ReadStream, StreamChunks } from './core/generated/client';
 import { parseJson } from './core/json-text';
+import { durationToMillis, type Duration } from './workflow/types';
 
 /** The stream a `stream()` call without a name writes or reads. */
 export const DEFAULT_STREAM = 'default';
@@ -120,9 +121,9 @@ export interface StreamChunk {
 export interface StreamReadOptions {
   /** The first chunk to read, from 0. Default 0. */
   offset?: number;
-  /** How long one read waits for a new chunk before asking again, in
-   * milliseconds. Default 60 seconds, at most 5 minutes. */
-  waitMs?: number;
+  /** How long one read waits for a new chunk before asking again. Default
+   * 60 seconds, at most 5 minutes. */
+  wait?: Duration;
 }
 
 /** Reads a stream once, as the client protocol carries it. @internal */
@@ -169,7 +170,8 @@ export class StreamReader implements AsyncIterable<StreamChunk> {
       throw new RangeError(`An offset is a whole number of 0 or more, got ${offset}`);
     }
     this.nextOffset = offset;
-    this.waitMs = Math.min(options.waitMs ?? 60_000, MAX_WAIT_MS);
+    const wait = options.wait === undefined ? 60_000 : durationToMillis(options.wait, 'wait');
+    this.waitMs = Math.min(wait, MAX_WAIT_MS);
   }
 
   /** The stream has ended and every chunk was read. */

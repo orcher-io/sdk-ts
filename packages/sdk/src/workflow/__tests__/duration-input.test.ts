@@ -63,3 +63,12 @@ describe('a number where a duration is declared', () => {
     );
   });
 });
+
+describe('stream reads', () => {
+  it('refuse a number for how long a read waits', () => {
+    const { WorkflowHandle } = require('../../client/workflow-handle');
+    expect(() =>
+      new WorkflowHandle({} as any, 'chat-1').stream('tokens', { wait: 5000 as any })
+    ).toThrow('wait takes a Duration');
+  });
+});
