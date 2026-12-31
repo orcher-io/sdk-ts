@@ -300,11 +300,28 @@ function finish(span: Span, outcome: Outcome, error: unknown): void {
   if (outcome === 'completed') {
     span.setStatus({ code: SpanStatusCode.OK });
   } else if (outcome === 'failed') {
-    const message = error instanceof Error ? error.message : String(error);
     if (error instanceof Error) {
-      span.recordException(error);
+      try {
+        span.recordException(error);
+      } catch {
+        // The span goes without the exception rather than the error being
+        // replaced by one thrown here.
+      }
     }
-    span.setStatus({ code: SpanStatusCode.ERROR, message });
+    span.setStatus({ code: SpanStatusCode.ERROR, message: describe(error) });
+  }
+}
+
+/**
+ * The text of what was thrown. Reading it can itself throw, as `String` does
+ * for an object without a prototype, and that must not take the place of the
+ * workflow's own error.
+ */
+function describe(error: unknown): string {
+  try {
+    return error instanceof Error ? String(error.message) : String(error);
+  } catch {
+    return 'the error could not be turned into text';
   }
 }
 

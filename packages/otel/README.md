@@ -52,4 +52,4 @@ const provider = new TracerProvider({
 
 To trace only some runs, pass `sampleRatio`, the part of the runs to trace from 0 to 1, rather than setting a sampler on the provider. Every worker makes the same choice for a run, so a run is traced completely or not at all. A ratio of 0, the default, or of 1 or more traces every run, as in Go's `orcherotel`: to trace nothing, leave `tracingInterceptor` out.
 
-A failure's message is on its span. Inputs and results are not.
+A failure's message and stack trace are on its span, with the workflow ID or the actor's key, in plain text even when payloads are encrypted. Inputs and results are not.
