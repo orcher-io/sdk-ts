@@ -8,7 +8,7 @@
 
 import type { WorkflowContext } from '../workflow/context';
 import { EventHelpers, type EventWait } from '../workflow/events';
-import type { WorkflowFunction } from '../workflow/types';
+import type { RestartFreshOptions, WorkflowFunction } from '../workflow/types';
 import { Duration, durationToMillis } from '../workflow/types';
 import type { WorkflowTime } from '../workflow/time';
 import type { TaskReference } from '../di/types';
@@ -417,9 +417,8 @@ export class TestExecutor {
           }
         }),
 
-      // Not supported yet: `restartFresh` always throws in the test executor.
-      restartFresh: async <TNewInput>(_newInput: TNewInput): Promise<never> => {
-        throw new Error('restartFresh not yet implemented in test executor');
+      restartFresh: (input: unknown, options?: RestartFreshOptions): void => {
+        trace.recordRestartFresh({ input, options });
       },
 
       log: (level: 'debug' | 'info' | 'warn' | 'error', message: string, data?: any): void => {

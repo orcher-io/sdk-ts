@@ -57,6 +57,18 @@ export class ExecutionTrace {
   private _endTime?: Date;
   private _error?: Error;
   private _result?: any;
+  private _restartFresh?: IExecutionTrace['restartFresh'];
+
+  get restartFresh(): IExecutionTrace['restartFresh'] {
+    return this._restartFresh;
+  }
+
+  recordRestartFresh(request: NonNullable<IExecutionTrace['restartFresh']>): void {
+    if (this._restartFresh) {
+      throw new Error('restartFresh() has already been called. This is a terminal command.');
+    }
+    this._restartFresh = request;
+  }
 
   constructor(workflowId: string, workflowType: string) {
     this._workflowId = workflowId;
@@ -146,8 +158,8 @@ export class ExecutionTrace {
    * Mark workflow as completed with result.
    */
   markCompleted(result: any): void {
-    this._status = 'completed';
-    this._result = result;
+    this._status = this._restartFresh ? 'restarted' : 'completed';
+    if (!this._restartFresh) this._result = result;
     this._endTime = new Date();
   }
 
@@ -478,6 +490,7 @@ export class ExecutionTrace {
       endTime: this._endTime,
       error: this._error,
       result: this._result,
+      ...(this._restartFresh && { restartFresh: this._restartFresh }),
     };
   }
 
