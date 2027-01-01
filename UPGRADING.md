@@ -15,6 +15,19 @@ what to use in place of anything deprecated.
 
 ## Unreleased
 
+With engine ENGINE_VERSION and later, a workflow id starts only once. This
+comes with the engine, not with this SDK: a start that sets no
+`workflowIdReusePolicy` and uses an id an earlier run carried is refused with
+a `WorkflowError` with code `WORKFLOW_ALREADY_EXISTS`, naming the earlier run,
+however that run ended. Before, a closed id started again and ran the whole
+workflow a second time. To go on with the earlier run, take a handle on the
+id. To run an id again, say so on the start:
+`workflowIdReusePolicy: WorkflowIdReusePolicy.AllowDuplicate`, or
+`AllowDuplicateFailedOnly` to start again only if the earlier run did not
+complete, or `TerminateIfRunning` to end an open run and start. Older engines know all these policies, so you can set
+them before you upgrade the engine. Starts without a workflow id, schedules
+and child workflows are not affected.
+
 A workflow id used again in `TestWorkflowEnvironment` now follows the start's
 reuse policy, as engine ENGINE_VERSION and later do. A start with no
 `workflowIdReusePolicy` in its options uses an id only once: starting it again
