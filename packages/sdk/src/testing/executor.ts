@@ -7,7 +7,7 @@
  */
 
 import type { WorkflowContext } from '../workflow/context';
-import { EventHelpers } from '../workflow/events';
+import { EventHelpers, type EventWait } from '../workflow/events';
 import type { WorkflowFunction } from '../workflow/types';
 import { Duration, durationToMillis } from '../workflow/types';
 import type { WorkflowTime } from '../workflow/time';
@@ -84,9 +84,7 @@ export class TestExecutor {
     const key = `${workflowId}:${queryName}`;
     const handler = this.queryHandlerStore.get(key);
     if (!handler) {
-      throw new Error(
-        `No query handler registered for '${queryName}' on workflow '${workflowId}'`
-      );
+      throw new Error(`No query handler registered for '${queryName}' on workflow '${workflowId}'`);
     }
     return handler() as TResult;
   }
@@ -260,10 +258,13 @@ export class TestExecutor {
             cancel = () => clearTimeout(timer);
           }
         } else if (deadline) {
-          const timer = self.timeController.createTimer(Duration.fromMilliseconds(deadline.ms), () => {
-            remove();
-            resolve(deadline.result);
-          });
+          const timer = self.timeController.createTimer(
+            Duration.fromMilliseconds(deadline.ms),
+            () => {
+              remove();
+              resolve(deadline.result);
+            }
+          );
           cancel = () => self.timeController.cancelTimer(timer);
         }
       });
@@ -347,13 +348,15 @@ export class TestExecutor {
       waitForEventWithTimeout: async <T = any>(
         eventName: string,
         timeout: Duration
-      ): Promise<T | null> => {
+      ): Promise<EventWait<T>> => {
         EventHelpers.validateEventName(eventName);
         const ms = durationToMillis(timeout, 'timeout');
         if (!Number.isFinite(ms) || ms <= 0) {
           throw new Error('Timeout must be greater than 0');
         }
-        return nextEvent<T | null>(eventName, { ms, result: null });
+        const timedOut = Symbol('timed out');
+        const got = await nextEvent<T | symbol>(eventName, { ms, result: timedOut });
+        return got === timedOut ? { arrived: false } : { arrived: true, value: got as T };
       },
 
       // The workflow registers handlers; test code runs them with `executeQuery`.
@@ -369,7 +372,7 @@ export class TestExecutor {
         if (!handler) {
           throw new Error(
             `No query handler registered for '${queryName}'. ` +
-            `Call ctx.registerQueryHandler('${queryName}', ...) in the workflow first.`
+              `Call ctx.registerQueryHandler('${queryName}', ...) in the workflow first.`
           );
         }
         return handler() as TResult;
@@ -390,7 +393,7 @@ export class TestExecutor {
           if (!childFn) {
             throw new Error(
               `Child workflow '${workflowType}' is not registered in TestExecutor. ` +
-              `Call executor.registerChildWorkflow('${workflowType}', fn) before running.`
+                `Call executor.registerChildWorkflow('${workflowType}', fn) before running.`
             );
           }
 
@@ -512,9 +515,7 @@ function createTestWorkflowTime(
     hasElapsed: (duration: Duration): boolean =>
       elapsedMs() >= durationToMillis(duration, 'hasElapsed'),
     remaining: (timeout: Duration): Duration =>
-      Duration.fromMilliseconds(
-        Math.max(0, durationToMillis(timeout, 'remaining') - elapsedMs())
-      ),
+      Duration.fromMilliseconds(Math.max(0, durationToMillis(timeout, 'remaining') - elapsedMs())),
   };
 }
 

@@ -16,6 +16,13 @@ import { durationToMillis, type Duration } from './types';
 /**
  * Command emitted when a workflow waits for an event.
  */
+/**
+ * What `waitForEventWithTimeout` found: the event, with its payload, or the
+ * deadline. An event sent without a payload still arrives, with `value`
+ * `null`, so it differs from a timeout.
+ */
+export type EventWait<T> = { arrived: true; value: T } | { arrived: false };
+
 export interface WaitForEventCommand {
   type: WorkflowCommandType.WAIT_FOR_EVENT;
   sequence: number;
@@ -135,9 +142,7 @@ export class EventBuffer {
    * @returns Array of event names
    */
   getEventNames(): string[] {
-    return Array.from(this.buffer.keys()).filter(
-      (name) => this.buffer.get(name)!.length > 0
-    );
+    return Array.from(this.buffer.keys()).filter((name) => this.buffer.get(name)!.length > 0);
   }
 
   /**
@@ -224,21 +229,22 @@ export class EventManager {
    *
    * @param eventName - Name of the event
    * @param timeout - How long to wait, a `Duration`
-   * @returns Promise that resolves with the event payload, or null on timeout
+   * @returns Promise that resolves with `{ arrived: true, value }` for the
+   *   event, or `{ arrived: false }` on timeout
    */
   async waitForEventWithTimeout<T = any>(
     eventName: string,
     timeout: Duration
-  ): Promise<T | null> {
+  ): Promise<EventWait<T>> {
     const timeoutMs = durationToMillis(timeout, 'timeout');
     if (this.buffer.has(eventName)) {
-      return this.buffer.pop(eventName) as T;
+      return { arrived: true, value: this.buffer.pop(eventName) as T };
     }
 
     return Promise.race([
-      this.waitForEvent<T>(eventName),
-      new Promise<null>((resolve) => {
-        setTimeout(() => resolve(null), timeoutMs);
+      this.waitForEvent<T>(eventName).then((value): EventWait<T> => ({ arrived: true, value })),
+      new Promise<EventWait<T>>((resolve) => {
+        setTimeout(() => resolve({ arrived: false }), timeoutMs);
       }),
     ]);
   }
@@ -326,9 +332,7 @@ export class EventHelpers {
     }
 
     if (!hasValidNameCharacters(eventName)) {
-      throw new Error(
-        `Event name must contain only ${NAME_RULE}`
-      );
+      throw new Error(`Event name must contain only ${NAME_RULE}`);
     }
   }
 

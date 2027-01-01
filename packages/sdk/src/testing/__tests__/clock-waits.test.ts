@@ -31,7 +31,9 @@ describe('the test clock in a workflow', () => {
     await env.advanceTime(Duration.fromMilliseconds(4999));
     const trace = env.getExecutionTrace(workflowId)!;
     const fireAt = new Date(start.getTime() + 5000);
-    expect(trace.timers).toMatchObject([{ id: 'retry', duration: Duration.fromSeconds(5), fireAt, fired: false }]);
+    expect(trace.timers).toMatchObject([
+      { id: 'retry', duration: Duration.fromSeconds(5), fireAt, fired: false },
+    ]);
     await env.advanceTime(Duration.fromMilliseconds(1));
     await expect(run).resolves.toEqual(fireAt);
     expect(trace.timers[0]?.fired).toBe(true);
@@ -48,21 +50,22 @@ describe('the test clock in a workflow', () => {
   });
 
   it('returns null at the deadline on the test clock', async () => {
-    const run = env.startWorkflow(
-      async (ctx: WorkflowContext) => {
-        const result = await ctx.waitForEventWithTimeout('approved', Duration.fromHours(1));
-        return { result, time: ctx.time.now() };
-      },
-      undefined
-    );
+    const run = env.startWorkflow(async (ctx: WorkflowContext) => {
+      const result = await ctx.waitForEventWithTimeout('approved', Duration.fromHours(1));
+      return { result, time: ctx.time.now() };
+    }, undefined);
     await env.advanceTime(Duration.fromHours(1));
-    await expect(run).resolves.toEqual({ result: null, time: new Date(start.getTime() + 3600000) });
+    await expect(run).resolves.toEqual({
+      result: { arrived: false },
+      time: new Date(start.getTime() + 3600000),
+    });
   });
 
   it('rejects a non-positive timeout', async () => {
     await expect(
       env.executeWorkflow(
-        (ctx: WorkflowContext) => ctx.waitForEventWithTimeout('approved', Duration.fromMilliseconds(0)),
+        (ctx: WorkflowContext) =>
+          ctx.waitForEventWithTimeout('approved', Duration.fromMilliseconds(0)),
         undefined
       )
     ).rejects.toThrow('greater than 0');
@@ -71,7 +74,11 @@ describe('the test clock in a workflow', () => {
 
 describe('event delivery with a deadline', () => {
   const event = 'approved';
-  const wait = (ctx: WorkflowContext) => ctx.waitForEventWithTimeout<string>(event, Duration.fromMilliseconds(1000));
+  // The payload, or null at the deadline.
+  const wait = async (ctx: WorkflowContext) => {
+    const got = await ctx.waitForEventWithTimeout<string>(event, Duration.fromMilliseconds(1000));
+    return got.arrived ? got.value : null;
+  };
 
   function setup() {
     const clock = new TimeController(start);
