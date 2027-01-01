@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.9.0](https://github.com/orcher-io/sdk-ts/compare/v0.8.2...v0.9.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **testing:** follow the workflow id reuse policy in the test environment ([#194](https://github.com/orcher-io/sdk-ts/issues/194))
+* say whether an event came in waitForEventWithTimeout ([#193](https://github.com/orcher-io/sdk-ts/issues/193))
+* take every duration as a Duration ([#189](https://github.com/orcher-io/sdk-ts/issues/189))
+* **client:** read the server URL, namespace and API key from the environment ([#188](https://github.com/orcher-io/sdk-ts/issues/188))
+
+### Features
+
+* **client:** name an update's id with updateId ([#195](https://github.com/orcher-io/sdk-ts/issues/195)) ([227a034](https://github.com/orcher-io/sdk-ts/commit/227a034bb00050b37c999021b5b28a5193e27601))
+* **client:** read the server URL, namespace and API key from the environment ([#188](https://github.com/orcher-io/sdk-ts/issues/188)) ([31049d6](https://github.com/orcher-io/sdk-ts/commit/31049d6032eafd47085699510b90a658f1b4f0be))
+* say whether an event came in waitForEventWithTimeout ([#193](https://github.com/orcher-io/sdk-ts/issues/193)) ([e29bacf](https://github.com/orcher-io/sdk-ts/commit/e29bacf159e899261388b60110a4661ec7237a14))
+* take every duration as a Duration ([#189](https://github.com/orcher-io/sdk-ts/issues/189)) ([8197485](https://github.com/orcher-io/sdk-ts/commit/819748503f4ad5d0eca5ea38f346692d2dd7b98c))
+* **testing:** follow the workflow id reuse policy in the test environment ([#194](https://github.com/orcher-io/sdk-ts/issues/194)) ([b21bcab](https://github.com/orcher-io/sdk-ts/commit/b21bcabd5c0d53ff109af24ac64a547363bad0e8))
+* **testing:** record restartFresh requests in workflow traces ([#192](https://github.com/orcher-io/sdk-ts/issues/192)) ([3f7a691](https://github.com/orcher-io/sdk-ts/commit/3f7a691c6069b92c81d776294db54bc3983f0eea))
+
+
+### Bug Fixes
+
+* **testing:** let a run that restarted fresh hand its workflow id to the next run ([#197](https://github.com/orcher-io/sdk-ts/issues/197)) ([d9e48ef](https://github.com/orcher-io/sdk-ts/commit/d9e48ef7bf2f5743db304d68a72e849a376a2a0e))
+* **worker:** write control characters in logged values as escapes ([#198](https://github.com/orcher-io/sdk-ts/issues/198)) ([a5d44bc](https://github.com/orcher-io/sdk-ts/commit/a5d44bc00ea4b88e421b8f4595128baf58c852d9))
+
 ## [0.8.2](https://github.com/orcher-io/sdk-ts/compare/v0.8.1...v0.8.2) (2026-12-31)
 
 
