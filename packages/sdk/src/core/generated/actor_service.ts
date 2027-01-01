@@ -660,6 +660,15 @@ export interface RegisterHandlersRequest {
      * @generated from protobuf field: string namespace = 4
      */
     namespace: string;
+    /**
+     * How often the service sends Heartbeat. The engine waits a little over
+     * two of these without one before it takes a service whose connections
+     * closed for gone, and fails the operations it was running. Unset or
+     * zero means the default of 10 seconds.
+     *
+     * @generated from protobuf field: google.protobuf.Duration heartbeat_interval = 5
+     */
+    heartbeatInterval?: Duration;
 }
 /**
  * ActorHandler is one actor operation a service can run.
@@ -2281,7 +2290,8 @@ class RegisterHandlersRequest$Type extends MessageType<RegisterHandlersRequest> 
             { no: 1, name: "service_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "handlers", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => ActorHandler },
             { no: 3, name: "metadata", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
-            { no: 4, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 4, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "heartbeat_interval", kind: "message", T: () => Duration }
         ]);
     }
     override create(value?: PartialMessage<RegisterHandlersRequest>): RegisterHandlersRequest {
@@ -2310,6 +2320,9 @@ class RegisterHandlersRequest$Type extends MessageType<RegisterHandlersRequest> 
                     break;
                 case /* string namespace */ 4:
                     message.namespace = reader.string();
+                    break;
+                case /* google.protobuf.Duration heartbeat_interval */ 5:
+                    message.heartbeatInterval = Duration.internalBinaryRead(reader, reader.uint32(), options, message.heartbeatInterval);
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2351,6 +2364,9 @@ class RegisterHandlersRequest$Type extends MessageType<RegisterHandlersRequest> 
         /* string namespace = 4; */
         if (message.namespace !== "")
             writer.tag(4, WireType.LengthDelimited).string(message.namespace);
+        /* google.protobuf.Duration heartbeat_interval = 5; */
+        if (message.heartbeatInterval)
+            Duration.internalBinaryWrite(message.heartbeatInterval, writer.tag(5, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

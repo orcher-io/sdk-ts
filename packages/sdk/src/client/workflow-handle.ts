@@ -11,7 +11,7 @@ import type { NativeClientHandle, Disposable, WorkflowExecutionDescription } fro
 import { WorkflowStatus } from '../core/types';
 import * as protocol from './protocol';
 import { DEFAULT_STREAM, StreamReader, type StreamReadOptions } from '../stream';
-import type { CancelOptions } from './types';
+import type { CancelOptions, WorkflowUpdateOptions } from './types';
 import { Duration, durationToMillis } from '../workflow/types';
 
 /**
@@ -559,7 +559,7 @@ export class WorkflowHandle<T = unknown> implements Disposable {
    * @typeParam TResult - Expected return type of the update
    * @param updateName - Name of the update handler to invoke
    * @param args - Optional arguments to pass to the update handler
-   * @param _options - Accepted for API compatibility; not used
+   * @param options - `updateId` names the update, so a retried call joins it
    * @returns The update result
    * @throws {ClientError} If the update name is invalid
    * @throws {OrcherError} If the update fails or is rejected
@@ -568,22 +568,36 @@ export class WorkflowHandle<T = unknown> implements Disposable {
    * ```typescript
    * const result = await handle.update<string>('approveOrder', { approved: true });
    * console.log('Update result:', result);
+   *
+   * // Under the caller's own request id, so a retry joins the same update:
+   * await handle.update('addItem', item, { updateId: request.id });
    * ```
    */
   async update<TResult = unknown>(
     updateName: string,
     args?: unknown,
-    _options?: { timeout?: Duration }
+    options: WorkflowUpdateOptions = {}
   ): Promise<TResult> {
     this.ensureNotDisposed();
 
     try {
       EventHelpers.validateEventName(updateName);
+      const updateId = options.updateId;
+      if (updateId !== undefined && (typeof updateId !== 'string' || updateId === '')) {
+        throw new ClientError(
+          'updateId must be a string that is not empty; leave it out to let the SDK choose one'
+        );
+      }
 
       const answer = protocol.expect(
         await protocol.call(this.client, {
           oneofKind: 'update',
-          update: { workflow: this.ref, updateName, args: protocol.encodeJson(args) },
+          update: {
+            workflow: this.ref,
+            updateName,
+            args: protocol.encodeJson(args),
+            updateId: updateId ?? '',
+          },
         }),
         'value'
       );

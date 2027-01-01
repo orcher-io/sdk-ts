@@ -283,6 +283,7 @@ export type {
   WorkflowStartOptions,
   WorkflowHandleOptions,
   CancelOptions,
+  WorkflowUpdateOptions,
   ExecutionRequest,
   ExecutionResult,
   NativeModule,

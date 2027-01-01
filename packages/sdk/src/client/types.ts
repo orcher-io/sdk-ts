@@ -160,6 +160,31 @@ export interface QueryOptions {
 }
 
 /**
+ * Options for sending an update with `WorkflowHandle.update`.
+ */
+export interface WorkflowUpdateOptions {
+  /**
+   * The id the update is known by, such as the id of the request that asked
+   * for it. Absent, the SDK chooses one for the call; every attempt of the
+   * call is sent under it either way.
+   *
+   * A call under the id of an update that is still waiting for its answer on
+   * the engine joins that update: the handler runs once, and both calls get
+   * its answer. Once the update is answered, or its caller has gone, asking
+   * again under the id can run the handler again. On engines before 0.8.0,
+   * only calls that reach the same engine join.
+   */
+  updateId?: string;
+
+  /**
+   * Not used: an update waits for its answer as long as the call is open.
+   *
+   * @deprecated Has no effect. It will be removed in the next major version.
+   */
+  timeout?: Duration;
+}
+
+/**
  * Options for cancelling a workflow.
  */
 export interface CancelOptions {

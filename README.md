@@ -209,6 +209,12 @@ Cancel it the same way, optionally limiting how long its cleanup may take before
 await handle.cancel({ cleanupTimeout: Duration.fromSeconds(30) });
 ```
 
+An update can carry an id of your choosing, such as the id of the request that asked for it. A second call under the same id joins the update while it still waits for its answer, so a retry does not run the handler twice. Once the update is answered, asking again under the id can run it again:
+
+```typescript
+const total = await handle.update<number>('addItem', item, { updateId: request.id });
+```
+
 </details>
 
 <details>
