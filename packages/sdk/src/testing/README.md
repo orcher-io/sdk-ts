@@ -123,6 +123,13 @@ await testEnv.advanceTime(Duration.fromMinutes(1));
 await testEnv.advanceTimeTo(new Date('2025-01-01T12:00:00Z'));
 ```
 
+### Testing a fresh restart
+
+`ctx.restartFresh(input, options?)` lets the function finish. A successful run then has
+`trace.status === 'restarted'`. Read `trace.restartFresh.input` and `trace.restartFresh.options`
+to check the request. Call `executeWorkflow` again with the recorded input to test the next run.
+The environment does not start it automatically. A second request in the same run throws.
+
 ### Execution Tracing
 
 Every execution is recorded as an `ExecutionTrace`, keyed by workflow ID:

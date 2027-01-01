@@ -5,7 +5,7 @@
  * @module @orcher/sdk/testing/types
  */
 
-import type { Duration } from '../workflow/types';
+import type { Duration, RestartFreshOptions } from '../workflow/types';
 
 /**
  * Options for creating a test workflow environment.
@@ -131,6 +131,9 @@ export interface ExecutionTrace {
    * Workflow result (if completed).
    */
   result?: any;
+
+  /** Next run requested by restartFresh. The test environment does not start it. */
+  restartFresh?: { input: unknown; options?: RestartFreshOptions };
 }
 
 /**
@@ -140,6 +143,7 @@ export type ExecutionStatus =
   | 'pending'
   | 'running'
   | 'completed'
+  | 'restarted'
   | 'failed'
   | 'cancelled'
   | 'timed_out';
