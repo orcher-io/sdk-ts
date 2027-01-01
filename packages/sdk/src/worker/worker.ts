@@ -97,7 +97,7 @@ import {
 } from '../core/generated/host';
 import { ActorOperation as ActorServiceOperation } from '../core/generated/actor_service';
 import { parseJson } from '../core/json-text';
-import { logText } from './log-text';
+import { logText } from '../core/log-text';
 
 /**
  * How long shutdown waits for the pull loops to end once the worker host has

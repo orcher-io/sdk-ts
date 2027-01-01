@@ -12,7 +12,7 @@ import { ExecutionError, ExecutionTimeoutError, describeTaskFailure } from './er
 import type { OrcherContainer } from '../di/container';
 import { globalRegistry as diGlobalRegistry } from '../di/registry';
 import { within, loggedFailures, type Interceptor } from './interceptors';
-import { logText } from './log-text';
+import { logText } from '../core/log-text';
 
 /** True if `v` is an array of byte values (integers 0-255), the form of a serialized payload. */
 function isByteArray(v: unknown): v is number[] {

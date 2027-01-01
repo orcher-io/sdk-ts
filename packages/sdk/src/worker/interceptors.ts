@@ -11,7 +11,7 @@ import { isWorkflowCancellation, isWorkflowSuspension } from '../errors';
 import type { TaskContext } from '../task/context';
 import type { WorkflowContext } from '../workflow/context';
 import type { Logger } from './types';
-import { logText } from './log-text';
+import { logText } from '../core/log-text';
 
 /** Goes on to the next interceptor, or the workflow itself. */
 export type WorkflowNext = (ctx: WorkflowContext, args: unknown[]) => Promise<unknown>;

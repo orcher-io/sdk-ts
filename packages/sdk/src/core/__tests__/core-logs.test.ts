@@ -51,6 +51,16 @@ describe('core log lines', () => {
     warn.mockRestore();
   });
 
+  it('writes line breaks in a line as escapes, so a line cannot start another', () => {
+    const l = logger();
+    const stop = forwardCoreLogs(l);
+    writeCoreLog(2, 't', 'a task attempt failed error=no\nERROR forged');
+    expect(l.warn).toHaveBeenCalledWith('a task attempt failed error=no\\nERROR forged', {
+      target: 't',
+    });
+    stop();
+  });
+
   it('writes each level to the logger method of the same name', () => {
     const l = logger();
     const stop = forwardCoreLogs(l);

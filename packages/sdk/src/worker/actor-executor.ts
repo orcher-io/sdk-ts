@@ -18,7 +18,7 @@ import { ActorNotFoundError, OperationNotFoundError } from '../di/errors';
 import type { OperationMode } from '../di/types';
 import { parseJson } from '../core/json-text';
 import { within, type Interceptor } from './interceptors';
-import { logText } from './log-text';
+import { logText } from '../core/log-text';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

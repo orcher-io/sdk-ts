@@ -13,6 +13,7 @@
  */
 
 import { getNativeModule } from './native';
+import { logText } from './log-text';
 
 /** Where a core line is written: the worker's `Logger`. */
 export interface CoreLogger {
@@ -50,8 +51,10 @@ function current(): CoreLogger {
 }
 
 /** Write one of the core's lines. */
-export function writeCoreLog(level: number, target: string, text: string): void {
+export function writeCoreLog(level: number, target: string, raw: string): void {
   const logger = current();
+  // A line can hold a program's error text or an id, written as it is.
+  const text = logText(raw);
   const fields = { target };
   if (level <= ERROR) {
     logger.error(text, fields);
