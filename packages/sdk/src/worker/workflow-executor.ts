@@ -4,6 +4,7 @@
  * @module @orcher/sdk/worker/workflow-executor
  */
 
+import { Duration } from '../workflow/types';
 import type { WorkflowDefinition } from './types';
 import { WorkflowContext, WorkflowCommandType } from '../workflow/context';
 import type { ExecutionRequest, ExecutionResult, Logger } from './types';
@@ -315,7 +316,7 @@ export class WorkflowExecutor {
         executionId: request.executionId,
         success: true,
         result: serializedResult,
-        duration,
+        duration: Duration.fromMilliseconds(duration),
         commands: stepCommands, // Step commands plus the terminal command
         reachedSteps,
         reached,
@@ -362,7 +363,7 @@ export class WorkflowExecutor {
         return {
           executionId: request.executionId,
           success: true,
-          duration,
+          duration: Duration.fromMilliseconds(duration),
           commands: stepCommands,
           reachedSteps,
           reached,
@@ -414,7 +415,7 @@ export class WorkflowExecutor {
           executionId: request.executionId,
           success: true,
           result: null,
-          duration,
+          duration: Duration.fromMilliseconds(duration),
           commands: stepCommands,
           reachedSteps,
           reached,
@@ -450,7 +451,7 @@ export class WorkflowExecutor {
         executionId: request.executionId,
         success: false,
         error: this.serializeError(error, request),
-        duration,
+        duration: Duration.fromMilliseconds(duration),
         commands: failedCommands,
         reachedSteps: failedReached.map((step) => step.id),
         reached: failedReached,
@@ -728,7 +729,9 @@ export class WorkflowExecutor {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const promise = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        reject(new ExecutionTimeoutError('workflow', workflowName, timeout));
+        reject(
+          new ExecutionTimeoutError('workflow', workflowName, Duration.fromMilliseconds(timeout))
+        );
       }, timeout);
     });
     return { promise, clear: () => clearTimeout(timer) };

@@ -15,7 +15,7 @@ import { Client } from '../client/client';
 import { tlsForUrl } from '../core/tls';
 import { apiKeyOr, namespaceOr, serverUrlOr } from '../environment';
 import { PayloadEncryption, checkedCompression } from '../core/payload-options';
-import { durationToMillis } from '../workflow/types';
+import { Duration, checkedDuration, durationToMillis } from '../workflow/types';
 import { toPayload } from '../core/bridge/payload';
 import { getNativeModule } from '../core/native';
 import { forwardCoreLogs } from '../core/core-logs';
@@ -81,7 +81,12 @@ import {
   RunActivationResult,
 } from '../core/generated/kernel';
 import { LiveRuns, resolveMaxLiveRuns, type HeldRun } from './live-runs';
-import { REPORT_EVERY_MS, checkedPressureLimits, reportPressure } from './pressure';
+import {
+  REPORT_EVERY_MS,
+  checkedPressureLimits,
+  hostPressureLimits,
+  reportPressure,
+} from './pressure';
 import {
   ActorOperation as HostActorOperation,
   ActorResult,
@@ -326,12 +331,24 @@ export class Worker {
       tasks,
       maxConcurrentWorkflows: options.maxConcurrentWorkflows ?? 100,
       maxConcurrentTasks: options.maxConcurrentTasks ?? 100,
-      workflowPollInterval: options.workflowPollInterval ?? 100,
-      taskPollInterval: options.taskPollInterval ?? 100,
+      workflowPollInterval: checkedDuration(
+        'workflowPollInterval',
+        options.workflowPollInterval ?? Duration.fromMilliseconds(100)
+      ),
+      taskPollInterval: checkedDuration(
+        'taskPollInterval',
+        options.taskPollInterval ?? Duration.fromMilliseconds(100)
+      ),
       workflowPollerCount: options.workflowPollerCount ?? 4,
       taskPollerCount: options.taskPollerCount ?? 4,
-      shutdownGraceTime: durationToMillis(options.shutdownGraceTime ?? 30000),
-      forceShutdownTimeout: options.forceShutdownTimeout ?? 60000,
+      shutdownGraceTime: checkedDuration(
+        'shutdownGraceTime',
+        options.shutdownGraceTime ?? Duration.fromSeconds(30)
+      ),
+      forceShutdownTimeout: checkedDuration(
+        'forceShutdownTimeout',
+        options.forceShutdownTimeout ?? Duration.fromSeconds(60)
+      ),
       identity: options.identity ?? this.generateWorkerId(),
       versionId: resolveVersionId(options.versionId),
       binaryChecksum: options.binaryChecksum,
@@ -602,7 +619,7 @@ export class Worker {
       this.host = host;
       // The event loop's own signal, when sdk-core is to stop claiming work
       // by it: the process's CPU and memory it samples itself.
-      if (this.options.pressureLimits?.maxLoopDelayMs !== undefined) {
+      if (this.options.pressureLimits?.maxLoopDelay !== undefined) {
         this.stopPressureReports = reportPressure(
           (pressure) => getNativeModule().hostReportPressure(host, pressure),
           REPORT_EVERY_MS,
@@ -952,7 +969,7 @@ export class Worker {
       actorPollers: o.actorPollerCount,
       shutdownGraceMs: durationToMillis(o.shutdownGraceTime),
       maxLiveRuns: this.liveRuns?.maxRuns ?? 0,
-      pressureLimits: o.pressureLimits,
+      pressureLimits: hostPressureLimits(o.pressureLimits),
       transport: o.transport,
       sdkName: 'typescript',
       sdkVersion: SDK_VERSION,
@@ -1732,15 +1749,15 @@ export class Worker {
   }
 
   /**
-   * Get worker uptime in milliseconds
+   * Get worker uptime
    */
-  private getUptime(): number {
+  private getUptime(): Duration {
     if (!this.startTime) {
-      return 0;
+      return Duration.fromMilliseconds(0);
     }
 
     const endTime = this.stopTime ?? new Date();
-    return endTime.getTime() - this.startTime.getTime();
+    return Duration.fromMilliseconds(endTime.getTime() - this.startTime.getTime());
   }
 
   /**
@@ -1775,7 +1792,7 @@ export class Worker {
   private calculateCpuPercentage(cpuUsage: NodeJS.CpuUsage): number {
     // Simple approximation
     const totalCpu = cpuUsage.user + cpuUsage.system;
-    const totalTime = this.getUptime() * 1000; // Convert to microseconds
+    const totalTime = this.getUptime().toMilliseconds() * 1000; // Convert to microseconds
     if (totalTime === 0) {
       return 0;
     }

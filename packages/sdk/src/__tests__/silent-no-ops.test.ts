@@ -46,6 +46,7 @@ import {
   refusal,
   sentCall,
 } from '../client/__tests__/support/client-call';
+import { Duration } from '../workflow/types';
 
 const makeHandle = () => new WorkflowHandle({} as never, 'wf-1', 'run-1');
 
@@ -178,7 +179,7 @@ describe('start options that cannot be honoured are rejected', () => {
     // Reaches the connection check, which is the next guard — proving the
     // option validation itself let it through.
     await expect(
-      client.startWorkflow({ ...base, workflowExecutionTimeout: 60_000 })
+      client.startWorkflow({ ...base, workflowExecutionTimeout: Duration.fromMinutes(1) })
     ).rejects.toThrow(/connect/i);
   });
 });
@@ -210,12 +211,12 @@ describe('workflow timeout options are typed as milliseconds', () => {
   it('accepts numbers for every timeout', () => {
     const options: WorkflowStartOptions = {
       workflowType: 'Order',
-      workflowExecutionTimeout: 3_600_000,
-      workflowRunTimeout: 600_000,
-      workflowTaskTimeout: 10_000,
+      workflowExecutionTimeout: Duration.fromHours(1),
+      workflowRunTimeout: Duration.fromMinutes(10),
+      workflowTaskTimeout: Duration.fromSeconds(10),
     };
 
-    expect(options.workflowExecutionTimeout).toBe(3_600_000);
+    expect(options.workflowExecutionTimeout).toEqual(Duration.fromMilliseconds(3_600_000));
   });
 
   it('both surfaces spell the timeouts the same way', () => {

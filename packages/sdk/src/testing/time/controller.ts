@@ -5,6 +5,7 @@
  */
 
 import type { MockTimer, TimeAdvanceOptions } from '../types';
+import { Duration, durationToMillis } from '../../workflow/types';
 
 /**
  * Test clock that only moves when the test moves it.
@@ -21,7 +22,7 @@ import type { MockTimer, TimeAdvanceOptions } from '../types';
  * controller.setTime(new Date('2025-01-01T00:00:00Z'));
  *
  * // Fast-forward time
- * await controller.advance(5000); // 5 seconds
+ * await controller.advance(Duration.fromSeconds(5));
  *
  * // Get current time
  * console.log(controller.now()); // 2025-01-01T00:00:05Z
@@ -81,13 +82,17 @@ export class TimeController {
    * @example
    * ```typescript
    * // Advance 5 seconds
-   * await controller.advance(5000);
+   * await controller.advance(Duration.fromSeconds(5));
    *
    * // Advance and run all timers
-   * await controller.advance(10000, { runAllTimers: true });
+   * await controller.advance(Duration.fromSeconds(10), { runAllTimers: true });
    * ```
    */
-  async advance(ms: number, options: TimeAdvanceOptions = {}): Promise<void> {
+  async advance(by: Duration, options: TimeAdvanceOptions = {}): Promise<void> {
+    await this.advanceMs(durationToMillis(by, 'by'), options);
+  }
+
+  private async advanceMs(ms: number, options: TimeAdvanceOptions): Promise<void> {
     const targetTime = new Date(this.currentTime.getTime() + ms);
 
     await this.advanceIncremental(targetTime);
@@ -116,7 +121,7 @@ export class TimeController {
     if (ms < 0) {
       throw new Error('Cannot advance to a time in the past');
     }
-    await this.advance(ms, options);
+    await this.advanceMs(ms, options);
   }
 
   /**
@@ -160,12 +165,13 @@ export class TimeController {
    *
    * @example
    * ```typescript
-   * const timerId = controller.createTimer(5000, () => {
+   * const timerId = controller.createTimer(Duration.fromSeconds(5), () => {
    *   console.log('Timer fired!');
    * });
    * ```
    */
-  createTimer(durationMs: number, callback: () => void | Promise<void>): string {
+  createTimer(after: Duration, callback: () => void | Promise<void>): string {
+    const durationMs = durationToMillis(after, 'after');
     const id = this.generateTimerId();
     const fireAt = new Date(this.currentTime.getTime() + durationMs);
 
@@ -190,7 +196,7 @@ export class TimeController {
    *
    * @example
    * ```typescript
-   * const timerId = controller.createTimer(5000, callback);
+   * const timerId = controller.createTimer(Duration.fromSeconds(5), callback);
    * controller.cancelTimer(timerId);
    * ```
    */
@@ -271,14 +277,14 @@ export class TimeController {
    *
    * @example
    * ```typescript
-   * const done = controller.sleep(5000);
-   * await controller.advance(5000);
+   * const done = controller.sleep(Duration.fromSeconds(5));
+   * await controller.advance(Duration.fromSeconds(5));
    * await done;
    * ```
    */
-  async sleep(ms: number): Promise<void> {
+  async sleep(duration: Duration): Promise<void> {
     return new Promise<void>((resolve) => {
-      this.createTimer(ms, resolve);
+      this.createTimer(duration, resolve);
     });
   }
 

@@ -4,7 +4,7 @@
  * @module @orcher/sdk
  */
 
-import type { DurationInput } from '../workflow/types';
+import type { Duration } from '../workflow/types';
 import type { RetryPolicy } from '../workflow/types';
 
 /**
@@ -38,25 +38,22 @@ export interface WorkflowStartOptions {
   args?: unknown[];
 
   /**
-   * Total time allowed for the whole workflow execution: a `Duration`, or
-   * a bare number of **milliseconds**.
+   * Total time allowed for the whole workflow execution.
    *
    * When omitted the workflow runs without an execution deadline: the server
    * only considers a workflow for timeout when this is set.
    */
-  workflowExecutionTimeout?: DurationInput;
+  workflowExecutionTimeout?: Duration;
 
   /**
-   * Time allowed for a single workflow run: a `Duration`, or a bare
-   * number of **milliseconds**.
+   * Time allowed for a single workflow run.
    */
-  workflowRunTimeout?: DurationInput;
+  workflowRunTimeout?: Duration;
 
   /**
-   * Time allowed to process a single workflow task: a `Duration`, or a
-   * bare number of **milliseconds**.
+   * Time allowed to process a single workflow task.
    */
-  workflowTaskTimeout?: DurationInput;
+  workflowTaskTimeout?: Duration;
 
   /**
    * What to do when `workflowId` is already in use in the namespace.
@@ -155,8 +152,8 @@ export enum WorkflowIdReusePolicy {
  * Options for querying a workflow.
  */
 export interface QueryOptions {
-  /** Query timeout in milliseconds. */
-  timeout?: number;
+  /** Query timeout. */
+  timeout?: Duration;
 
   /** Whether a cached result may be returned. */
   useCache?: boolean;
@@ -168,13 +165,13 @@ export interface QueryOptions {
 export interface CancelOptions {
   /**
    * How long the workflow may spend cleaning up after it observes the
-   * cancellation, after which the engine terminates it. A {@link Duration} or
-   * a number of milliseconds. Absent, there is no limit.
+   * cancellation, after which the engine terminates it. Absent, there is no
+   * limit.
    *
    * Engines from before cancellation cleanup ignore it and end the run as
    * cancelled at once.
    */
-  cleanupTimeout?: DurationInput;
+  cleanupTimeout?: Duration;
 }
 
 /**

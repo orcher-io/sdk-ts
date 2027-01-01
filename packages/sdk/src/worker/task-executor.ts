@@ -4,6 +4,7 @@
  * @module @orcher/sdk/worker/task-executor
  */
 
+import { Duration, optionalDurationFromMillis } from '../workflow/types';
 import type { TaskDefinition } from './types';
 import { TaskContext, CancellationToken } from '../task/context';
 import type { ExecutionRequest, ExecutionResult, Logger } from './types';
@@ -289,7 +290,7 @@ export class TaskExecutor {
         executionId: request.executionId,
         success: true,
         result: serializedResult,
-        duration,
+        duration: Duration.fromMilliseconds(duration),
       };
     } catch (error) {
       if (heartbeatTimer) {
@@ -326,7 +327,7 @@ export class TaskExecutor {
         executionId: request.executionId,
         success: false,
         error: this.serializeError(error, request),
-        duration,
+        duration: Duration.fromMilliseconds(duration),
       };
     }
   }
@@ -391,7 +392,9 @@ export class TaskExecutor {
         workflowId: request.metadata.workflowId || 'unknown',
         runId: request.metadata.runId || 'unknown',
         attempt: request.metadata.attempt,
-        heartbeatTimeout: (request.metadata as { heartbeatTimeoutMs?: number }).heartbeatTimeoutMs,
+        heartbeatTimeout: optionalDurationFromMillis(
+          (request.metadata as { heartbeatTimeoutMs?: number }).heartbeatTimeoutMs
+        ),
         rateLimit: request.metadata.rateLimit,
         rateLimitUse: request.metadata.rateLimitUse,
         usage: request.metadata.usage,
@@ -513,7 +516,7 @@ export class TaskExecutor {
     const timeoutPromise = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         cancellationToken.cancel();
-        reject(new ExecutionTimeoutError('task', taskDef.name, timeout));
+        reject(new ExecutionTimeoutError('task', taskDef.name, Duration.fromMilliseconds(timeout)));
       }, timeout);
     });
     try {

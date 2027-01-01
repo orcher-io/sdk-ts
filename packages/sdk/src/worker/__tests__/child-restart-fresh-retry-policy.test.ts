@@ -11,6 +11,7 @@ import { Worker } from '../worker';
 import type { WorkflowContext } from '../../workflow/context';
 import type { RetryPolicy } from '../../workflow/types';
 import type { Command, RetryPolicy as KernelRetryPolicy } from '../../core/generated/kernel';
+import { Duration } from '../../workflow/types';
 
 // A worker connects to nothing until run(), which none of these call.
 jest.mock('../../core/native', () => ({
@@ -93,8 +94,8 @@ describe('a child workflow and a restart-fresh retry policy', () => {
   it('reach the kernel commands as a workflow start sends them', async () => {
     const policy: Partial<RetryPolicy> = {
       maxAttempts: 2,
-      initialInterval: 1_500,
-      maxInterval: 9_000,
+      initialInterval: Duration.fromMilliseconds(1500),
+      maxInterval: Duration.fromSeconds(9),
       backoffCoefficient: 1.5,
       nonRetryableErrorTypes: ['Declined'],
     };
@@ -119,7 +120,7 @@ describe('a child workflow and a restart-fresh retry policy', () => {
   });
 
   it.each([
-    ['an omitted count as the documented default', { initialInterval: 2_000 }, 3],
+    ['an omitted count as the documented default', { initialInterval: Duration.fromSeconds(2) }, 3],
     ['an explicit 0 as unlimited', { maxAttempts: 0 }, 0],
   ])('sends %s', async (_, policy, count) => {
     const sent = await issued(startAndRestart(policy, policy));

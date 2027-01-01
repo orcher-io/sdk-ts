@@ -12,6 +12,7 @@
 
 import { OrcherError, ClientError } from '../core/errors';
 import type { ErrorCode as TransportErrorCode } from '../core/types';
+import { Duration, durationToMillis } from '../workflow/types';
 
 /**
  * Error codes for the execution layer (workflows, tasks, workers).
@@ -354,11 +355,12 @@ export class WorkflowError extends OrchestrationError {
   }
 
   /** The workflow exceeded its execution timeout. */
-  static timeout(duration: number): WorkflowError {
+  static timeout(duration: Duration): WorkflowError {
+    const ms = durationToMillis(duration);
     return new WorkflowError(
-      `Workflow execution timed out after ${duration}ms`,
+      `Workflow execution timed out after ${ms}ms`,
       ErrorCode.WORKFLOW_TIMEOUT,
-      { duration }
+      { durationMs: ms }
     );
   }
 
@@ -642,9 +644,10 @@ export class TaskError extends OrchestrationError {
   }
 
   /** The task exceeded its timeout. */
-  static timeout(duration: number): TaskError {
-    return new TaskError(`Task execution timed out after ${duration}ms`, ErrorCode.TASK_TIMEOUT, {
-      duration,
+  static timeout(duration: Duration): TaskError {
+    const ms = durationToMillis(duration);
+    return new TaskError(`Task execution timed out after ${ms}ms`, ErrorCode.TASK_TIMEOUT, {
+      durationMs: ms,
     });
   }
 
@@ -654,12 +657,11 @@ export class TaskError extends OrchestrationError {
   }
 
   /** No heartbeat arrived within the heartbeat timeout. */
-  static heartbeatTimeout(duration: number): TaskError {
-    return new TaskError(
-      `No heartbeat received within ${duration}ms`,
-      ErrorCode.TASK_HEARTBEAT_TIMEOUT,
-      { duration }
-    );
+  static heartbeatTimeout(duration: Duration): TaskError {
+    const ms = durationToMillis(duration);
+    return new TaskError(`No heartbeat received within ${ms}ms`, ErrorCode.TASK_HEARTBEAT_TIMEOUT, {
+      durationMs: ms,
+    });
   }
 
   /** The task failed on every allowed attempt. */
@@ -707,18 +709,19 @@ export class TaskError extends OrchestrationError {
  * const response = await fetch(url, request);
  * if (response.status === 429) {
  *   const seconds = Number(response.headers.get('retry-after') ?? 1);
- *   throw new RateLimitedError(seconds * 1000, await response.text());
+ *   throw new RateLimitedError(Duration.fromSeconds(seconds), await response.text());
  * }
  * ```
  */
 export class RateLimitedError extends TaskError {
-  /** How long the provider asked to wait, in milliseconds. */
-  readonly retryAfterMs: number;
+  /** How long the provider asked to wait; never negative. */
+  readonly retryAfter: Duration;
 
-  constructor(retryAfterMs: number, message = 'Rate limited by the provider') {
-    super(message, ErrorCode.TASK_EXECUTION_FAILED, { retryAfterMs });
+  constructor(retryAfter: Duration, message = 'Rate limited by the provider') {
+    const ms = Math.max(0, durationToMillis(retryAfter, 'retryAfter'));
+    super(message, ErrorCode.TASK_EXECUTION_FAILED, { retryAfterMs: ms });
     this.name = 'RateLimited';
-    this.retryAfterMs = Math.max(0, retryAfterMs);
+    this.retryAfter = Duration.fromMilliseconds(ms);
     Object.setPrototypeOf(this, RateLimitedError.prototype);
   }
 }

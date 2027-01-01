@@ -6,7 +6,7 @@
  * @module workflow/child-call
  */
 
-import { durationToMillis, type DurationInput } from './types';
+import { Duration, durationToMillis } from './types';
 import type { ParentClosePolicy, RetryPolicy } from './types';
 
 /** What a child call's options change: its command, or its id. @internal */
@@ -90,7 +90,7 @@ export class ChildWorkflowCall<O> implements Promise<O> {
   }
 
   /** Limit how long the child may run, retries included. */
-  executionTimeout(timeout: DurationInput): this {
+  executionTimeout(timeout: Duration): this {
     const millis = durationToMillis(timeout);
     if (!(millis > 0)) {
       throw new RangeError('executionTimeout must be positive');

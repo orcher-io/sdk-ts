@@ -4,7 +4,7 @@
  * @module @orcher/sdk/testing/mocks/client
  */
 
-import type { WorkflowFunction } from '../../workflow/types';
+import type { Duration, WorkflowFunction } from '../../workflow/types';
 import { MockWorkflowHandle } from './handle';
 
 /**
@@ -27,9 +27,9 @@ export interface StartWorkflowOptions<T = any> {
   input?: T;
 
   /**
-   * Workflow timeout in milliseconds.
+   * Workflow timeout.
    */
-  timeout?: number;
+  timeout?: Duration;
 
   /**
    * Additional metadata.

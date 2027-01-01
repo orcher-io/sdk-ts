@@ -22,6 +22,7 @@ import type { TaskContext } from '../../task/context';
 import { ActorContext } from '../../actor/context';
 import { WorkflowHandle } from '../../client/workflow-handle';
 import { StreamReader, StreamWriter } from '../../stream';
+import { Duration } from '../../workflow/types';
 
 // A worker connects to nothing until run(), which none of these call.
 jest.mock('../../core/native', () => ({
@@ -204,7 +205,9 @@ describe('a client reading streams', () => {
         });
       }),
     });
-    const reader = new WorkflowHandle({} as any, 'chat-1').stream('tokens', { waitMs: 3_600_000 });
+    const reader = new WorkflowHandle({} as any, 'chat-1').stream('tokens', {
+      wait: Duration.fromHours(1),
+    });
     const got: unknown[] = [];
     for await (const chunk of reader) {
       got.push([chunk.runId, chunk.offset, chunk.value]);

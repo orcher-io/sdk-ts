@@ -11,6 +11,7 @@
  */
 
 import { TaskContext, TaskExecution, CancellationToken, HeartbeatMessage } from '../task/context';
+import { Duration } from '../workflow/types';
 
 describe('TaskContext', () => {
   let ctx: TaskContext;
@@ -24,7 +25,7 @@ describe('TaskContext', () => {
       taskId: 'test-task-789',
       attempt: 1,
       taskType: 'TestTask',
-      heartbeatTimeout: 30000, // 30 seconds
+      heartbeatTimeout: Duration.fromSeconds(30),
     };
 
     cancellationToken = new CancellationToken();
@@ -238,7 +239,7 @@ describe('TaskContext', () => {
     });
 
     it('should return heartbeat timeout', () => {
-      expect(ctx.heartbeatTimeout()).toBe(30000);
+      expect(ctx.heartbeatTimeout()).toEqual(Duration.fromSeconds(30));
     });
 
     it('should return undefined for missing heartbeat timeout', () => {

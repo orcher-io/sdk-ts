@@ -7,6 +7,7 @@
 
 import { Worker } from '../worker';
 import { WorkerOptions } from '../types';
+import { Duration } from '../../workflow/types';
 
 // A worker connects to nothing until run(), which none of these call.
 jest.mock('../../core/native', () => ({
@@ -281,7 +282,7 @@ describe('Concurrent Pollers Configuration', () => {
       });
 
       const options = (service as any).options as WorkerOptions;
-      expect(options.workflowPollInterval).toBe(100);
+      expect(options.workflowPollInterval).toEqual(Duration.fromMilliseconds(100));
     });
 
     it('should default taskPollInterval to 100ms', () => {
@@ -296,7 +297,7 @@ describe('Concurrent Pollers Configuration', () => {
       });
 
       const options = (service as any).options as WorkerOptions;
-      expect(options.taskPollInterval).toBe(100);
+      expect(options.taskPollInterval).toEqual(Duration.fromMilliseconds(100));
     });
 
     it('should allow configuring poll intervals', () => {
@@ -307,14 +308,14 @@ describe('Concurrent Pollers Configuration', () => {
         taskQueue: 'test-queue',
         workflows: [],
         tasks: [],
-        workflowPollInterval: 50,
-        taskPollInterval: 200,
+        workflowPollInterval: Duration.fromMilliseconds(50),
+        taskPollInterval: Duration.fromMilliseconds(200),
         logger,
       });
 
       const options = (service as any).options as WorkerOptions;
-      expect(options.workflowPollInterval).toBe(50);
-      expect(options.taskPollInterval).toBe(200);
+      expect(options.workflowPollInterval).toEqual(Duration.fromMilliseconds(50));
+      expect(options.taskPollInterval).toEqual(Duration.fromMilliseconds(200));
     });
   });
 });
@@ -332,10 +333,10 @@ describe('WorkerOptions Type Definitions', () => {
       taskPollerCount: 4,
       maxConcurrentWorkflows: 100,
       maxConcurrentTasks: 100,
-      workflowPollInterval: 100,
-      taskPollInterval: 100,
-      shutdownGraceTime: 30000,
-      forceShutdownTimeout: 60000,
+      workflowPollInterval: Duration.fromMilliseconds(100),
+      taskPollInterval: Duration.fromMilliseconds(100),
+      shutdownGraceTime: Duration.fromSeconds(30),
+      forceShutdownTimeout: Duration.fromMilliseconds(60000),
       identity: 'test-worker',
       versionId: 'v1.0.0',
       binaryChecksum: 'abc123',

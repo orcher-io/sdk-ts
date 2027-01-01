@@ -119,7 +119,7 @@ const testEnv = await TestWorkflowEnvironment.create({
   initialTime: new Date('2025-01-01T00:00:00Z'),
 });
 
-await testEnv.advanceTime(60000); // 1 minute
+await testEnv.advanceTime(Duration.fromMinutes(1));
 await testEnv.advanceTimeTo(new Date('2025-01-01T12:00:00Z'));
 ```
 
@@ -152,7 +152,7 @@ const testEnv = await TestWorkflowEnvironment.create();
 const testEnv = await TestWorkflowEnvironment.create({
   initialTime: new Date('2025-01-01T00:00:00Z'),
   namespace: 'test-namespace',
-  timeout: 5000,
+  timeout: Duration.fromSeconds(5),
 });
 ```
 
@@ -269,8 +269,8 @@ testEnv.mockTask('recoverable').throwsOnceThen(new Error('Temporary error'), { s
 testEnv.mockTask('oneShot').returnsOnceThen({ success: true }, new Error('Already used'));
 
 // Settle after a delay on the test clock; advance time to release them
-testEnv.mockTask('slow').resolvesAfter({ result: 'done' }, 5000);
-testEnv.mockTask('slowFailure').rejectsAfter(new Error('Timeout'), 5000);
+testEnv.mockTask('slow').resolvesAfter({ result: 'done' }, Duration.fromSeconds(5));
+testEnv.mockTask('slowFailure').rejectsAfter(new Error('Timeout'), Duration.fromSeconds(5));
 ```
 
 #### Call Verification
@@ -294,7 +294,7 @@ mock.reset(); // forget recorded calls; the mock's behavior is kept
 ### Time Control
 
 ```typescript
-await testEnv.advanceTime(60000); // advance by 1 minute
+await testEnv.advanceTime(Duration.fromMinutes(1)); // advance by 1 minute
 await testEnv.advanceTimeTo(new Date('2025-01-01T12:00:00Z')); // advance to a time
 const now = testEnv.getCurrentTime();
 testEnv.setCurrentTime(new Date('2025-01-01T00:00:00Z')); // set without firing timers
@@ -574,7 +574,7 @@ it('should cancel when approval does not arrive in time', async () => {
   // The workflow polls checkStatus every second until a 5-minute deadline
   const promise = testEnv.startWorkflow(approvalWorkflow, { orderId: 'order-123' });
 
-  await testEnv.advanceTime(300001);
+  await testEnv.advanceTime(Duration.fromMilliseconds(300001));
 
   const result = await promise;
   expect(result.timedOut).toBe(true);

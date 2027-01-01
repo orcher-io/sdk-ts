@@ -5,7 +5,7 @@
  */
 
 import type { Interceptor } from './interceptors';
-import type { DurationInput } from '../workflow/types';
+import type { Duration } from '../workflow/types';
 import type { ReachedStep } from '../workflow/context';
 import type { PressureLimits } from '../core/types';
 
@@ -114,17 +114,15 @@ export interface WorkerOptions {
    * Has no effect: the worker host long-polls the engine.
    *
    * @deprecated
-   * @default 100
    */
-  workflowPollInterval?: number;
+  workflowPollInterval?: Duration;
 
   /**
    * Has no effect: the worker host long-polls the engine.
    *
    * @deprecated
-   * @default 100
    */
-  taskPollInterval?: number;
+  taskPollInterval?: Duration;
 
   /**
    * Graceful shutdown timeout.
@@ -132,21 +130,21 @@ export interface WorkerOptions {
    * How long a stopping worker gives its running work to finish. Workflow
    * activations still unanswered after it are handed back to the engine for
    * another worker; tasks and actor operations still running are left to their
-   * timeouts. Accepts the `Duration` helper or a bare number of milliseconds.
+   * timeouts.
    *
-   * @default 30000 (30 seconds)
+   * @default Duration.fromSeconds(30)
    */
-  shutdownGraceTime?: DurationInput;
+  shutdownGraceTime?: Duration;
 
   /**
-   * Force shutdown timeout in milliseconds.
+   * Force shutdown timeout.
    *
    * Not used yet: the worker stores this value but shutdown is bounded only by
    * `shutdownGraceTime`.
    *
-   * @default 60000 (60 seconds)
+   * @default Duration.fromSeconds(60)
    */
-  forceShutdownTimeout?: number;
+  forceShutdownTimeout?: Duration;
 
   /**
    * Unique identifier for this worker.
@@ -276,7 +274,7 @@ export interface WorkerOptions {
    *
    * @deprecated Set `heartbeatTimeout` on the task instead.
    */
-  heartbeatInterval?: number;
+  heartbeatInterval?: Duration;
 
   /**
    * Maximum concurrent actor operation executions.
@@ -427,9 +425,9 @@ export interface WorkerStats {
   errors: number;
 
   /**
-   * Worker uptime in milliseconds
+   * Worker uptime
    */
-  uptime: number;
+  uptime: Duration;
 
   /**
    * Current worker state
@@ -472,7 +470,7 @@ export interface ShutdownOptions {
    *
    * @deprecated Set `shutdownGraceTime` on the worker instead.
    */
-  timeout?: number;
+  timeout?: Duration;
 
   /**
    * Has no effect beyond the state the worker reports while it stops: running
@@ -544,9 +542,9 @@ export interface WorkerHealth {
   lastHeartbeat: Date;
 
   /**
-   * Worker uptime in milliseconds
+   * Worker uptime
    */
-  uptime: number;
+  uptime: Duration;
 
   /**
    * Memory usage in bytes
@@ -865,9 +863,9 @@ export interface ExecutionResult {
   error?: ExecutionError;
 
   /**
-   * Execution duration in milliseconds
+   * Execution duration
    */
-  duration: number;
+  duration: Duration;
 
   /**
    * Commands generated during workflow execution.

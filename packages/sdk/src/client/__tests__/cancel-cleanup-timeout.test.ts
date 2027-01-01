@@ -52,16 +52,19 @@ describe('WorkflowHandle.cancel', () => {
     expect(sentCleanupMs()).toBe(90_000);
   });
 
-  it('passes a bare number as milliseconds', async () => {
-    await (await handle()).cancel({ cleanupTimeout: 1500 });
-
-    expect(sentCleanupMs()).toBe(1500);
+  it('refuses a bare number, naming Duration', async () => {
+    await expect(
+      (await handle()).cancel({ cleanupTimeout: 1500 as unknown as Duration })
+    ).rejects.toThrow(/cleanupTimeout takes a Duration/);
+    expect(mockCall).not.toHaveBeenCalled();
   });
 
   it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])(
     'rejects a cleanup limit of %p without calling the engine',
     async (cleanupTimeout) => {
-      await expect((await handle()).cancel({ cleanupTimeout })).rejects.toThrow(ClientError);
+      await expect(
+        (await handle()).cancel({ cleanupTimeout: Duration.fromMilliseconds(cleanupTimeout) })
+      ).rejects.toThrow(ClientError);
       expect(mockCall).not.toHaveBeenCalled();
     }
   );

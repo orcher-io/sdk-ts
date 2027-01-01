@@ -7,7 +7,7 @@
  * @module @orcher/sdk/core/types
  */
 
-import type { RetryPolicy } from '../workflow/types';
+import type { Duration, RetryPolicy } from '../workflow/types';
 import type {
   EncryptionOptions,
   HostEncryptionConfig,
@@ -35,14 +35,21 @@ export interface NativeHostHandle {
  */
 export type NativeServiceHandle = NativeHostHandle;
 
+/** {@link PressureLimits} as the worker host takes them, in milliseconds. */
+export interface HostPressureLimits {
+  maxLoopDelayMs?: number;
+  maxMemoryBytes?: number;
+  maxCpu?: number;
+}
+
 /**
  * The limits over which a worker stops claiming new work. Work in hand goes
  * on, and claiming resumes once every signal is back under 80% of its
  * limit. A limit left out is never reached.
  */
 export interface PressureLimits {
-  /** How late the event loop may run, in milliseconds. The worker measures it every second. */
-  maxLoopDelayMs?: number;
+  /** How late the event loop may run. The worker measures it every second. */
+  maxLoopDelay?: Duration;
   /** How much memory the process may hold, in bytes. */
   maxMemoryBytes?: number;
   /** How much of the machine's CPU the process may use, from 0 to 1. */
@@ -78,7 +85,7 @@ export interface HostConfig {
   /** How many runs' code the worker holds between activations; 0, none. */
   maxLiveRuns?: number;
   /** The limits over which the worker claims no new work. */
-  pressureLimits?: PressureLimits;
+  pressureLimits?: HostPressureLimits;
   /** How the worker takes work; `poll` when absent. */
   transport?: Transport;
   sdkName?: string;
@@ -128,6 +135,9 @@ export interface TlsConfig {
   rejectUnauthorized?: boolean;
 }
 
+/** {@link ClientConfig} as the native client takes it: the timeout in milliseconds. */
+export type NativeClientConfig = Omit<ClientConfig, 'timeout'> & { timeout?: number };
+
 /**
  * Client configuration
  */
@@ -163,13 +173,13 @@ export interface ClientConfig {
   noApiKey?: boolean;
 
   /**
-   * The longest any one call to the engine may take, in milliseconds
-   * (default: 180000). A call that runs out of it fails with a
+   * The longest any one call to the engine may take (default: three
+   * minutes). A call that runs out of it fails with a
    * `TimeoutError`. Waiting for a workflow's result is made of calls the
    * engine holds for up to 20 seconds each, so those may take that long
    * whatever this says.
    */
-  timeout?: number;
+  timeout?: Duration;
 
   /**
    * Encrypt every payload with AES-256-GCM before it leaves this process, and
@@ -491,13 +501,13 @@ export interface ParentExecutionInfo {
  */
 export interface WorkflowExecutionConfig {
   taskQueue: string;
-  executionTimeoutSeconds?: number;
-  runTimeoutSeconds?: number;
-  defaultTaskTimeoutSeconds?: number;
+  executionTimeout?: Duration;
+  runTimeout?: Duration;
+  taskTimeout?: Duration;
   retryPolicy?: {
-    initialIntervalSeconds: number;
+    initialInterval: Duration;
     backoffCoefficient: number;
-    maxIntervalSeconds: number;
+    maxInterval: Duration;
     maxAttempts: number;
     nonRetryableErrorTypes: string[];
   };
@@ -574,8 +584,8 @@ export interface WorkflowExecutionInfo {
   startTime?: { secs_since_epoch: number; nanos_since_epoch: number };
   /** Close time (if finished) */
   closeTime?: { secs_since_epoch: number; nanos_since_epoch: number };
-  /** Execution duration in seconds (if finished) */
-  executionDurationSeconds?: number;
+  /** Execution duration (if finished) */
+  executionDuration?: Duration;
   /** Number of journal entries */
   journalLength: number;
   /** Parent workflow info (if child workflow) */
@@ -676,7 +686,7 @@ export interface NativeModule {
   /**
    * Connect to the Orcher server
    */
-  clientConnect(config: ClientConfig): NativeClientHandle;
+  clientConnect(config: NativeClientConfig): NativeClientHandle;
 
   /**
    * Make one client protocol call: an encoded `orcher.client.v1.ClientCall`,

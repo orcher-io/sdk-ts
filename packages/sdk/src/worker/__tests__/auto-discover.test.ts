@@ -13,6 +13,7 @@ import type { AutoDiscoverOptions } from '../auto-discover';
 import { WorkerBuilder } from '../worker-builder';
 import { globalRegistry as diGlobalRegistry } from '../../di/registry';
 import type { Logger } from '../types';
+import { Duration } from '../../workflow/types';
 
 // Mock the native module: the Worker constructor creates a native service handle
 // and starts polling. Poll functions never settle, so each loop parks on its
@@ -390,22 +391,22 @@ describe('WorkerBuilder', () => {
     });
 
     it('should set workflow poll interval', () => {
-      const builder = WorkerBuilder.create().workflowPollInterval(50);
+      const builder = WorkerBuilder.create().workflowPollInterval(Duration.fromMilliseconds(50));
       expect(builder).toBeInstanceOf(WorkerBuilder);
     });
 
     it('should set task poll interval', () => {
-      const builder = WorkerBuilder.create().taskPollInterval(50);
+      const builder = WorkerBuilder.create().taskPollInterval(Duration.fromMilliseconds(50));
       expect(builder).toBeInstanceOf(WorkerBuilder);
     });
 
     it('should set shutdown grace time', () => {
-      const builder = WorkerBuilder.create().shutdownGraceTime(60000);
+      const builder = WorkerBuilder.create().shutdownGraceTime(Duration.fromMinutes(1));
       expect(builder).toBeInstanceOf(WorkerBuilder);
     });
 
     it('should set force shutdown timeout', () => {
-      const builder = WorkerBuilder.create().forceShutdownTimeout(120000);
+      const builder = WorkerBuilder.create().forceShutdownTimeout(Duration.fromMinutes(2));
       expect(builder).toBeInstanceOf(WorkerBuilder);
     });
 

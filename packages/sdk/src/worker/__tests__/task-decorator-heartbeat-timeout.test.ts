@@ -10,6 +10,7 @@ import { Task } from '../../di/decorators/task';
 import { Worker } from '../worker';
 import type { Logger } from '../types';
 import { FakeEngine, runner } from './support/fake-engine';
+import { Duration } from '../../workflow/types';
 
 // A worker connects to nothing until run(), which none of these call.
 jest.mock('../../core/native', () => ({
@@ -19,7 +20,7 @@ jest.mock('../../core/native', () => ({
 
 @Tasks()
 class ImportTasks {
-  @Task({ heartbeatTimeout: 2_500 })
+  @Task({ heartbeatTimeout: Duration.fromMilliseconds(2500) })
   async importRows(_ctx: unknown, _file: string) {
     return 0;
   }
@@ -34,7 +35,7 @@ const tasks = createTaskRefs(ImportTasks);
 
 describe('Task decorator heartbeatTimeout', () => {
   it('carries the heartbeat timeout on the task reference', () => {
-    expect(tasks.importRows.heartbeatTimeout).toBe(2_500);
+    expect(tasks.importRows.heartbeatTimeout).toEqual(Duration.fromMilliseconds(2_500));
     expect(tasks.unsupervised.heartbeatTimeout).toBeUndefined();
   });
 
@@ -69,7 +70,7 @@ describe('WorkerOptions.heartbeatInterval', () => {
       workflows: [],
       tasks: [],
       logger,
-      heartbeatInterval: 5_000,
+      heartbeatInterval: Duration.fromMilliseconds(5_000),
     });
 
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('heartbeatInterval'));

@@ -131,7 +131,7 @@ describe('TaskExecutor', () => {
       expect(result.success).toBe(true);
       expect(result.result).toEqual({ result: 42 });
       expect(result.executionId).toBe('task-123');
-      expect(result.duration).toBeGreaterThanOrEqual(0);
+      expect(result.duration.toMilliseconds()).toBeGreaterThanOrEqual(0);
     });
 
     it('should handle task function errors', async () => {

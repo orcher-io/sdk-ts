@@ -50,14 +50,14 @@
  *
  *   it('should wait for a slow task', async () => {
  *     // The delay runs on the test clock, so only advanceTime releases it.
- *     testEnv.mockTask('chargeCard').resolvesAfter({ chargeId: 'ch_789' }, 10000);
+ *     testEnv.mockTask('chargeCard').resolvesAfter({ chargeId: 'ch_789' }, Duration.fromSeconds(10));
  *
  *     const promise = testEnv.startWorkflow(orderWorkflow, {
  *       orderId: 'order-789',
  *       amount: 29.99
  *     });
  *
- *     await testEnv.advanceTime(10000);
+ *     await testEnv.advanceTime(Duration.fromSeconds(10));
  *
  *     const result = await promise;
  *     expect(result.status).toBe('completed');
@@ -115,7 +115,7 @@
  *     workflowId: 'counter-1'
  *   });
  *
- *   await testEnv.advanceTime(1000);
+ *   await testEnv.advanceTime(Duration.fromSeconds(1));
  *
  *   const trace = testEnv.getExecutionTrace('counter-1');
  *   const counter = testEnv.getWorkflowState('counter-1', 'counter');

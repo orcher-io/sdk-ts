@@ -28,11 +28,11 @@ describe('the test clock in a workflow', () => {
       undefined,
       { workflowId }
     );
-    await env.advanceTime(4999);
+    await env.advanceTime(Duration.fromMilliseconds(4999));
     const trace = env.getExecutionTrace(workflowId)!;
     const fireAt = new Date(start.getTime() + 5000);
-    expect(trace.timers).toMatchObject([{ id: 'retry', duration: 5000, fireAt, fired: false }]);
-    await env.advanceTime(1);
+    expect(trace.timers).toMatchObject([{ id: 'retry', duration: Duration.fromSeconds(5), fireAt, fired: false }]);
+    await env.advanceTime(Duration.fromMilliseconds(1));
     await expect(run).resolves.toEqual(fireAt);
     expect(trace.timers[0]?.fired).toBe(true);
   });
@@ -55,14 +55,14 @@ describe('the test clock in a workflow', () => {
       },
       undefined
     );
-    await env.advanceTime(3600000);
+    await env.advanceTime(Duration.fromHours(1));
     await expect(run).resolves.toEqual({ result: null, time: new Date(start.getTime() + 3600000) });
   });
 
   it('rejects a non-positive timeout', async () => {
     await expect(
       env.executeWorkflow(
-        (ctx: WorkflowContext) => ctx.waitForEventWithTimeout('approved', 0),
+        (ctx: WorkflowContext) => ctx.waitForEventWithTimeout('approved', Duration.fromMilliseconds(0)),
         undefined
       )
     ).rejects.toThrow('greater than 0');
@@ -71,7 +71,7 @@ describe('the test clock in a workflow', () => {
 
 describe('event delivery with a deadline', () => {
   const event = 'approved';
-  const wait = (ctx: WorkflowContext) => ctx.waitForEventWithTimeout<string>(event, 1000);
+  const wait = (ctx: WorkflowContext) => ctx.waitForEventWithTimeout<string>(event, Duration.fromMilliseconds(1000));
 
   function setup() {
     const clock = new TimeController(start);
@@ -83,7 +83,7 @@ describe('event delivery with a deadline', () => {
   it('cancels the timer when an event arrives first', async () => {
     const { clock, executor, send } = setup();
     const run = executor.execute(wait, undefined, { workflowId });
-    await clock.advance(999);
+    await clock.advance(Duration.fromMilliseconds(999));
     send('yes');
     await expect(run).resolves.toBe('yes');
     expect(clock.getPendingTimerCount()).toBe(0);
@@ -104,7 +104,7 @@ describe('event delivery with a deadline', () => {
       undefined,
       { workflowId }
     );
-    await clock.advance(1000);
+    await clock.advance(Duration.fromSeconds(1));
     send('first');
     send('last');
     await expect(run).resolves.toEqual(['first', null, 'last']);
@@ -117,9 +117,9 @@ describe('event delivery with a deadline', () => {
       undefined,
       { workflowId }
     );
-    await clock.advance(1000);
+    await clock.advance(Duration.fromSeconds(1));
     send('next');
-    await clock.advance(1000);
+    await clock.advance(Duration.fromSeconds(1));
     await expect(run).resolves.toEqual([null, 'next']);
   });
 });

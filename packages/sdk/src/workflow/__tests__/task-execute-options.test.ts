@@ -20,7 +20,7 @@ const msToDuration = (ms: number) => ({
 describe('task execute options', () => {
   it('accepts the Duration helper and a bare number alike', () => {
     expect(durationToMillis(Duration.fromSeconds(35))).toBe(35_000);
-    expect(durationToMillis(35_000)).toBe(35_000);
+    expect(durationToMillis(Duration.fromMilliseconds(35_000))).toBe(35_000);
   });
 
   it('converts whole seconds to the shape sdk-core deserializes', () => {

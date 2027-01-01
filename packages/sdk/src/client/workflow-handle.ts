@@ -12,7 +12,7 @@ import { WorkflowStatus } from '../core/types';
 import * as protocol from './protocol';
 import { DEFAULT_STREAM, StreamReader, type StreamReadOptions } from '../stream';
 import type { CancelOptions } from './types';
-import { durationToMillis, type DurationInput } from '../workflow/types';
+import { Duration, durationToMillis } from '../workflow/types';
 
 /**
  * Validation and serialization for event, query, and update names and payloads.
@@ -196,8 +196,7 @@ export class WorkflowHandle<T = unknown> implements Disposable {
    * The timeout only bounds how long this call waits; the workflow keeps
    * running.
    *
-   * @param timeout - How long to wait: a `Duration`, or a number of
-   *   milliseconds; must be positive
+   * @param timeout - How long to wait, a `Duration`; must be positive
    * @returns Promise that resolves with the workflow result
    * @throws {TimeoutError} If the workflow does not complete within the timeout
    * @throws {ClientError} If `timeout` is not positive
@@ -215,7 +214,7 @@ export class WorkflowHandle<T = unknown> implements Disposable {
    * }
    * ```
    */
-  async resultWithTimeout(timeout: DurationInput): Promise<T> {
+  async resultWithTimeout(timeout: Duration): Promise<T> {
     this.ensureNotDisposed();
 
     const timeoutMs = durationToMillis(timeout);
@@ -346,11 +345,11 @@ export class WorkflowHandle<T = unknown> implements Disposable {
     this.ensureNotDisposed();
 
     const cleanupTimeout =
-      options.cleanupTimeout === undefined ? undefined : durationToMillis(options.cleanupTimeout);
+      options.cleanupTimeout === undefined
+        ? undefined
+        : durationToMillis(options.cleanupTimeout, 'cleanupTimeout');
     if (cleanupTimeout !== undefined && !(Number.isFinite(cleanupTimeout) && cleanupTimeout >= 0)) {
-      throw new ClientError(
-        `cleanupTimeout must be a non-negative number of milliseconds, got ${cleanupTimeout}`
-      );
+      throw new ClientError(`cleanupTimeout must not be negative, got ${cleanupTimeout} ms`);
     }
 
     try {
@@ -524,7 +523,7 @@ export class WorkflowHandle<T = unknown> implements Disposable {
   async query<TResult = unknown>(
     queryName: string,
     args?: unknown,
-    _options?: { timeout?: number }
+    _options?: { timeout?: Duration }
   ): Promise<TResult> {
     this.ensureNotDisposed();
 
@@ -574,7 +573,7 @@ export class WorkflowHandle<T = unknown> implements Disposable {
   async update<TResult = unknown>(
     updateName: string,
     args?: unknown,
-    _options?: { timeout?: number }
+    _options?: { timeout?: Duration }
   ): Promise<TResult> {
     this.ensureNotDisposed();
 

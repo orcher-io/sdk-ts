@@ -92,7 +92,9 @@ describe('a child workflow call', () => {
 
   it('refuses an execution timeout that is not positive', () => {
     const ctx = fresh();
-    expect(() => ctx.startChildWorkflow('ship', {}).executionTimeout(0)).toThrow(RangeError);
+    expect(() =>
+      ctx.startChildWorkflow('ship', {}).executionTimeout(Duration.fromMilliseconds(0))
+    ).toThrow(RangeError);
   });
 
   it('still takes the options as a third argument', async () => {

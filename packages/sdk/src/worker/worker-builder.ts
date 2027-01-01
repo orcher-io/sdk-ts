@@ -6,7 +6,7 @@
  * @module @orcher/sdk/worker/worker-builder
  */
 
-import type { DurationInput } from '../workflow/types';
+import { checkedDuration, type Duration } from '../workflow/types';
 import type { Transport } from '../core/types';
 import { Worker } from './worker';
 import type { PressureLimits, WorkerOptions } from './types';
@@ -122,8 +122,8 @@ export class WorkerBuilder {
    *
    * @deprecated Remove the call; it never had an effect.
    */
-  workflowPollInterval(interval: number): this {
-    this.options.workflowPollInterval = interval;
+  workflowPollInterval(interval: Duration): this {
+    this.options.workflowPollInterval = checkedDuration('workflowPollInterval', interval);
     return this;
   }
 
@@ -133,8 +133,8 @@ export class WorkerBuilder {
    *
    * @deprecated Remove the call; it never had an effect.
    */
-  taskPollInterval(interval: number): this {
-    this.options.taskPollInterval = interval;
+  taskPollInterval(interval: Duration): this {
+    this.options.taskPollInterval = checkedDuration('taskPollInterval', interval);
     return this;
   }
 
@@ -202,22 +202,22 @@ export class WorkerBuilder {
   /**
    * Set how long shutdown waits for in-flight work before forcing it
    *
-   * @param timeout - Grace time, as a `Duration` or a number of milliseconds
+   * @param timeout - Grace time, a `Duration`
    * @returns Builder instance for chaining
    */
-  shutdownGraceTime(timeout: DurationInput): this {
-    this.options.shutdownGraceTime = timeout;
+  shutdownGraceTime(timeout: Duration): this {
+    this.options.shutdownGraceTime = checkedDuration('shutdownGraceTime', timeout);
     return this;
   }
 
   /**
    * Set the maximum time before the worker is terminated forcefully
    *
-   * @param timeout - Timeout in milliseconds
+   * @param timeout - Timeout, a `Duration`
    * @returns Builder instance for chaining
    */
-  forceShutdownTimeout(timeout: number): this {
-    this.options.forceShutdownTimeout = timeout;
+  forceShutdownTimeout(timeout: Duration): this {
+    this.options.forceShutdownTimeout = checkedDuration('forceShutdownTimeout', timeout);
     return this;
   }
 

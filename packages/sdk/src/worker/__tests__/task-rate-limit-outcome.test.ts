@@ -10,6 +10,7 @@ import { HeartbeatAnswer, TaskAssignment, TaskOutcome } from '../../core/generat
 import { RateLimitedError } from '../../errors';
 import type { Logger } from '../types';
 import type { TaskContext } from '../../task/context';
+import { Duration } from '../../workflow/types';
 
 // A worker connects to nothing until run(), which none of these call.
 jest.mock('../../core/native', () => ({
@@ -80,7 +81,7 @@ describe('a task under a rate limit', () => {
   it("reports a provider's refusal with its wait", async () => {
     const outcome = await outcomeOf(
       async () => {
-        throw new RateLimitedError(20_000, '429 Too Many Requests');
+        throw new RateLimitedError(Duration.fromMilliseconds(20_000), '429 Too Many Requests');
       },
       'refused',
       { key: 'openai', cost: '1200' }

@@ -16,6 +16,7 @@ import { Tasks } from '../decorators/tasks';
 import { GlobalRegistry } from '../registry';
 import { DecoratorError } from '../errors';
 import type { TaskReference } from '../types';
+import { Duration } from '../../workflow/types';
 
 describe('@Task() Decorator', () => {
   let registry: GlobalRegistry;
@@ -206,12 +207,12 @@ describe('@Task() Decorator', () => {
     it('should store timeout option', () => {
       @Tasks()
       class TestTasks {
-        @Task({ timeout: 5000 })
+        @Task({ timeout: Duration.fromSeconds(5) })
         async testMethod() {}
       }
 
       const metadata = getTaskMetadata(TestTasks.prototype, 'testMethod');
-      expect(metadata?.timeout).toBe(5000);
+      expect(metadata?.timeout).toEqual(Duration.fromMilliseconds(5000));
     });
 
     it('should store retry policy', () => {
@@ -220,7 +221,7 @@ describe('@Task() Decorator', () => {
         @Task({
           retryPolicy: {
             maxAttempts: 3,
-            initialInterval: 1000,
+            initialInterval: Duration.fromSeconds(1),
             backoffCoefficient: 2,
           },
         })
@@ -230,7 +231,7 @@ describe('@Task() Decorator', () => {
       const metadata = getTaskMetadata(TestTasks.prototype, 'testMethod');
       expect(metadata?.retryPolicy).toBeDefined();
       expect(metadata?.retryPolicy?.maxAttempts).toBe(3);
-      expect(metadata?.retryPolicy?.initialInterval).toBe(1000);
+      expect(metadata?.retryPolicy?.initialInterval).toEqual(Duration.fromMilliseconds(1000));
       expect(metadata?.retryPolicy?.backoffCoefficient).toBe(2);
     });
 
@@ -239,7 +240,7 @@ describe('@Task() Decorator', () => {
       class TestTasks {
         @Task({
           name: 'custom-task',
-          timeout: 30000,
+          timeout: Duration.fromSeconds(30),
           retryPolicy: {
             maxAttempts: 5,
           },
@@ -249,7 +250,7 @@ describe('@Task() Decorator', () => {
 
       const metadata = getTaskMetadata(TestTasks.prototype, 'testMethod');
       expect(metadata?.name).toBe('custom-task');
-      expect(metadata?.timeout).toBe(30000);
+      expect(metadata?.timeout).toEqual(Duration.fromMilliseconds(30000));
       expect(metadata?.retryPolicy?.maxAttempts).toBe(5);
     });
 
@@ -383,14 +384,14 @@ describe('@Task() Decorator', () => {
       it('should return metadata for decorated method', () => {
         @Tasks()
         class TestTasks {
-          @Task({ name: 'test', timeout: 5000 })
+          @Task({ name: 'test', timeout: Duration.fromSeconds(5) })
           async testMethod() {}
         }
 
         const metadata = getTaskMetadata(TestTasks.prototype, 'testMethod');
         expect(metadata).toBeDefined();
         expect(metadata?.name).toBe('test');
-        expect(metadata?.timeout).toBe(5000);
+        expect(metadata?.timeout).toEqual(Duration.fromMilliseconds(5000));
       });
 
       it('should return undefined for undecorated method', () => {
@@ -481,12 +482,12 @@ describe('@Task() Decorator', () => {
     it('should support typical payment tasks', () => {
       @Tasks()
       class PaymentTasks {
-        @Task({ name: 'charge-card', timeout: 30000 })
+        @Task({ name: 'charge-card', timeout: Duration.fromSeconds(30) })
         async chargeCard(amount: number, token: string) {
           return { success: true, chargeId: 'ch_123' };
         }
 
-        @Task({ name: 'refund', timeout: 15000 })
+        @Task({ name: 'refund', timeout: Duration.fromSeconds(15) })
         async refund(chargeId: string) {
           return { success: true, refundId: 're_123' };
         }
@@ -505,12 +506,12 @@ describe('@Task() Decorator', () => {
       class NetworkTasks {
         @Task({
           name: 'fetch-data',
-          timeout: 10000,
+          timeout: Duration.fromSeconds(10),
           retryPolicy: {
             maxAttempts: 3,
-            initialInterval: 1000,
+            initialInterval: Duration.fromSeconds(1),
             backoffCoefficient: 2,
-            maxInterval: 10000,
+            maxInterval: Duration.fromSeconds(10),
           },
         })
         async fetchData(url: string) {
@@ -562,7 +563,7 @@ describe('@Task() Decorator', () => {
     it('should register task with correct metadata', () => {
       @Tasks()
       class TestTasks {
-        @Task({ name: 'my-task', timeout: 5000 })
+        @Task({ name: 'my-task', timeout: Duration.fromSeconds(5) })
         async testMethod() {}
       }
 
@@ -571,7 +572,7 @@ describe('@Task() Decorator', () => {
       expect(metadata?.name).toBe('my-task');
       expect(metadata?.handlerClass).toBe(TestTasks);
       expect(metadata?.methodName).toBe('testMethod');
-      expect(metadata?.timeout).toBe(5000);
+      expect(metadata?.timeout).toEqual(Duration.fromMilliseconds(5000));
     });
 
     it('should be detectable with hasTask', () => {

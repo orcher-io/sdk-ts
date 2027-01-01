@@ -6,6 +6,7 @@
 
 import type { MockTaskRegistry } from './task-registry';
 import type { TimeController } from '../time/controller';
+import { checkedDuration, type Duration } from '../../workflow/types';
 import type {
   FixedMockStrategy,
   SequenceMockStrategy,
@@ -67,11 +68,11 @@ export class MockTaskBuilder<TInput = any, TOutput = any> {
    * finish, and afterwards the clock shows the time the call took. Without a
    * time controller the delay is real time.
    */
-  private delay(ms: number): Promise<void> {
+  private delay(duration: Duration): Promise<void> {
     if (this.timeController) {
-      return this.timeController.sleep(ms);
+      return this.timeController.sleep(duration);
     }
-    return new Promise((resolve) => setTimeout(resolve, ms));
+    return new Promise((resolve) => setTimeout(resolve, duration.toMilliseconds()));
   }
 
   /**
@@ -229,21 +230,22 @@ export class MockTaskBuilder<TInput = any, TOutput = any> {
    * test advances time past it.
    *
    * @param value - Value to return
-   * @param delayMs - Delay in milliseconds
+   * @param delay - How long to wait first, a `Duration`
    *
    * @example
    * ```typescript
    * testEnv.mockTask('slowAPI')
-   *   .resolvesAfter({ data: 'result' }, 5000);
+   *   .resolvesAfter({ data: 'result' }, Duration.fromSeconds(5));
    *
    * const promise = testEnv.startWorkflow(workflow, input);
-   * await testEnv.advanceTime(5000);
+   * await testEnv.advanceTime(Duration.fromSeconds(5));
    * const result = await promise;
    * ```
    */
-  resolvesAfter(value: TOutput, delayMs: number): void {
+  resolvesAfter(value: TOutput, delay: Duration): void {
+    checkedDuration('delay', delay);
     this.withFn(async () => {
-      await this.delay(delayMs);
+      await this.delay(delay);
       return value;
     });
   }
@@ -254,18 +256,19 @@ export class MockTaskBuilder<TInput = any, TOutput = any> {
    * The delay runs on the test clock in a test environment, as for `resolvesAfter()`.
    *
    * @param error - Error to throw
-   * @param delayMs - Delay in milliseconds
+   * @param delay - How long to wait first, a `Duration`
    *
    * @example
    * ```typescript
    * testEnv.mockTask('slowFailure')
-   *   .rejectsAfter(new Error('Timeout'), 5000);
+   *   .rejectsAfter(new Error('Timeout'), Duration.fromSeconds(5));
    * ```
    */
-  rejectsAfter(error: Error | string, delayMs: number): void {
+  rejectsAfter(error: Error | string, delay: Duration): void {
+    checkedDuration('delay', delay);
     const err = typeof error === 'string' ? new Error(error) : error;
     this.withFn(async () => {
-      await this.delay(delayMs);
+      await this.delay(delay);
       throw err;
     });
   }

@@ -35,6 +35,7 @@ import { WorkflowStatus } from '../core/types';
 import type { Namespace as NamespaceMessage } from '../core/generated/client';
 import type { Namespace } from './types';
 import { parseJson } from '../core/json-text';
+import { Duration as SdkDuration } from '../workflow/types';
 
 /** A call, without the envelope fields every call may leave out. */
 export type Call = ClientCall['call'];
@@ -154,8 +155,9 @@ function time(t: Timestamp | undefined): SystemTime | undefined {
   return t ? { secs_since_epoch: Number(t.seconds), nanos_since_epoch: t.nanos } : undefined;
 }
 
-function seconds(d: Duration | undefined): number | undefined {
-  return d ? Number(d.seconds) : undefined;
+/** A wire duration as the SDK's own {@link SdkDuration}. */
+function sdkDuration(d: Duration | undefined): SdkDuration | undefined {
+  return d ? SdkDuration.fromMilliseconds(Number(d.seconds) * 1000 + d.nanos / 1e6) : undefined;
 }
 
 function parent(summary: WorkflowSummary): ParentExecutionInfo | undefined {
@@ -183,7 +185,7 @@ export function executionInfo(summary: WorkflowSummary): WorkflowExecutionInfo {
     status: statusName(summary.status),
     startTime: time(summary.startTime),
     closeTime: time(summary.closeTime),
-    executionDurationSeconds: seconds(summary.executionDuration),
+    executionDuration: sdkDuration(summary.executionDuration),
     journalLength: Number(summary.journalLength),
     parentExecution: parent(summary),
     searchAttributes: { ...summary.labels },
@@ -231,14 +233,17 @@ export function description(d: WorkflowDescription): WorkflowExecutionDescriptio
     executionConfig: config
       ? {
           taskQueue: config.taskQueue,
-          executionTimeoutSeconds: seconds(config.executionTimeout),
-          runTimeoutSeconds: seconds(config.runTimeout),
-          defaultTaskTimeoutSeconds: seconds(config.taskTimeout),
+          executionTimeout: sdkDuration(config.executionTimeout),
+          runTimeout: sdkDuration(config.runTimeout),
+          taskTimeout: sdkDuration(config.taskTimeout),
           retryPolicy: config.retryPolicy
             ? {
-                initialIntervalSeconds: seconds(config.retryPolicy.initialInterval) ?? 0,
+                initialInterval:
+                  sdkDuration(config.retryPolicy.initialInterval) ??
+                  SdkDuration.fromMilliseconds(0),
                 backoffCoefficient: config.retryPolicy.backoffCoefficient,
-                maxIntervalSeconds: seconds(config.retryPolicy.maxInterval) ?? 0,
+                maxInterval:
+                  sdkDuration(config.retryPolicy.maxInterval) ?? SdkDuration.fromMilliseconds(0),
                 maxAttempts: config.retryPolicy.maxAttempts,
                 nonRetryableErrorTypes: [...config.retryPolicy.nonRetryableErrors],
               }

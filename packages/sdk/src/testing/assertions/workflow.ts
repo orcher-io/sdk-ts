@@ -8,6 +8,7 @@
  */
 
 import type { ExecutionTrace } from '../trace';
+import { durationToMillis, type Duration } from '../../workflow/types';
 import type { ExecutionStatus } from '../types';
 import type { MockWorkflowHandle } from '../mocks/handle';
 
@@ -391,22 +392,24 @@ export function assertWorkflowEventCount(
  * @example
  * ```typescript
  * const trace = testEnv.getExecutionTrace('wf-123');
- * assertWorkflowDuration(trace, 100, 500); // Between 100ms and 500ms
+ * assertWorkflowDuration(trace, Duration.fromMilliseconds(100), Duration.fromMilliseconds(500));
  * ```
  */
 export function assertWorkflowDuration(
   trace: ExecutionTrace | undefined,
-  minMs: number,
-  maxMs: number,
+  min: Duration,
+  max: Duration,
   message?: string
 ): asserts trace is ExecutionTrace {
+  const minMs = durationToMillis(min, 'min');
+  const maxMs = durationToMillis(max, 'max');
   if (!trace) {
     throw new AssertionError(
       message ?? 'Expected workflow trace to exist, but it was undefined'
     );
   }
 
-  const duration = trace.duration;
+  const duration = trace.duration?.toMilliseconds();
 
   if (duration === undefined) {
     throw new AssertionError(

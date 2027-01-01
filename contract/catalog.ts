@@ -264,7 +264,7 @@ export const parentRetriesChild = workflow<unknown, unknown>({
     const out = await ctx.executeChildWorkflow<{ attempt: number }>(
       'fails_first_run',
       {},
-      { retryPolicy: { maxAttempts: 2, initialInterval: 1_000 } }
+      { retryPolicy: { maxAttempts: 2, initialInterval: Duration.fromSeconds(1) } }
     );
     return { child_succeeded: true, child_attempt: out.attempt };
   },
@@ -298,7 +298,9 @@ export const nonRetryableFirstRun = workflow<unknown, unknown>({
 export const parentNonRetryableChild = workflow<unknown, unknown>({
   name: 'parent_non_retryable_child',
   run: async (ctx: WorkflowContext): Promise<unknown> => {
-    const options = () => ({ retryPolicy: { maxAttempts: 2, initialInterval: 1_000 } });
+    const options = () => ({
+      retryPolicy: { maxAttempts: 2, initialInterval: Duration.fromSeconds(1) },
+    });
     let nonRetryableChildFailed = false;
     try {
       await ctx.executeChildWorkflow('non_retryable_first_run', {}, options());
@@ -400,7 +402,7 @@ export const timeoutsEchoTask = task<Record<string, never>, unknown>({
   name: 'timeouts_echo_task',
   execute: async (ctx: TaskContext): Promise<unknown> => {
     const hb = ctx.heartbeatTimeout();
-    return { heartbeat_secs: hb === undefined ? null : Math.round(hb / 1000) };
+    return { heartbeat_secs: hb === undefined ? null : Math.round(hb.toSeconds()) };
   },
 });
 
@@ -610,7 +612,7 @@ export const sleepPastHeartbeatTimeout = task<{ sleep_secs: number }, unknown>({
     return {
       runs: run,
       heartbeat_timeout_given: hb !== undefined,
-      outlived_heartbeat_timeout: hb !== undefined && input.sleep_secs * 1000 > hb,
+      outlived_heartbeat_timeout: hb !== undefined && input.sleep_secs * 1000 > hb.toMilliseconds(),
     };
   },
 });
@@ -643,7 +645,7 @@ export const reportProgress = task<HeartbeatInput, unknown>({
     return {
       runs: run,
       beats_sent: beatsSent,
-      heartbeat_timeout_secs: hb === undefined ? null : Math.round(hb / 1000),
+      heartbeat_timeout_secs: hb === undefined ? null : Math.round(hb.toSeconds()),
     };
   },
 });

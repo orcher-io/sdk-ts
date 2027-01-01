@@ -7,7 +7,7 @@
  * @module @orcher/sdk/testing/environment
  */
 
-import type { WorkflowFunction } from '../workflow/types';
+import { Duration, type WorkflowFunction } from '../workflow/types';
 import type { WorkflowReference } from '../di/types';
 import { ExecutionTrace } from './trace';
 import { TestExecutor } from './executor';
@@ -99,10 +99,10 @@ function runFunctionOf<TInput, TResult>(
  *   const testEnv = await TestWorkflowEnvironment.create();
  *
  *   // Resolves after 10 seconds of test time, not real time.
- *   testEnv.mockTask('slowTask').resolvesAfter({ done: true }, 10000);
+ *   testEnv.mockTask('slowTask').resolvesAfter({ done: true }, Duration.fromSeconds(10));
  *
  *   const promise = testEnv.executeWorkflow(workflow, input);
- *   await testEnv.advanceTime(10000);
+ *   await testEnv.advanceTime(Duration.fromSeconds(10));
  *
  *   await expect(promise).resolves.toBeDefined();
  * });
@@ -153,7 +153,7 @@ export class TestWorkflowEnvironment {
       captureSnapshots: options.captureSnapshots ?? false,
       enableTracing: options.enableTracing ?? true,
       initialTime: options.initialTime ?? new Date(),
-      timeout: options.timeout ?? 30000,
+      timeout: options.timeout ?? Duration.fromSeconds(30),
       strictMode: options.strictMode ?? false,
     };
 
@@ -182,7 +182,7 @@ export class TestWorkflowEnvironment {
    * const result = await testEnv.executeWorkflow(
    *   orderWorkflow,
    *   { orderId: '123', amount: 99.99 },
-   *   { workflowId: 'test-wf-1', timeout: 5000 }
+   *   { workflowId: 'test-wf-1', timeout: Duration.fromSeconds(5) }
    * );
    * ```
    */
@@ -227,7 +227,7 @@ export class TestWorkflowEnvironment {
    * ```typescript
    * const promise = testEnv.startWorkflow(longWorkflow, input);
    *
-   * await testEnv.advanceTime(5000);
+   * await testEnv.advanceTime(Duration.fromSeconds(5));
    * const result = await promise;
    * ```
    */
@@ -348,15 +348,15 @@ export class TestWorkflowEnvironment {
    * timer wakes runs before the next one fires. A workflow that sleeps in a loop
    * therefore sees every wake-up inside the advanced window.
    *
-   * @param ms - Milliseconds to advance
+   * @param by - How far to advance, a `Duration`
    *
    * @example
    * ```typescript
-   * await testEnv.advanceTime(5000); // 5 seconds
+   * await testEnv.advanceTime(Duration.fromSeconds(5));
    * ```
    */
-  async advanceTime(ms: number): Promise<void> {
-    await this.timeController.advance(ms);
+  async advanceTime(by: Duration): Promise<void> {
+    await this.timeController.advance(by);
   }
 
   /**

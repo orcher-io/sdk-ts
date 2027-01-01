@@ -37,7 +37,7 @@ const workflow = async (ctx: WorkflowContext) => {
     ctx.executeTask(taskRef('right'), 2),
   ]);
   results.push(a, b);
-  results.push(await ctx.waitForEventWithTimeout('approve', 5_000));
+  results.push(await ctx.waitForEventWithTimeout('approve', Duration.fromMilliseconds(5_000)));
   return results;
 };
 

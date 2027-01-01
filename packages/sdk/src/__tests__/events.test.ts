@@ -15,6 +15,7 @@ import {
   EventHelpers,
   EventData,
 } from '../workflow/events';
+import { Duration } from '../workflow/types';
 
 describe('EventBuffer', () => {
   let buffer: EventBuffer;
@@ -274,17 +275,17 @@ describe('EventManager', () => {
     it('should return buffered event immediately', async () => {
       manager.bufferEvent('test-event', { data: 'value' });
 
-      const event = await manager.waitForEventWithTimeout('test-event', 1000);
+      const event = await manager.waitForEventWithTimeout('test-event', Duration.fromMilliseconds(1000));
       expect(event).toEqual({ data: 'value' });
     });
 
     it('should return null on timeout', async () => {
-      const event = await manager.waitForEventWithTimeout('test-event', 100);
+      const event = await manager.waitForEventWithTimeout('test-event', Duration.fromMilliseconds(100));
       expect(event).toBeNull();
     });
 
     it('should return event if received before timeout', async () => {
-      const eventPromise = manager.waitForEventWithTimeout('test-event', 200);
+      const eventPromise = manager.waitForEventWithTimeout('test-event', Duration.fromMilliseconds(200));
 
       // Send event before timeout
       setTimeout(() => {
@@ -296,7 +297,7 @@ describe('EventManager', () => {
     });
 
     it('should timeout if event not received in time', async () => {
-      const eventPromise = manager.waitForEventWithTimeout('test-event', 50);
+      const eventPromise = manager.waitForEventWithTimeout('test-event', Duration.fromMilliseconds(50));
 
       // Send event after timeout
       setTimeout(() => {
@@ -577,7 +578,7 @@ describe('Event Infrastructure Integration', () => {
   it('should handle timeout with fallback', async () => {
     const manager = new EventManager();
 
-    const event = await manager.waitForEventWithTimeout('approve', 100);
+    const event = await manager.waitForEventWithTimeout('approve', Duration.fromMilliseconds(100));
 
     if (event === null) {
       // Timeout - use default

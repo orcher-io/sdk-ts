@@ -16,6 +16,7 @@ import {
 import { GlobalRegistry } from '../registry';
 import { DecoratorError } from '../errors';
 import type { OperationReference } from '../types';
+import { Duration } from '../../workflow/types';
 
 describe('@Operation() Decorator', () => {
   let registry: GlobalRegistry;
@@ -113,25 +114,25 @@ describe('@Operation() Decorator', () => {
     it('should accept timeout option', () => {
       @Actor()
       class MyActor {
-        @Operation({ timeout: 5000 })
+        @Operation({ timeout: Duration.fromSeconds(5) })
         async process() {}
       }
 
       const meta = getOperationMetadata(MyActor.prototype, 'process');
-      expect(meta?.timeout).toBe(5000);
+      expect(meta?.timeout).toEqual(Duration.fromMilliseconds(5000));
     });
 
     it('should accept all options together', () => {
       @Actor()
       class MyActor {
-        @Operation({ name: 'custom-op', mode: 'shared', timeout: 10000 })
+        @Operation({ name: 'custom-op', mode: 'shared', timeout: Duration.fromSeconds(10) })
         async myMethod() {}
       }
 
       const meta = getOperationMetadata(MyActor.prototype, 'myMethod');
       expect(meta?.name).toBe('custom-op');
       expect(meta?.mode).toBe('shared');
-      expect(meta?.timeout).toBe(10000);
+      expect(meta?.timeout).toEqual(Duration.fromMilliseconds(10000));
     });
   });
 
@@ -270,7 +271,7 @@ describe('@Operation() Decorator', () => {
       it('should return metadata for operations', () => {
         @Actor()
         class MyActor {
-          @Operation({ mode: 'shared', timeout: 3000 })
+          @Operation({ mode: 'shared', timeout: Duration.fromSeconds(3) })
           async read() {}
         }
 
@@ -278,7 +279,7 @@ describe('@Operation() Decorator', () => {
         expect(meta).toBeDefined();
         expect(meta?.name).toBe('read');
         expect(meta?.mode).toBe('shared');
-        expect(meta?.timeout).toBe(3000);
+        expect(meta?.timeout).toEqual(Duration.fromMilliseconds(3000));
       });
 
       it('should return undefined for non-operations', () => {

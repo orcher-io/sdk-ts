@@ -17,6 +17,7 @@ import {
   runner,
   taskRef,
 } from './support/fake-engine';
+import { Duration } from '../../workflow/types';
 
 // A worker connects to nothing until run(), which none of these call.
 jest.mock('../../core/native', () => ({
@@ -33,7 +34,10 @@ const statusWatch =
   async (ctx: WorkflowContext) => {
     let quiet = 0;
     for (let round = 1; ; round++) {
-      const ev = await ctx.waitForEventWithTimeout<{ state: string }>('status', deadlineMs);
+      const ev = await ctx.waitForEventWithTimeout<{ state: string }>(
+        'status',
+        Duration.fromMilliseconds(deadlineMs)
+      );
       const applied = await ctx.executeTask<unknown, string>(taskRef('applyStatus'), { round, ev });
       if (ev?.state === 'paid') return `paid at round ${round} (${applied})`;
       quiet = ev ? 0 : quiet + 1;

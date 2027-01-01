@@ -14,6 +14,7 @@ import 'reflect-metadata';
 import { GlobalRegistry } from '../registry';
 import type { WorkflowOptions, WorkflowMetadata, Type } from '../types';
 import { DecoratorError } from '../errors';
+import { checkDurations } from '../../workflow/types';
 
 /**
  * Marks a class as a workflow and registers it with the global registry.
@@ -55,7 +56,7 @@ import { DecoratorError } from '../errors';
  * @Workflow({
  *   name: 'order-workflow',
  *   version: '2.0',
- *   timeout: 300000, // 5 minutes
+ *   timeout: Duration.fromMinutes(5),
  *   description: 'Process order with payment and shipping'
  * })
  * export class OrderWorkflow {
@@ -109,6 +110,8 @@ import { DecoratorError } from '../errors';
  * ```
  */
 export function Workflow(options: WorkflowOptions): ClassDecorator {
+  checkDurations({ timeout: options?.timeout });
+
   return function <T extends Function>(target: T): T {
     if (typeof target !== 'function') {
       throw DecoratorError.cannotApplyToNonClass(
@@ -208,7 +211,7 @@ export function isWorkflow(target: any): boolean {
  *
  * @example
  * ```typescript
- * @Workflow({ name: 'payment-workflow', version: '2.0', timeout: 60000 })
+ * @Workflow({ name: 'payment-workflow', version: '2.0', timeout: Duration.fromMinutes(1) })
  * class PaymentWorkflow {
  *   async run() {}
  * }

@@ -5,6 +5,8 @@
  * @module @orcher/sdk/testing/types
  */
 
+import type { Duration } from '../workflow/types';
+
 /**
  * Options for creating a test workflow environment.
  */
@@ -44,10 +46,10 @@ export interface TestEnvOptions {
   initialTime?: Date;
 
   /**
-   * Maximum workflow execution timeout in milliseconds.
-   * @default 30000
+   * Maximum workflow execution timeout.
+   * @default Duration.fromSeconds(30)
    */
-  timeout?: number;
+  timeout?: Duration;
 
   /**
    * Enable strict mode (fail on warnings).
@@ -282,9 +284,9 @@ export interface TimerExecution {
   id: string;
 
   /**
-   * Duration in milliseconds.
+   * Duration.
    */
-  duration: number;
+  duration: Duration;
 
   /**
    * Timer creation time.
@@ -405,9 +407,9 @@ export interface TaskCall {
   timestamp: Date;
 
   /**
-   * Call duration in milliseconds.
+   * Call duration.
    */
-  duration?: number;
+  duration?: Duration;
 }
 
 /**
@@ -455,9 +457,9 @@ export interface TestWorkflowOptions {
   taskQueue?: string;
 
   /**
-   * Workflow timeout in milliseconds.
+   * Workflow timeout.
    */
-  timeout?: number;
+  timeout?: Duration;
 
   /**
    * Initial workflow state.
@@ -611,7 +613,7 @@ export interface MockWorkflowHandle<R = any> {
   /**
    * Wait for workflow to reach specific status.
    */
-  waitForStatus(status: ExecutionStatus, timeout?: number): Promise<void>;
+  waitForStatus(status: ExecutionStatus, timeout?: Duration): Promise<void>;
 }
 
 /**

@@ -12,6 +12,7 @@
 
 import { WorkflowContext, WorkflowExecution } from '../workflow/context';
 import { QueryError } from '../workflow/query';
+import { Duration } from '../workflow/types';
 
 describe('WorkflowContext Query Methods', () => {
   let ctx: WorkflowContext;
@@ -93,7 +94,9 @@ describe('WorkflowContext Query Methods', () => {
 
     it('should register handler with options', () => {
       expect(() => {
-        ctx.registerQueryHandler('cachedQuery', () => 'value', { cacheTtl: 60000 });
+        ctx.registerQueryHandler('cachedQuery', () => 'value', {
+          cacheTtl: Duration.fromMinutes(1),
+        });
       }).not.toThrow();
 
       expect(ctx.hasQueryHandler('cachedQuery')).toBe(true);
@@ -178,11 +181,11 @@ describe('WorkflowContext Query Methods', () => {
       });
 
       // First execution
-      const result1 = ctx.executeQuery('cachedQuery', { cacheTtl: 1000 });
+      const result1 = ctx.executeQuery('cachedQuery', { cacheTtl: Duration.fromSeconds(1) });
       expect(result1).toBe('call-1');
 
       // Second execution - should use cached value
-      const result2 = ctx.executeQuery('cachedQuery', { cacheTtl: 1000 });
+      const result2 = ctx.executeQuery('cachedQuery', { cacheTtl: Duration.fromSeconds(1) });
       expect(result2).toBe('call-1');
       expect(callCount).toBe(1); // Handler called only once
     });

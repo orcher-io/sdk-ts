@@ -4,6 +4,7 @@
  * @module @orcher/sdk/testing/mocks/task-registry
  */
 
+import { Duration } from '../../workflow/types';
 import type {
   TaskMock,
   TaskCall,
@@ -124,7 +125,7 @@ export class MockTaskRegistry {
       const output = await this.executeMockStrategy<TInput, TOutput>(mock.strategy, input);
 
       call.output = output;
-      call.duration = Date.now() - startTime;
+      call.duration = Duration.fromMilliseconds(Date.now() - startTime);
 
       this.recordCall(taskName, call);
       mock.callCount++;
@@ -133,7 +134,7 @@ export class MockTaskRegistry {
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
       call.error = err;
-      call.duration = Date.now() - startTime;
+      call.duration = Duration.fromMilliseconds(Date.now() - startTime);
 
       this.recordCall(taskName, call);
       mock.callCount++;

@@ -19,6 +19,8 @@
  * ```
  */
 
+import { checkedDuration, type Duration } from '../../workflow/types';
+
 /**
  * Generic fluent builder for test objects with defaults and overrides.
  *
@@ -303,7 +305,7 @@ export class TaskInputBuilder<T extends Record<string, any>> extends TestDataBui
  * const options = new WorkflowOptionsBuilder()
  *   .withWorkflowId('wf-123')
  *   .withTaskQueue('orders')
- *   .withTimeout(5000)
+ *   .withTimeout(Duration.fromSeconds(5))
  *   .build();
  * ```
  */
@@ -335,11 +337,11 @@ export class WorkflowOptionsBuilder {
   /**
    * Set timeout.
    *
-   * @param timeout - Timeout in milliseconds
+   * @param timeout - Timeout, a `Duration`
    * @returns This builder for chaining
    */
-  withTimeout(timeout: number): this {
-    this.options['timeout'] = timeout;
+  withTimeout(timeout: Duration): this {
+    this.options['timeout'] = checkedDuration('timeout', timeout);
     return this;
   }
 
@@ -449,11 +451,11 @@ export class TestEnvOptionsBuilder {
   /**
    * Set timeout.
    *
-   * @param timeout - Timeout in milliseconds
+   * @param timeout - Timeout, a `Duration`
    * @returns This builder for chaining
    */
-  withTimeout(timeout: number): this {
-    this.options['timeout'] = timeout;
+  withTimeout(timeout: Duration): this {
+    this.options['timeout'] = checkedDuration('timeout', timeout);
     return this;
   }
 

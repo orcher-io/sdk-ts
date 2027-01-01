@@ -10,6 +10,7 @@
  */
 
 import { TaskError, ErrorCode } from '../errors';
+import { Duration } from '../workflow/types';
 import { newTaskUsage, tokens, UsageRecord, type TaskUsage } from './usage';
 import { DEFAULT_STREAM, StreamWriter, type AppendStream } from '../stream';
 
@@ -32,8 +33,8 @@ export interface TaskExecution {
   /** Task type name. */
   taskType: string;
 
-  /** Heartbeat timeout in milliseconds, if configured. */
-  heartbeatTimeout?: number;
+  /** Heartbeat timeout, if configured. */
+  heartbeatTimeout?: Duration;
 
   /** The provider rate limit the task runs under, as its workflow asked. */
   rateLimit?: { key: string; cost: number };
@@ -135,7 +136,7 @@ export class CancellationToken {
  *
  * export const processLargeFile = task({
  *   name: 'process-large-file',
- *   heartbeatTimeout: 30_000,
+ *   heartbeatTimeout: Duration.fromSeconds(30),
  *   execute: async (ctx: TaskContext, file: FileData) => {
  *     for (let i = 0; i < file.chunks.length; i++) {
  *       await processChunk(file.chunks[i]);
@@ -507,7 +508,7 @@ export class TaskContext {
   /**
    * Get the heartbeat timeout.
    *
-   * @returns Heartbeat timeout in milliseconds, or `undefined` if not configured
+   * @returns Heartbeat timeout, or `undefined` if not configured
    *
    * @example
    * Heartbeat at half the timeout interval:
@@ -520,7 +521,10 @@ export class TaskContext {
    *       return doWork();
    *     }
    *
-   *     const timer = setInterval(() => void ctx.heartbeat().catch(() => {}), timeout / 2);
+   *     const timer = setInterval(
+   *       () => void ctx.heartbeat().catch(() => {}),
+   *       timeout.toMilliseconds() / 2
+   *     );
    *     try {
    *       await doWork();
    *     } finally {
@@ -530,7 +534,7 @@ export class TaskContext {
    * });
    * ```
    */
-  heartbeatTimeout(): number | undefined {
+  heartbeatTimeout(): Duration | undefined {
     return this.execution.heartbeatTimeout;
   }
 

@@ -11,6 +11,7 @@ process.env.ORCHER_NATIVE_MODULE = path.resolve(__dirname, '../../../native/orch
 
 import { Client } from '../client';
 import { TimeoutError } from '../../core/errors';
+import { Duration } from '../../workflow/types';
 
 /** A server that accepts connections and never answers. */
 function silentServer(): Promise<{ url: string; close: () => void }> {
@@ -33,7 +34,11 @@ function silentServer(): Promise<{ url: string; close: () => void }> {
 describe('ClientConfig.timeout', () => {
   it('ends a call the engine does not answer at the timeout', async () => {
     const server = await silentServer();
-    const client = new Client({ serverUrl: server.url, namespace: 'default', timeout: 300 });
+    const client = new Client({
+      serverUrl: server.url,
+      namespace: 'default',
+      timeout: Duration.fromMilliseconds(300),
+    });
     try {
       await client.connect();
       const started = Date.now();
@@ -49,7 +54,7 @@ describe('ClientConfig.timeout', () => {
     const client = new Client({
       serverUrl: 'http://127.0.0.1:1',
       namespace: 'default',
-      timeout: 0,
+      timeout: Duration.fromMilliseconds(0),
     });
     await expect(client.connect()).rejects.toThrow(/timeout must be a positive number/);
   });

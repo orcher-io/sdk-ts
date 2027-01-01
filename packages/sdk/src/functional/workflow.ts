@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import { checkDurations } from '../workflow/types';
 import { GlobalRegistry } from '../di/registry';
 import type {
   WorkflowDefinition,
@@ -47,7 +48,7 @@ import type {
  * ```typescript
  * export const dailyReport = workflow({
  *   name: 'daily-report',
- *   timeout: 300_000,
+ *   timeout: Duration.fromMinutes(5),
  *   cronSchedule: '0 9 * * *',
  *   run: async (ctx: WorkflowContext, input: void): Promise<void> => {
  *     await ctx.executeTask(generateReport, {});
@@ -60,6 +61,7 @@ export function workflow<TInput, TOutput>(
   definition: WorkflowDefinition<TInput, TOutput>
 ): WorkflowReference<TInput, TOutput> {
   const { name, run, version = '1.0', description, timeout, cronSchedule } = definition;
+  checkDurations({ timeout });
 
   if (!name || typeof name !== 'string' || name.trim().length === 0) {
     throw new Error('workflow() requires a non-empty name');

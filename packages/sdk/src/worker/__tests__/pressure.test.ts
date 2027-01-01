@@ -10,6 +10,7 @@ import { Pressure } from '../../core/generated/kernel';
 import { getNativeModule } from '../../core/native';
 import { checkedPressureLimits, pressureReport, reportPressure } from '../pressure';
 import { fakeHostNative } from './support/fake-host';
+import { Duration } from '../../workflow/types';
 
 jest.mock('../../core/native', () => ({
   getNativeModule: jest.fn(),
@@ -70,7 +71,12 @@ describe('event loop pressure', () => {
   });
 
   it('refuses a limit out of range', () => {
-    expect(() => checkedPressureLimits({ maxLoopDelayMs: -1 }, invalid)).toThrow(WorkerError);
+    expect(() =>
+      checkedPressureLimits({ maxLoopDelay: Duration.fromMilliseconds(-1) }, invalid)
+    ).toThrow(WorkerError);
+    expect(() =>
+      checkedPressureLimits({ maxLoopDelay: 200 as unknown as Duration }, invalid)
+    ).toThrow(/maxLoopDelay takes a Duration/);
     expect(() => checkedPressureLimits({ maxMemoryBytes: 1.5 }, invalid)).toThrow(WorkerError);
     expect(() => checkedPressureLimits({ maxCpu: 0 }, invalid)).toThrow(WorkerError);
     expect(() => checkedPressureLimits({ maxCpu: 2 }, invalid)).toThrow(WorkerError);
@@ -82,7 +88,7 @@ describe('event loop pressure', () => {
     for (const [pressureLimits, expected] of [
       [undefined, undefined],
       [
-        { maxLoopDelayMs: 200, maxMemoryBytes: 1_000_000, maxCpu: 0.75 },
+        { maxLoopDelay: Duration.fromMilliseconds(200), maxMemoryBytes: 1_000_000, maxCpu: 0.75 },
         { maxLoopDelayMs: 200, maxMemoryBytes: 1_000_000, maxCpu: 0.75 },
       ],
     ] as const) {
@@ -101,7 +107,7 @@ describe('event loop pressure', () => {
     try {
       for (const [pressureLimits, reports] of [
         [{ maxCpu: 0.9 }, false],
-        [{ maxLoopDelayMs: 500 }, true],
+        [{ maxLoopDelay: Duration.fromMilliseconds(500) }, true],
       ] as const) {
         const native = fakeHostNative();
         (getNativeModule as jest.Mock).mockReturnValue(native);
@@ -121,9 +127,11 @@ describe('event loop pressure', () => {
   });
 
   it('is set through the builder', () => {
-    const builder = new WorkerBuilder().pressureLimits({ maxLoopDelayMs: 100 });
+    const builder = new WorkerBuilder().pressureLimits({
+      maxLoopDelay: Duration.fromMilliseconds(100),
+    });
     expect((builder as unknown as { options: WorkerOptions }).options.pressureLimits).toEqual({
-      maxLoopDelayMs: 100,
+      maxLoopDelay: Duration.fromMilliseconds(100),
     });
   });
 });
