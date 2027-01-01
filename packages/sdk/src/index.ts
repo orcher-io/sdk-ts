@@ -95,7 +95,12 @@ export { WorkflowTime } from './workflow/time';
 
 // Event handling
 export { EventBuffer, EventManager, EventHelpers } from './workflow/events';
-export type { EventData, WaitForEventCommand, SendEventCommand } from './workflow/events';
+export type {
+  EventData,
+  EventWait,
+  WaitForEventCommand,
+  SendEventCommand,
+} from './workflow/events';
 
 // Query handling
 export { QueryManager, QueryHelpers, QueryError } from './workflow/query';

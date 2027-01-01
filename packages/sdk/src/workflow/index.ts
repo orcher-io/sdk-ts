@@ -32,7 +32,7 @@ export { WorkflowTime } from './time';
 
 // Event handling
 export { EventBuffer, EventManager, EventHelpers } from './events';
-export type { EventData, WaitForEventCommand, SendEventCommand } from './events';
+export type { EventData, EventWait, WaitForEventCommand, SendEventCommand } from './events';
 
 // Query handling
 export { QueryManager, QueryHelpers, QueryError } from './query';

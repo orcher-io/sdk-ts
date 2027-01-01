@@ -9,12 +9,7 @@
  * - Event delivery to waiting handlers
  */
 
-import {
-  EventBuffer,
-  EventManager,
-  EventHelpers,
-  EventData,
-} from '../workflow/events';
+import { EventBuffer, EventManager, EventHelpers, EventData } from '../workflow/events';
 import { Duration } from '../workflow/types';
 
 describe('EventBuffer', () => {
@@ -275,17 +270,26 @@ describe('EventManager', () => {
     it('should return buffered event immediately', async () => {
       manager.bufferEvent('test-event', { data: 'value' });
 
-      const event = await manager.waitForEventWithTimeout('test-event', Duration.fromMilliseconds(1000));
-      expect(event).toEqual({ data: 'value' });
+      const event = await manager.waitForEventWithTimeout(
+        'test-event',
+        Duration.fromMilliseconds(1000)
+      );
+      expect(event).toEqual({ arrived: true, value: { data: 'value' } });
     });
 
-    it('should return null on timeout', async () => {
-      const event = await manager.waitForEventWithTimeout('test-event', Duration.fromMilliseconds(100));
-      expect(event).toBeNull();
+    it('should say the event did not arrive on timeout', async () => {
+      const event = await manager.waitForEventWithTimeout(
+        'test-event',
+        Duration.fromMilliseconds(100)
+      );
+      expect(event).toEqual({ arrived: false });
     });
 
     it('should return event if received before timeout', async () => {
-      const eventPromise = manager.waitForEventWithTimeout('test-event', Duration.fromMilliseconds(200));
+      const eventPromise = manager.waitForEventWithTimeout(
+        'test-event',
+        Duration.fromMilliseconds(200)
+      );
 
       // Send event before timeout
       setTimeout(() => {
@@ -293,11 +297,14 @@ describe('EventManager', () => {
       }, 50);
 
       const event = await eventPromise;
-      expect(event).toEqual({ data: 'value' });
+      expect(event).toEqual({ arrived: true, value: { data: 'value' } });
     });
 
     it('should timeout if event not received in time', async () => {
-      const eventPromise = manager.waitForEventWithTimeout('test-event', Duration.fromMilliseconds(50));
+      const eventPromise = manager.waitForEventWithTimeout(
+        'test-event',
+        Duration.fromMilliseconds(50)
+      );
 
       // Send event after timeout
       setTimeout(() => {
@@ -305,7 +312,13 @@ describe('EventManager', () => {
       }, 200);
 
       const event = await eventPromise;
-      expect(event).toBeNull();
+      expect(event).toEqual({ arrived: false });
+    });
+
+    it('tells an event sent without a payload from a timeout', async () => {
+      manager.bufferEvent('packed', null);
+      const event = await manager.waitForEventWithTimeout('packed', Duration.fromMilliseconds(100));
+      expect(event).toEqual({ arrived: true, value: null });
     });
   });
 
@@ -580,7 +593,7 @@ describe('Event Infrastructure Integration', () => {
 
     const event = await manager.waitForEventWithTimeout('approve', Duration.fromMilliseconds(100));
 
-    if (event === null) {
+    if (!event.arrived) {
       // Timeout - use default
       const defaultPayload = { approved: false, reason: 'timeout' };
       expect(defaultPayload.approved).toBe(false);
