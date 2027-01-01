@@ -15,6 +15,8 @@ import type { TaskReference } from '../di/types';
 import { ExecutionTrace } from './trace';
 import { ChildWorkflowCall } from '../workflow/child-call';
 import type { TestWorkflowOptions } from './types';
+import { WorkflowIdReusePolicy } from '../client/types';
+import { ErrorCode, WorkflowError } from '../errors';
 
 /**
  * Runs workflows in memory against mocked tasks and the test clock.
@@ -117,6 +119,7 @@ export class TestExecutor {
   ): Promise<TResult> {
     const workflowId = options.workflowId ?? this.generateWorkflowId();
     const workflowType = workflow.name || 'anonymous';
+    refuseReuse(this.traces.get(workflowId), options.workflowIdReusePolicy);
 
     const trace = new ExecutionTrace(workflowId, workflowType);
     this.traces.set(workflowId, trace);
@@ -534,4 +537,37 @@ function createTestWorkflowTime(
  */
 export function createTestExecutor(mockTaskRegistry: any, timeController: any): TestExecutor {
   return new TestExecutor(mockTaskRegistry, timeController);
+}
+
+/** The states in which an execution has closed without completing. */
+const CLOSED_UNCOMPLETED: ReadonlySet<string> = new Set(['failed', 'cancelled', 'timed_out']);
+
+/**
+ * Throw the engine's refusal if a start under `policy` may not use the id of
+ * `earlier`, the last execution that carried it here. As an engine does, a
+ * start with no policy uses an id only once.
+ */
+function refuseReuse(earlier: ExecutionTrace | undefined, policy?: WorkflowIdReusePolicy): void {
+  if (!earlier) return;
+  let problem: string;
+  if (earlier.status === 'pending' || earlier.status === 'running') {
+    problem =
+      policy === WorkflowIdReusePolicy.TerminateIfRunning
+        ? 'it is running, and the test environment cannot end a running execution'
+        : 'it is running';
+  } else if (
+    policy === WorkflowIdReusePolicy.AllowDuplicate ||
+    policy === WorkflowIdReusePolicy.TerminateIfRunning ||
+    (policy === WorkflowIdReusePolicy.AllowDuplicateFailedOnly &&
+      CLOSED_UNCOMPLETED.has(earlier.status))
+  ) {
+    return;
+  } else {
+    problem = "it has already run, and the start's workflowIdReusePolicy does not allow running it again";
+  }
+  throw new WorkflowError(
+    `Workflow already exists: ${earlier.workflowId} (${problem})`,
+    ErrorCode.WORKFLOW_ALREADY_EXISTS,
+    { workflowId: earlier.workflowId }
+  );
 }

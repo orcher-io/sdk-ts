@@ -15,6 +15,19 @@ what to use in place of anything deprecated.
 
 ## Unreleased
 
+A workflow id used again in `TestWorkflowEnvironment` now follows the start's
+reuse policy, as engine ENGINE_VERSION and later do. A start with no
+`workflowIdReusePolicy` in its options uses an id only once: starting it again
+throws a `WorkflowError` with code `WORKFLOW_ALREADY_EXISTS`, however the first
+run ended. Before, the environment started it again and replaced its trace, so
+a test could pass for a program the engine refuses. To run an id again, say so
+as you would to the engine:
+`{ workflowId: 'order-1', workflowIdReusePolicy: WorkflowIdReusePolicy.AllowDuplicate }`.
+`AllowDuplicateFailedOnly` starts it again only if the run did not complete. A
+running id is refused under every policy, `TerminateIfRunning` included,
+because the environment cannot end a running workflow. Starts without a
+`workflowId` get a new id each time and are not affected.
+
 A client or worker given no `serverUrl`, `namespace` or `apiKey` now reads
 `ORCHER_SERVER_URL`, `ORCHER_NAMESPACE` and `ORCHER_API_KEY`, before falling
 back to `http://localhost:50051`, `'default'` and no key, as every Orcher SDK
