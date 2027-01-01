@@ -128,7 +128,8 @@ await testEnv.advanceTimeTo(new Date('2025-01-01T12:00:00Z'));
 
 `ctx.restartFresh(input, options?)` lets the function finish. A successful run then has
 `trace.status === 'restarted'`. Read `trace.restartFresh.input` and `trace.restartFresh.options`
-to check the request. Call `executeWorkflow` again with the recorded input to test the next run.
+to check the request. Call `executeWorkflow` again with the recorded input to test the next run. It may use the same
+`workflowId`, whatever its `workflowIdReusePolicy`, because the next run continues the same workflow.
 The environment does not start it automatically. A second request in the same run throws.
 
 ### Execution Tracing
