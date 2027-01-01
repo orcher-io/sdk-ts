@@ -13,6 +13,7 @@ import * as os from 'os';
 
 import { Client } from '../client/client';
 import { tlsForUrl } from '../core/tls';
+import { apiKeyOr, namespaceOr, serverUrlOr } from '../environment';
 import { PayloadEncryption, checkedCompression } from '../core/payload-options';
 import { Duration, checkedDuration, durationToMillis } from '../workflow/types';
 import { toPayload } from '../core/bridge/payload';
@@ -203,6 +204,7 @@ export class Worker {
       | 'tasks'
       | 'organizationId'
       | 'apiKey'
+      | 'noApiKey'
       | 'tls'
       | 'encryption'
       | 'compression'
@@ -299,7 +301,14 @@ export class Worker {
    * });
    * ```
    */
-  constructor(options: WorkerOptions) {
+  constructor(given: WorkerOptions) {
+    // An empty value in code counts as not given.
+    const options: WorkerOptions & { serverUrl: string; namespace: string } = {
+      ...given,
+      serverUrl: serverUrlOr(given.serverUrl),
+      namespace: namespaceOr(given.namespace),
+      apiKey: Worker.apiKey(given),
+    };
     this.validateOptions(options);
 
     // Auto-discover workflows and tasks from DI GlobalRegistry if not provided.
@@ -355,7 +364,12 @@ export class Worker {
       actorPollerCount: options.actorPollerCount ?? 2,
       interceptors: [...(options.interceptors ?? [])],
     };
-    const maxLiveRuns = resolveMaxLiveRuns(options.maxLiveRuns);
+    let maxLiveRuns: number;
+    try {
+      maxLiveRuns = resolveMaxLiveRuns(options.maxLiveRuns);
+    } catch (err) {
+      throw new WorkerError((err as Error).message);
+    }
     this.liveRuns = maxLiveRuns > 0 ? new LiveRuns(maxLiveRuns) : undefined;
 
     this.logger = this.options.logger;
@@ -593,20 +607,7 @@ export class Worker {
     this.state = WorkerState.STARTING;
 
     try {
-      const clientConfig: ClientConfig = {
-        serverUrl: this.options.serverUrl,
-        namespace: this.options.namespace,
-        identity: this.options.identity,
-        // The worker's own client reaches the same server the host does, so
-        // it carries the same credential and the same TLS setting.
-        apiKey: this.options.apiKey,
-        tls: this.options.tls,
-        // And the same payload settings: what it sends, the worker host and
-        // every other worker and client must be able to read.
-        compression: this.options.compression,
-        encryption: this.options.encryption?.toClientConfig(),
-      };
-
+      const clientConfig = this.ownClientConfig();
       this.client = new Client(clientConfig);
       await this.client.connect();
 
@@ -915,6 +916,34 @@ export class Worker {
       warn: (message: string, ...args: any[]) => console.warn(`[Service] ${message}`, ...args),
       error: (message: string, ...args: any[]) => console.error(`[Service] ${message}`, ...args),
     };
+  }
+
+  /** The configuration of the worker's own client. */
+  private ownClientConfig(): ClientConfig {
+    return {
+      serverUrl: this.options.serverUrl,
+      namespace: this.options.namespace,
+      identity: this.options.identity,
+      // The worker's own client reaches the same server the host does, so
+      // it carries the same credential and the same TLS setting.
+      apiKey: this.options.apiKey,
+      // Without a key here the worker was given none, or told to send
+      // none: the client must not read ORCHER_API_KEY in its place.
+      noApiKey: this.options.apiKey === undefined,
+      tls: this.options.tls,
+      // And the same payload settings: what it sends, the worker host and
+      // every other worker and client must be able to read.
+      compression: this.options.compression,
+      encryption: this.options.encryption?.toClientConfig(),
+    };
+  }
+
+  private static apiKey(given: WorkerOptions): string | undefined {
+    try {
+      return apiKeyOr(given.apiKey, given.noApiKey);
+    } catch (error) {
+      throw new WorkerError((error as Error).message);
+    }
   }
 
   /**

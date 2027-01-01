@@ -446,24 +446,25 @@ describe('WorkerBuilder', () => {
   });
 
   describe('build()', () => {
-    it('should throw if serverUrl is missing', async () => {
-      const builder = WorkerBuilder.create().namespace('test').taskQueue('test-queue');
-
-      await expect(builder.build()).rejects.toThrow('serverUrl is required');
-    });
-
-    it('should throw if namespace is missing', async () => {
-      const builder = WorkerBuilder.create()
-        .serverUrl('http://localhost:50051')
-        .taskQueue('test-queue');
-
-      await expect(builder.build()).rejects.toThrow('namespace is required');
+    it('uses ORCHER_SERVER_URL and ORCHER_NAMESPACE when the code gives none', async () => {
+      const saved = { ...process.env };
+      process.env.ORCHER_SERVER_URL = 'http://engine:50051';
+      process.env.ORCHER_NAMESPACE = 'billing';
+      try {
+        const worker = await WorkerBuilder.create()
+          .taskQueue('test-queue')
+          .logger(createMockLogger())
+          .build();
+        const options = (worker as any).options;
+        expect(options.serverUrl).toBe('http://engine:50051');
+        expect(options.namespace).toBe('billing');
+      } finally {
+        process.env = saved;
+      }
     });
 
     it('should throw if taskQueue is missing', async () => {
-      const builder = WorkerBuilder.create()
-        .serverUrl('http://localhost:50051')
-        .namespace('test');
+      const builder = WorkerBuilder.create().serverUrl('http://localhost:50051').namespace('test');
 
       await expect(builder.build()).rejects.toThrow('taskQueue is required');
     });

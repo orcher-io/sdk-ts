@@ -19,16 +19,33 @@
  * @internal
  */
 
+import { variable } from '../environment';
 import type { WorkflowContext } from '../workflow/context';
 import type { HeldCode } from './workflow-executor';
 
 /** The environment variable that sets `maxLiveRuns` when the worker is given none. */
 export const MAX_LIVE_RUNS_ENV = 'ORCHER_MAX_LIVE_RUNS';
 
-/** `maxLiveRuns`, or the environment's, or 0. */
+/**
+ * `maxLiveRuns`, or the environment's, or 0.
+ *
+ * @throws {Error} If no number is given and `ORCHER_MAX_LIVE_RUNS` is not a
+ *   whole number of at least 0.
+ */
 export function resolveMaxLiveRuns(explicit?: number): number {
-  const value = explicit ?? Number(process.env[MAX_LIVE_RUNS_ENV] ?? 0);
-  return Number.isSafeInteger(value) && value > 0 ? value : 0;
+  if (explicit !== undefined) {
+    return Number.isSafeInteger(explicit) && explicit > 0 ? explicit : 0;
+  }
+  const value = variable(MAX_LIVE_RUNS_ENV);
+  if (value === undefined) {
+    return 0;
+  }
+  if (!/^[0-9]+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+    throw new Error(
+      `${MAX_LIVE_RUNS_ENV} must be a whole number of at least 0, not ${JSON.stringify(value)}`
+    );
+  }
+  return Number(value);
 }
 
 /** A run whose code the worker holds, suspended where it last waited. */

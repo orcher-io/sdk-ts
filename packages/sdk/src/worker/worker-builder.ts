@@ -16,7 +16,8 @@ import { autoDiscover, type AutoDiscoverOptions, type AutoDiscoverResult } from 
 /**
  * Fluent builder that configures and creates a {@link Worker}.
  *
- * `serverUrl`, `namespace` and `taskQueue` are required. Workflows and tasks come from the
+ * `taskQueue` is required. Without `serverUrl` or `namespace`, the worker uses `ORCHER_SERVER_URL`
+ * and `ORCHER_NAMESPACE`, else `http://localhost:50051` and `'default'`. Workflows and tasks come from the
  * global registry unless set explicitly, so decorated classes only need to be imported before
  * `build()`, either by `autoDiscover()` or by plain imports.
  *
@@ -323,6 +324,31 @@ export class WorkerBuilder {
   }
 
   /**
+   * Set the API key the worker authenticates with, sent as a Bearer token on
+   * every request it makes. Without one, or with a blank one, the worker
+   * uses the `ORCHER_API_KEY` environment variable.
+   */
+  apiKey(key: string): this {
+    if (key.trim()) {
+      this.options.noApiKey = undefined;
+    }
+    this.options.apiKey = key;
+    return this;
+  }
+
+  /**
+   * Send no API key on any call the worker makes, also when `ORCHER_API_KEY`
+   * is set: for a worker of a second engine that must not get the first
+   * one's key. A later `apiKey()` with a key replaces it; a blank one does
+   * not bring the variable back.
+   */
+  noApiKey(): this {
+    this.options.apiKey = undefined;
+    this.options.noApiKey = true;
+    return this;
+  }
+
+  /**
    * Encrypt every payload with AES-256-GCM. See `WorkerOptions.encryption`.
    *
    * @param encryption - The 32-byte key, its id, and keys kept for reading
@@ -391,7 +417,7 @@ export class WorkerBuilder {
    * the workflows and tasks in the global registry unless they were set explicitly.
    *
    * @returns Worker instance
-   * @throws Error if `serverUrl`, `namespace` or `taskQueue` is missing
+   * @throws Error if `taskQueue` is missing
    *
    * @example
    * ```typescript
@@ -417,14 +443,6 @@ export class WorkerBuilder {
             'Check logs for details.'
         );
       }
-    }
-
-    if (!this.options.serverUrl) {
-      throw new Error('serverUrl is required. Call .serverUrl(url) before .build()');
-    }
-
-    if (!this.options.namespace) {
-      throw new Error('namespace is required. Call .namespace(ns) before .build()');
     }
 
     if (!this.options.taskQueue) {
