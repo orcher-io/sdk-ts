@@ -11,7 +11,7 @@
 
 import { WorkflowContext, WorkflowExecution, WorkflowCommandType } from '../workflow/context';
 import { Duration } from '../workflow/types';
-import { EventHelpers } from '../workflow/events';
+import { EventHelpers, type EventWait } from '../workflow/events';
 import { waiting } from './support/waiting';
 
 describe('WorkflowContext Event Methods', () => {
@@ -381,8 +381,8 @@ describe('WorkflowContext Event Methods', () => {
         items: string[];
       }
 
-      // The call is typed by the payload, or null for a timeout.
-      const order: Promise<OrderData | null> = ctx.waitForEventWithTimeout<OrderData>(
+      // The call is typed by the payload, and says whether it arrived.
+      const order: Promise<EventWait<OrderData>> = ctx.waitForEventWithTimeout<OrderData>(
         'order',
         Duration.fromMilliseconds(5000)
       );
