@@ -41,6 +41,15 @@ running id is refused under every policy, `TerminateIfRunning` included,
 because the environment cannot end a running workflow. Starts without a
 `workflowId` get a new id each time and are not affected.
 
+`ctx.waitForEventWithTimeout()` now says whether the event came: it resolves
+to `{ arrived: true, value }` with the event's payload, or `{ arrived: false }`
+when the deadline passes, typed as `EventWait<T>`. Before, it resolved to
+`null` on timeout, which an event sent without a payload also gave, so a
+workflow could not tell the two apart. Go's `arrived` flag and Rust's and
+Java's optional value tell them apart the same way. Replace
+`if (x === null)` with `if (!x.arrived)`, and read the payload from
+`x.value`.
+
 A client or worker given no `serverUrl`, `namespace` or `apiKey` now reads
 `ORCHER_SERVER_URL`, `ORCHER_NAMESPACE` and `ORCHER_API_KEY`, before falling
 back to `http://localhost:50051`, `'default'` and no key, as every Orcher SDK

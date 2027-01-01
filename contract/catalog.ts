@@ -493,11 +493,11 @@ export const waitForEventTimeout = workflow<{ key: string }, unknown>({
   run: async (ctx: WorkflowContext, input: { key: string }): Promise<unknown> => {
     recordActivation(input.key);
     parkedWorkflows.add(input.key);
-    const received = await ctx.waitForEventWithTimeout<unknown>(
+    const wait = await ctx.waitForEventWithTimeout<unknown>(
       'contract_event',
       Duration.fromSeconds(2)
     );
-    return { received, timed_out: received === null };
+    return { received: wait.arrived ? wait.value : null, timed_out: !wait.arrived };
   },
 });
 

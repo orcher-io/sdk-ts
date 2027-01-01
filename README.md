@@ -189,9 +189,9 @@ import { Duration, Workflow, type WorkflowContext } from '@orcher/sdk';
 @Workflow({ name: 'approval' })
 export class Approval {
   async run(ctx: WorkflowContext, requestId: string): Promise<string> {
-    const approved = await ctx.waitForEventWithTimeout<boolean>('approved', Duration.fromDays(3));
-    if (approved === null) return `${requestId} expired`;
-    return approved ? `${requestId} approved` : `${requestId} rejected`;
+    const approval = await ctx.waitForEventWithTimeout<boolean>('approved', Duration.fromDays(3));
+    if (!approval.arrived) return `${requestId} expired`;
+    return approval.value ? `${requestId} approved` : `${requestId} rejected`;
   }
 }
 ```

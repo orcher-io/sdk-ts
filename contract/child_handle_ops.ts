@@ -38,7 +38,7 @@ const receiver = workflow<unknown, EventOutcome>({
   run: async (ctx: WorkflowContext) => {
     const got = await ctx.waitForEvent<string>('go');
     const again = await ctx.waitForEventWithTimeout<string>('go', Duration.fromSeconds(3));
-    return { got, duplicate: again !== null };
+    return { got, duplicate: again.arrived };
   },
 });
 

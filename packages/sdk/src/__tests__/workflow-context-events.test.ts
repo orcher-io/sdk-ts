@@ -11,7 +11,7 @@
 
 import { WorkflowContext, WorkflowExecution, WorkflowCommandType } from '../workflow/context';
 import { Duration } from '../workflow/types';
-import { EventHelpers } from '../workflow/events';
+import { EventHelpers, type EventWait } from '../workflow/events';
 import { waiting } from './support/waiting';
 
 describe('WorkflowContext Event Methods', () => {
@@ -133,13 +133,15 @@ describe('WorkflowContext Event Methods', () => {
       expect((commands[1] as any).durationMs).toBe(5000);
     });
 
-    it('returns null once the deadline timer has fired', async () => {
+    it('says the event did not arrive once the deadline timer has fired', async () => {
       // The fired-timer marker the worker injects on replay.
       (ctx as any).state.pendingTaskResults.set('timer:event_timeout_approve_1', true);
 
       await expect(
         ctx.waitForEventWithTimeout('approve', Duration.fromSeconds(5))
-      ).resolves.toBeNull();
+      ).resolves.toEqual({
+        arrived: false,
+      });
       expect(ctx.takeCommands()).toHaveLength(0);
     });
 
@@ -151,7 +153,10 @@ describe('WorkflowContext Event Methods', () => {
 
       await expect(
         ctx.waitForEventWithTimeout('approve', Duration.fromSeconds(5))
-      ).resolves.toEqual({ approved: true });
+      ).resolves.toEqual({
+        arrived: true,
+        value: { approved: true },
+      });
       expect(ctx.takeCommands()).toHaveLength(0);
     });
 
@@ -186,11 +191,16 @@ describe('WorkflowContext Event Methods', () => {
       (ctx as any).state.pendingTaskResults.set('timer:event_timeout_status_1', { firedAt: 3 });
       ctx.bufferEvent('status', { late: true }, 7);
 
-      await expect(
-        ctx.waitForEventWithTimeout('status', Duration.fromSeconds(1))
-      ).resolves.toBeNull();
       await expect(ctx.waitForEventWithTimeout('status', Duration.fromSeconds(1))).resolves.toEqual(
-        { late: true }
+        {
+          arrived: false,
+        }
+      );
+      await expect(ctx.waitForEventWithTimeout('status', Duration.fromSeconds(1))).resolves.toEqual(
+        {
+          arrived: true,
+          value: { late: true },
+        }
       );
     });
 
@@ -200,7 +210,10 @@ describe('WorkflowContext Event Methods', () => {
       ctx.bufferEvent('status', { early: true }, 2);
 
       await expect(ctx.waitForEventWithTimeout('status', Duration.fromSeconds(1))).resolves.toEqual(
-        { early: true }
+        {
+          arrived: true,
+          value: { early: true },
+        }
       );
     });
   });
@@ -368,8 +381,8 @@ describe('WorkflowContext Event Methods', () => {
         items: string[];
       }
 
-      // The call is typed by the payload, or null for a timeout.
-      const order: Promise<OrderData | null> = ctx.waitForEventWithTimeout<OrderData>(
+      // The call is typed by the payload, and says whether it arrived.
+      const order: Promise<EventWait<OrderData>> = ctx.waitForEventWithTimeout<OrderData>(
         'order',
         Duration.fromMilliseconds(5000)
       );

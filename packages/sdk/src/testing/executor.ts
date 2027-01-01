@@ -7,7 +7,7 @@
  */
 
 import type { WorkflowContext } from '../workflow/context';
-import { EventHelpers } from '../workflow/events';
+import { EventHelpers, type EventWait } from '../workflow/events';
 import type { WorkflowFunction } from '../workflow/types';
 import { Duration, durationToMillis } from '../workflow/types';
 import type { WorkflowTime } from '../workflow/time';
@@ -350,13 +350,15 @@ export class TestExecutor {
       waitForEventWithTimeout: async <T = any>(
         eventName: string,
         timeout: Duration
-      ): Promise<T | null> => {
+      ): Promise<EventWait<T>> => {
         EventHelpers.validateEventName(eventName);
         const ms = durationToMillis(timeout, 'timeout');
         if (!Number.isFinite(ms) || ms <= 0) {
           throw new Error('Timeout must be greater than 0');
         }
-        return nextEvent<T | null>(eventName, { ms, result: null });
+        const timedOut = Symbol('timed out');
+        const got = await nextEvent<T | symbol>(eventName, { ms, result: timedOut });
+        return got === timedOut ? { arrived: false } : { arrived: true, value: got as T };
       },
 
       // The workflow registers handlers; test code runs them with `executeQuery`.

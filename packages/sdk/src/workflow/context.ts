@@ -17,7 +17,7 @@
 import { durationToMillis } from './types';
 import { WorkflowRandom } from './random';
 import { WorkflowTime } from './time';
-import { EventManager, EventHelpers, type SendEventCommand } from './events';
+import { EventManager, EventHelpers, type EventWait, type SendEventCommand } from './events';
 import { QueryManager, QueryHandler, QueryOptions, QueryHelpers } from './query';
 import { ChildWorkflowHandle, ChildWorkflowFailedError } from './child-handle';
 import type { TaskReference } from '../di/types';
@@ -2104,14 +2104,16 @@ export class WorkflowContext {
    * Wait for an external event, with a timeout.
    *
    * Suspends the workflow until the named event is received or the timeout
-   * elapses. Returns null if the timeout is reached before the event arrives.
+   * elapses, and says which came first: `{ arrived: true, value }` with the
+   * event's payload, or `{ arrived: false }` at the deadline. An event sent
+   * without a payload arrives with `value` `null`, so it differs from a
+   * timeout, as Go's `arrived` flag and Rust's `Option` tell them apart.
    *
    * @param eventName - Name of the event to wait for
-   * @param timeout - How long to wait, as a `Duration` or milliseconds
-   * @returns Promise that resolves with the event payload, or null once the
-   *   timeout has elapsed without the event. The deadline is a durable timer,
-   *   so it holds across worker restarts and fires even while no worker is
-   *   running the workflow.
+   * @param timeout - How long to wait, a `Duration`
+   * @returns Promise of the event or the deadline. The deadline is a durable
+   *   timer, so it holds across worker restarts and fires even while no
+   *   worker is running the workflow.
    *
    * @example
    * ```typescript
@@ -2121,16 +2123,19 @@ export class WorkflowContext {
    *   Duration.fromHours(24)
    * );
    *
-   * if (approval === null) {
+   * if (!approval.arrived) {
    *   // Timed out
    *   await ctx.executeTask(escalateOrder, order);
-   * } else if (approval.approved) {
+   * } else if (approval.value.approved) {
    *   // Approved
    *   await ctx.executeTask(processOrder, order);
    * }
    * ```
    */
-  async waitForEventWithTimeout<T = any>(eventName: string, timeout: Duration): Promise<T | null> {
+  async waitForEventWithTimeout<T = any>(
+    eventName: string,
+    timeout: Duration
+  ): Promise<EventWait<T>> {
     EventHelpers.validateEventName(eventName);
 
     const timeoutMs = durationToMillis(timeout, 'timeout');
@@ -2187,7 +2192,7 @@ export class WorkflowContext {
         );
       }
     };
-    const decide = (): { value: T | null } | undefined => {
+    const decide = (): EventWait<T> | undefined => {
       cancellation();
       // The event or the deadline is this wait's once the code is handed the
       // first of them.
@@ -2209,12 +2214,12 @@ export class WorkflowContext {
       if (this.eventManager.getBuffer().has(eventName)) {
         const eventAt = this.bufferedEventPositions.get(eventName)?.[0] ?? Number.NEGATIVE_INFINITY;
         if (!timerFired || eventAt < firedAt) {
-          return { value: this.takeBufferedEvent(eventName) as T };
+          return { arrived: true, value: this.takeBufferedEvent(eventName) as T };
         }
       }
       if (timerFired) {
         this.observe(`timer:${timerId}`);
-        return { value: null };
+        return { arrived: false };
       }
       return undefined;
     };
@@ -2228,7 +2233,7 @@ export class WorkflowContext {
     }
     const now = decide();
     if (now) {
-      return now.value;
+      return now;
     }
 
     // Neither arrived yet: park on the event and start the deadline timer.
@@ -2263,7 +2268,7 @@ export class WorkflowContext {
       await this.turn(this.firstOf(eventName, timerId));
       const later = decide();
       if (later) {
-        return later.value;
+        return later;
       }
     }
   }
