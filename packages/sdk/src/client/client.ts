@@ -9,6 +9,7 @@ import { DEFAULT_STREAM, StreamReader, type StreamReadOptions } from '../stream'
 import { randomUUID } from 'crypto';
 import { ClientError, wrapError } from '../core/errors';
 import { tlsForUrl } from '../core/tls';
+import { apiKeyOr, namespaceOr, serverUrlOr } from '../environment';
 import { PayloadEncryption, checkedCompression } from '../core/payload-options';
 import { wrapWorkflowError } from '../errors/from-native';
 import { durationToMillis, type DurationInput } from '../workflow/types';
@@ -199,7 +200,10 @@ export class Client implements Disposable {
   private connected = false;
 
   /** The configuration, without the encryption keys. */
-  private readonly config: Omit<ClientConfig, 'encryption'>;
+  private readonly config: Omit<ClientConfig, 'encryption'> & {
+    serverUrl: string;
+    namespace: string;
+  };
 
   /**
    * The encryption keys, checked, in a form that is not printed with the
@@ -213,7 +217,7 @@ export class Client implements Disposable {
    * TLS follows the URL scheme (`https` enables it) unless `config.tls` is set.
    *
    * @param config - Client configuration
-   * @throws {ClientError} If `serverUrl` or `namespace` is missing, `serverUrl` is not a URL,
+   * @throws {ClientError} If `serverUrl` is not a URL,
    *   `encryption.key` is not exactly 32 bytes, or `compression` is not `'gzip'`
    *
    * @example
@@ -225,11 +229,19 @@ export class Client implements Disposable {
    * });
    * ```
    */
-  constructor(config: ClientConfig) {
+  constructor(config: ClientConfig = {}) {
     // TLS follows the URL scheme unless set explicitly; see tlsForUrl.
     // The keys are kept apart from the rest, in a form that is not printed.
+    // An empty value in code counts as not given.
     const { encryption, ...rest } = config;
-    this.config = { ...rest, tls: tlsForUrl(config.serverUrl, config.tls) };
+    const serverUrl = serverUrlOr(config.serverUrl);
+    this.config = {
+      ...rest,
+      serverUrl,
+      namespace: namespaceOr(config.namespace),
+      apiKey: Client.apiKey(config),
+      tls: tlsForUrl(serverUrl, config.tls),
+    };
     this.validateConfig();
     const invalid = (message: string) => new ClientError(message);
     this.config.compression = checkedCompression(config.compression, invalid);
@@ -796,6 +808,14 @@ export class Client implements Disposable {
   /** Whether the client currently holds an open connection. */
   isConnected(): boolean {
     return this.connected && this.native !== null;
+  }
+
+  private static apiKey(config: ClientConfig): string | undefined {
+    try {
+      return apiKeyOr(config.apiKey, config.noApiKey);
+    } catch (error) {
+      throw new ClientError((error as Error).message);
+    }
   }
 
   private validateConfig(): void {

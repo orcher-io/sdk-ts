@@ -15,6 +15,30 @@ what to use in place of anything deprecated.
 
 ## Unreleased
 
+A client or worker given no `serverUrl`, `namespace` or `apiKey` now reads
+`ORCHER_SERVER_URL`, `ORCHER_NAMESPACE` and `ORCHER_API_KEY`, before falling
+back to `http://localhost:50051`, `'default'` and no key, as every Orcher SDK
+now does. A value set in code always wins, and an empty one counts as not set,
+so `new Client()` and a builder without `.serverUrl()` or `.namespace()` no
+longer fail. To send no key while `ORCHER_API_KEY` is set, for example to a
+second engine, pass `noApiKey: true` to the `Client` or the `Worker`, or call
+`.noApiKey()` on the worker builder, which now also has `.apiKey()`. A key and
+`noApiKey: true` together are refused. On the builder the last call wins, and
+a blank key after `.noApiKey()` does not bring the variable back. If your
+deployment sets these variables for something else, set the values in code.
+
+A key is never sent in plaintext to another machine. So a worker or client on
+an `http://` address of another machine, such as `http://engine:50051`, that
+ran without a key before now refuses to connect when `ORCHER_API_KEY` is set.
+Use `https://`, pass `noApiKey: true`, or set
+`ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true` on a network you trust.
+
+A worker whose code does not set `maxLiveRuns` now refuses an
+`ORCHER_MAX_LIVE_RUNS` that is not a whole number of at least 0, naming the
+variable. Before, such a value meant 0 without a word.
+
+## 0.8.0 to 0.8.2
+
 Workers take interceptors, which wrap every workflow, task attempt and actor
 operation they run, as in the other Orcher SDKs: `interceptors` in
 `WorkerOptions`, or `WorkerBuilder.interceptor()`. `loggingInterceptor()` logs
