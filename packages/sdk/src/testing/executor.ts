@@ -84,7 +84,9 @@ export class TestExecutor {
     const key = `${workflowId}:${queryName}`;
     const handler = this.queryHandlerStore.get(key);
     if (!handler) {
-      throw new Error(`No query handler registered for '${queryName}' on workflow '${workflowId}'`);
+      throw new Error(
+        `No query handler registered for '${queryName}' on workflow '${workflowId}'`
+      );
     }
     return handler() as TResult;
   }
@@ -258,13 +260,10 @@ export class TestExecutor {
             cancel = () => clearTimeout(timer);
           }
         } else if (deadline) {
-          const timer = self.timeController.createTimer(
-            Duration.fromMilliseconds(deadline.ms),
-            () => {
-              remove();
-              resolve(deadline.result);
-            }
-          );
+          const timer = self.timeController.createTimer(Duration.fromMilliseconds(deadline.ms), () => {
+            remove();
+            resolve(deadline.result);
+          });
           cancel = () => self.timeController.cancelTimer(timer);
         }
       });
@@ -372,7 +371,7 @@ export class TestExecutor {
         if (!handler) {
           throw new Error(
             `No query handler registered for '${queryName}'. ` +
-              `Call ctx.registerQueryHandler('${queryName}', ...) in the workflow first.`
+            `Call ctx.registerQueryHandler('${queryName}', ...) in the workflow first.`
           );
         }
         return handler() as TResult;
@@ -393,7 +392,7 @@ export class TestExecutor {
           if (!childFn) {
             throw new Error(
               `Child workflow '${workflowType}' is not registered in TestExecutor. ` +
-                `Call executor.registerChildWorkflow('${workflowType}', fn) before running.`
+              `Call executor.registerChildWorkflow('${workflowType}', fn) before running.`
             );
           }
 
@@ -515,7 +514,9 @@ function createTestWorkflowTime(
     hasElapsed: (duration: Duration): boolean =>
       elapsedMs() >= durationToMillis(duration, 'hasElapsed'),
     remaining: (timeout: Duration): Duration =>
-      Duration.fromMilliseconds(Math.max(0, durationToMillis(timeout, 'remaining') - elapsedMs())),
+      Duration.fromMilliseconds(
+        Math.max(0, durationToMillis(timeout, 'remaining') - elapsedMs())
+      ),
   };
 }
 

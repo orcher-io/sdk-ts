@@ -111,7 +111,8 @@ testEnv.mockTask('calculateDiscount').withFn(async (input) => {
 The environment has its own clock. `ctx.time.now()` reads it, and `ctx.sleep()` and
 `ctx.sleepWithId(timerId, duration)` wait on it. The latter records the supplied timer ID
 in the execution trace. `ctx.waitForEventWithTimeout(name, timeout)` uses the same clock:
-it returns queued or incoming event data, or `null` if the deadline passes first. An event
+it returns `{ arrived: true, value }` for a queued or incoming event, or `{ arrived: false }`
+if the deadline passes first. An event
 delivered after the deadline remains available to the next wait.
 
 ```typescript

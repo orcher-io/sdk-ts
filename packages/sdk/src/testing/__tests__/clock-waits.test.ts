@@ -49,7 +49,7 @@ describe('the test clock in a workflow', () => {
     await expect(sleep('retry', -1)).rejects.toThrow('non-negative duration');
   });
 
-  it('returns null at the deadline on the test clock', async () => {
+  it('says nothing arrived at the deadline on the test clock', async () => {
     const run = env.startWorkflow(async (ctx: WorkflowContext) => {
       const result = await ctx.waitForEventWithTimeout('approved', Duration.fromHours(1));
       return { result, time: ctx.time.now() };

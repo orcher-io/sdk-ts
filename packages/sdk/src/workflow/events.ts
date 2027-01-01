@@ -14,15 +14,15 @@ import { parseJson } from '../core/json-text';
 import { durationToMillis, type Duration } from './types';
 
 /**
- * Command emitted when a workflow waits for an event.
- */
-/**
  * What `waitForEventWithTimeout` found: the event, with its payload, or the
  * deadline. An event sent without a payload still arrives, with `value`
  * `null`, so it differs from a timeout.
  */
 export type EventWait<T> = { arrived: true; value: T } | { arrived: false };
 
+/**
+ * Command emitted when a workflow waits for an event.
+ */
 export interface WaitForEventCommand {
   type: WorkflowCommandType.WAIT_FOR_EVENT;
   sequence: number;
