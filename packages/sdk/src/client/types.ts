@@ -62,7 +62,9 @@ export interface WorkflowStartOptions {
    * open rejects with a `WorkflowError` whose code is
    * `WORKFLOW_ALREADY_EXISTS` and whose `details.runId` names that run, under
    * every policy but `TerminateIfRunning`. Unset leaves the rest to the
-   * server, which allows a new run once the previous one has closed.
+   * server. Engine 0.9.0 and later then start the id only once, as
+   * under `RejectDuplicate`; older engines allow a new run once the previous
+   * one has closed.
    */
   workflowIdReusePolicy?: WorkflowIdReusePolicy;
 
