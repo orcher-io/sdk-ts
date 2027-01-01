@@ -12,6 +12,7 @@ import { ExecutionError, ExecutionTimeoutError, describeTaskFailure } from './er
 import type { OrcherContainer } from '../di/container';
 import { globalRegistry as diGlobalRegistry } from '../di/registry';
 import { within, loggedFailures, type Interceptor } from './interceptors';
+import { logText } from '../core/log-text';
 
 /** True if `v` is an array of byte values (integers 0-255), the form of a serialized payload. */
 function isByteArray(v: unknown): v is number[] {
@@ -318,7 +319,7 @@ export class TaskExecutor {
       const cancelled = cancellationToken.isCancelled && !(error instanceof ExecutionTimeoutError);
       if (!cancelled && !alreadyLogged(error)) {
         this.logger.warn(
-          `Task failed: ${request.type} (task_id=${request.executionId}, attempt=${request.metadata.attempt ?? 1}) error=${raisedMessage(error)}`
+          `Task failed: ${logText(request.type)} (task_id=${logText(request.executionId)}, attempt=${request.metadata.attempt ?? 1}) error=${logText(raisedMessage(error))}`
         );
         this.logger.debug(`Stack of task ${request.executionId}`, error);
       }

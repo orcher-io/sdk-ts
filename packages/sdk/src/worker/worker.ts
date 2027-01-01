@@ -97,6 +97,7 @@ import {
 } from '../core/generated/host';
 import { ActorOperation as ActorServiceOperation } from '../core/generated/actor_service';
 import { parseJson } from '../core/json-text';
+import { logText } from '../core/log-text';
 
 /**
  * How long shutdown waits for the pull loops to end once the worker host has
@@ -1066,7 +1067,7 @@ export class Worker {
       await getNativeModule().hostCompleteActivation(host, RunActivationResult.toBinary(answer));
     } catch (error) {
       this.logger.error(
-        `[Workflow] The answer to ${activation.run?.workflowId}/${activation.run?.runId} was not taken:`,
+        `[Workflow] The answer to ${logText(activation.run?.workflowId)}/${logText(activation.run?.runId)} was not taken:`,
         error
       );
     }
@@ -1129,7 +1130,7 @@ export class Worker {
       );
     } catch (error) {
       this.logger.error(
-        `[Task] The outcome of ${assignment.taskType}/${assignment.taskId} was not taken:`,
+        `[Task] The outcome of ${logText(assignment.taskType)}/${logText(assignment.taskId)} was not taken:`,
         error
       );
     }
@@ -1161,7 +1162,7 @@ export class Worker {
 
     const taskDef = this.taskMap.get(assignment.taskType);
     if (!taskDef) {
-      this.logger.error(`[Task] Task not registered: ${assignment.taskType}`);
+      this.logger.error(`[Task] Task not registered: ${logText(assignment.taskType)}`);
       return {
         result: failed(`Task not registered: ${assignment.taskType}`, 'TaskExecutionError', false),
       };
@@ -1228,7 +1229,10 @@ export class Worker {
       };
     } catch (error) {
       this.stats.errors++;
-      this.logger.error(`[Task] Failed task: ${assignment.taskType}/${assignment.taskId}`, error);
+      this.logger.error(
+        `[Task] Failed task: ${logText(assignment.taskType)}/${logText(assignment.taskId)}`,
+        error
+      );
       const failure = describeTaskFailure(error);
       return {
         result: failed(failure.message, failure.type, failure.nonRetryable),
@@ -1363,7 +1367,7 @@ export class Worker {
       );
     } catch (error) {
       this.logger.error(
-        `[Actor] The result of ${operation.actorName}.${operation.operation} was not taken:`,
+        `[Actor] The result of ${logText(operation.actorName)}.${logText(operation.operation)} was not taken:`,
         error
       );
     }
@@ -1442,7 +1446,7 @@ export class Worker {
 
     const workflowDef = this.workflowMap.get(loaded.workflowType);
     if (!workflowDef) {
-      this.logger.error(`[KERNEL] Workflow not registered: ${loaded.workflowType}`);
+      this.logger.error(`[KERNEL] Workflow not registered: ${logText(loaded.workflowType)}`);
       return answerActivation(
         activationId,
         { success: false, error: { message: `Workflow not registered: ${loaded.workflowType}` } },
