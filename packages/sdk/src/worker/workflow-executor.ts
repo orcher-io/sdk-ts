@@ -11,6 +11,7 @@ import type { ExecutionRequest, ExecutionResult, Logger } from './types';
 import { ExecutionError, ExecutionTimeoutError, raisedAsNonRetryable } from './errors';
 import { WorkflowError, ErrorCode, isWorkflowSuspension } from '../errors';
 import { within, type Interceptor } from './interceptors';
+import { logText } from '../core/log-text';
 
 /**
  * Runs `fn` on the next turn of the event loop, after every promise callback
@@ -232,8 +233,8 @@ export class WorkflowExecutor {
       // scheduled, so the run waits for it instead of completing over it.
       if (context.wasSuspensionRequested()) {
         this.logger.warn(
-          `[WF-EXEC] Workflow ${request.type} (${request.executionId}) returned while a step ` +
-            `it started is still waiting (${context.suspensionReason()}): the step was not ` +
+          `[WF-EXEC] Workflow ${logText(request.type)} (${logText(request.executionId)}) returned while a step ` +
+            `it started is still waiting (${logText(context.suspensionReason())}): the step was not ` +
             `awaited. The run waits for the step and the returned value is ignored. Await ` +
             `every step the workflow starts.`
         );
@@ -373,7 +374,7 @@ export class WorkflowExecutor {
       if (isSuspend || context.wasSuspensionRequested()) {
         if (!isSuspend) {
           this.logger.warn(
-            `[WF-EXEC] Workflow ${request.type} (${request.executionId}) threw ` +
+            `[WF-EXEC] Workflow ${logText(request.type)} (${logText(request.executionId)}) threw ` +
               `${error instanceof Error ? error.name : 'a value'} while a step it started is still ` +
               `waiting (${context.suspensionReason()}). The step's work is already scheduled, so ` +
               `the run waits for it and the error is not reported.`
@@ -436,7 +437,7 @@ export class WorkflowExecutor {
       }
 
       this.logger.error(
-        `Workflow failed: ${request.type} (${request.executionId}) after ${duration}ms`,
+        `Workflow failed: ${logText(request.type)} (${logText(request.executionId)}) after ${duration}ms`,
         error
       );
 
@@ -583,7 +584,7 @@ export class WorkflowExecutor {
     }
     if (request.journalTimes) {
       this.logger.warn(
-        `[WF-EXEC] The journal of ${request.executionId} records no start time; ` +
+        `[WF-EXEC] The journal of ${logText(request.executionId)} records no start time; ` +
           `workflow time starts now`
       );
     }
