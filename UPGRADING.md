@@ -15,6 +15,41 @@ what to use in place of anything deprecated.
 
 ## Unreleased
 
+With engine 0.9.0 and later, a workflow id starts only once. This comes with
+the engine, not with this SDK: a start that sets no `workflowIdReusePolicy`
+and uses an id an earlier run carried is refused with a `WorkflowError` with
+code `WORKFLOW_ALREADY_EXISTS`, naming the earlier run, however that run ended.
+Before, a closed id started again and ran the whole workflow a second time. To
+go on with the earlier run, take a handle on the id. To run an id again, say
+so on the start:
+`workflowIdReusePolicy: WorkflowIdReusePolicy.AllowDuplicate`, or
+`AllowDuplicateFailedOnly` to start again only if the earlier run did not
+complete, or `TerminateIfRunning` to end an open run and start. Older engines
+know all these policies, so you can set them before you upgrade the engine.
+Starts without a workflow id, schedules and child workflows are not affected.
+
+A workflow id used again in `TestWorkflowEnvironment` now follows the start's
+reuse policy, as engine 0.9.0 and later do. A start with no
+`workflowIdReusePolicy` in its options uses an id only once: starting it again
+throws a `WorkflowError` with code `WORKFLOW_ALREADY_EXISTS`, however the first
+run ended. Before, the environment started it again and replaced its trace, so
+a test could pass for a program the engine refuses. To run an id again, say so
+as you would to the engine:
+`{ workflowId: 'order-1', workflowIdReusePolicy: WorkflowIdReusePolicy.AllowDuplicate }`.
+`AllowDuplicateFailedOnly` starts it again only if the run did not complete. A
+running id is refused under every policy, `TerminateIfRunning` included,
+because the environment cannot end a running workflow. Starts without a
+`workflowId` get a new id each time and are not affected.
+
+`ctx.waitForEventWithTimeout()` now says whether the event came: it resolves
+to `{ arrived: true, value }` with the event's payload, or `{ arrived: false }`
+when the deadline passes, typed as `EventWait<T>`. Before, it resolved to
+`null` on timeout, which an event sent without a payload also gave, so a
+workflow could not tell the two apart. Go's `arrived` flag and Rust's and
+Java's optional value tell them apart the same way. Replace
+`if (x === null)` with `if (!x.arrived)`, and read the payload from
+`x.value`.
+
 A client or worker given no `serverUrl`, `namespace` or `apiKey` now reads
 `ORCHER_SERVER_URL`, `ORCHER_NAMESPACE` and `ORCHER_API_KEY`, before falling
 back to `http://localhost:50051`, `'default'` and no key, as every Orcher SDK

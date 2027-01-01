@@ -48,6 +48,7 @@ export type {
   CancelOptions,
   QueryOptions,
   EventOptions,
+  WorkflowUpdateOptions,
 } from '../client/types';
 
 export { WorkflowIdReusePolicy } from '../client/types';

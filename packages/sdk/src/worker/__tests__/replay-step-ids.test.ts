@@ -5,7 +5,14 @@
 
 import { Duration } from '../../workflow/types';
 import type { WorkflowContext } from '../../workflow/context';
-import { FakeEngine, completion, issuedSteps, runToCompletion, runner, taskRef } from './support/fake-engine';
+import {
+  FakeEngine,
+  completion,
+  issuedSteps,
+  runToCompletion,
+  runner,
+  taskRef,
+} from './support/fake-engine';
 
 // A worker connects to nothing until run(), which none of these call.
 jest.mock('../../core/native', () => ({
@@ -86,7 +93,7 @@ describe('replay determinism', () => {
           ctx.waitForEventWithTimeout<string>('go', Duration.fromMinutes(5)),
           ctx.executeTask<number, string>(taskRef('step_a'), 1),
         ]);
-        return [go, a, await ctx.executeTask(taskRef('step_b'), 2)];
+        return [go.arrived ? go.value : null, a, await ctx.executeTask(taskRef('step_b'), 2)];
       },
     ],
   ])('takes no step id for %s, parked or not', async (_label, run) => {

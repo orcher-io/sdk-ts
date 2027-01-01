@@ -34,10 +34,11 @@ const statusWatch =
   async (ctx: WorkflowContext) => {
     let quiet = 0;
     for (let round = 1; ; round++) {
-      const ev = await ctx.waitForEventWithTimeout<{ state: string }>(
+      const wait = await ctx.waitForEventWithTimeout<{ state: string }>(
         'status',
         Duration.fromMilliseconds(deadlineMs)
       );
+      const ev = wait.arrived ? wait.value : null;
       const applied = await ctx.executeTask<unknown, string>(taskRef('applyStatus'), { round, ev });
       if (ev?.state === 'paid') return `paid at round ${round} (${applied})`;
       quiet = ev ? 0 : quiet + 1;

@@ -189,9 +189,9 @@ import { Duration, Workflow, type WorkflowContext } from '@orcher/sdk';
 @Workflow({ name: 'approval' })
 export class Approval {
   async run(ctx: WorkflowContext, requestId: string): Promise<string> {
-    const approved = await ctx.waitForEventWithTimeout<boolean>('approved', Duration.fromDays(3));
-    if (approved === null) return `${requestId} expired`;
-    return approved ? `${requestId} approved` : `${requestId} rejected`;
+    const approval = await ctx.waitForEventWithTimeout<boolean>('approved', Duration.fromDays(3));
+    if (!approval.arrived) return `${requestId} expired`;
+    return approval.value ? `${requestId} approved` : `${requestId} rejected`;
   }
 }
 ```
@@ -207,6 +207,12 @@ Cancel it the same way, optionally limiting how long its cleanup may take before
 
 ```typescript
 await handle.cancel({ cleanupTimeout: Duration.fromSeconds(30) });
+```
+
+An update can carry an id of your choosing, such as the id of the request that asked for it. A second call under the same id joins the update while it still waits for its answer, so a retry does not run the handler twice. Once the update is answered, asking again under the id can run it again. On engines before 0.8.0, only calls that reach the same engine join:
+
+```typescript
+const total = await handle.update<number>('addItem', item, { updateId: request.id });
 ```
 
 </details>

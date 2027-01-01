@@ -6,6 +6,7 @@
  */
 
 import type { Duration, RestartFreshOptions } from '../workflow/types';
+import type { WorkflowIdReusePolicy } from '../client/types';
 
 /**
  * Options for creating a test workflow environment.
@@ -454,6 +455,15 @@ export interface TestWorkflowOptions {
    * Workflow ID (generated if not provided).
    */
   workflowId?: string;
+
+  /**
+   * Whether this start may use a `workflowId` that an earlier execution in
+   * this environment already used, as the engine decides it. Without one the
+   * id starts only once: a second start is refused, however the first ended.
+   * An open execution refuses every start; `TerminateIfRunning` on an open
+   * execution is refused too, since the environment cannot end it.
+   */
+  workflowIdReusePolicy?: WorkflowIdReusePolicy;
 
   /**
    * Task queue.
