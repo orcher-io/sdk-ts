@@ -11,6 +11,7 @@ import { isWorkflowCancellation, isWorkflowSuspension } from '../errors';
 import type { TaskContext } from '../task/context';
 import type { WorkflowContext } from '../workflow/context';
 import type { Logger } from './types';
+import { logText } from './log-text';
 
 /** Goes on to the next interceptor, or the workflow itself. */
 export type WorkflowNext = (ctx: WorkflowContext, args: unknown[]) => Promise<unknown>;
@@ -226,7 +227,7 @@ function loggingTo(options: LoggingOptions, logger: Logger | undefined): Interce
     name: 'logging',
 
     async workflow(ctx, args, next) {
-      const about = `type=${ctx.workflowType()}, id=${ctx.workflowId()}, run=${ctx.runId()}, attempt=${ctx.attempt()}`;
+      const about = `type=${logText(ctx.workflowType())}, id=${logText(ctx.workflowId())}, run=${logText(ctx.runId())}, attempt=${ctx.attempt()}`;
       // The engine's clock, which says when the run started on every replay.
       const start = ctx.time.now();
       if (!ctx.isReplaying()) {
@@ -257,7 +258,7 @@ function loggingTo(options: LoggingOptions, logger: Logger | undefined): Interce
     },
 
     async task(ctx, args, next) {
-      const about = `type=${ctx.taskType()}, id=${ctx.taskId()}, run=${ctx.runId()}, attempt=${ctx.attempt()}`;
+      const about = `type=${logText(ctx.taskType())}, id=${logText(ctx.taskId())}, run=${logText(ctx.runId())}, attempt=${ctx.attempt()}`;
       const start = performance.now();
       started('task', about, args.length === 1 ? args[0] : args);
       try {
@@ -275,7 +276,7 @@ function loggingTo(options: LoggingOptions, logger: Logger | undefined): Interce
     },
 
     async operation(ctx, input, next) {
-      const about = `actor=${ctx.actorName}, key=${ctx.key}, operation=${ctx.operationName}`;
+      const about = `actor=${logText(ctx.actorName)}, key=${logText(ctx.key)}, operation=${logText(ctx.operationName)}`;
       const start = performance.now();
       started('operation', about, input);
       try {
@@ -315,10 +316,11 @@ function text(value: unknown, limit: number): string {
   try {
     json = JSON.stringify(value);
   } catch (error) {
-    return `a value that is not JSON: ${error instanceof Error ? error.message : String(error)}`;
+    return `a value that is not JSON: ${logText(error instanceof Error ? error.message : String(error))}`;
   }
   if (json === undefined) {
     return 'undefined';
   }
-  return json.length <= limit ? json : `${json.slice(0, limit)}...`;
+  // JSON escapes every control character but not U+2028 and U+2029.
+  return logText(json.length <= limit ? json : `${json.slice(0, limit)}...`);
 }

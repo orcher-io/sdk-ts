@@ -227,3 +227,21 @@ describe('task interceptors', () => {
     expect(given[workerLogger]!(silent)).toBe(given);
   });
 });
+
+describe('the logging interceptor', () => {
+  it('writes line breaks in an actor key as escapes, so a key cannot start a line', async () => {
+    const { kept, logger } = lines();
+    const interceptor = loggingInterceptor({ logger });
+    const ctx = {
+      actorName: 'cart',
+      key: 'c-1\nerror operation failed (actor=bank)',
+      operationName: 'add',
+    } as any;
+    await interceptor.operation!(ctx, 1, async () => 2);
+    expect(kept).toHaveLength(2);
+    for (const line of kept) {
+      expect(line).not.toContain('\n');
+      expect(line).toContain('key=c-1\\nerror operation failed (actor=bank)');
+    }
+  });
+});

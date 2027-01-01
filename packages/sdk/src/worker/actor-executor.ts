@@ -18,6 +18,7 @@ import { ActorNotFoundError, OperationNotFoundError } from '../di/errors';
 import type { OperationMode } from '../di/types';
 import { parseJson } from '../core/json-text';
 import { within, type Interceptor } from './interceptors';
+import { logText } from './log-text';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -94,7 +95,7 @@ export class ActorExecutor {
     const { actorName, key, operation: operationName, operationId, executionId } = operation;
 
     this.logger.info(
-      `Executing actor operation: ${actorName}.${operationName} (key=${key}, id=${operationId})`
+      `Executing actor operation: ${logText(actorName)}.${logText(operationName)} (key=${logText(key)}, id=${logText(operationId)})`
     );
 
     try {
@@ -178,7 +179,7 @@ export class ActorExecutor {
 
       const duration = Date.now() - startTime;
       this.logger.info(
-        `Actor operation completed: ${actorName}.${operationName} (key=${key}) in ${duration}ms`
+        `Actor operation completed: ${logText(actorName)}.${logText(operationName)} (key=${logText(key)}) in ${duration}ms`
       );
 
       return { result: resultBytes, success: true, duration };
@@ -187,7 +188,7 @@ export class ActorExecutor {
       const errorMessage = error instanceof Error ? error.message : String(error);
 
       this.logger.error(
-        `Actor operation failed: ${actorName}.${operationName} (key=${key}) after ${duration}ms: ${errorMessage}`
+        `Actor operation failed: ${logText(actorName)}.${logText(operationName)} (key=${logText(key)}) after ${duration}ms: ${logText(errorMessage)}`
       );
 
       return {
