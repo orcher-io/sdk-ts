@@ -245,4 +245,27 @@ describe('tracingInterceptor', () => {
     await tiny(new FakeEngine());
     expect(exporter.getFinishedSpans()).toHaveLength(0);
   });
+
+  it('leaves the workflow its own error when what was thrown has no text', async () => {
+    const exporter = new InMemorySpanExporter();
+    const tracerProvider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter })],
+    });
+    // String() throws a TypeError for an object without a prototype.
+    const throwsBare = async () => {
+      throw Object.create(null);
+    };
+    const without = await activation(throwsBare, 0)(new FakeEngine());
+    const traced = await activation(throwsBare, 0, {
+      interceptors: [tracingInterceptor({ tracerProvider })],
+    })(new FakeEngine());
+    expect(traced.successful).toBe(false);
+    expect(traced.error).toBe(without.error);
+    const [run] = exporter.getFinishedSpans();
+    expect(run!.attributes['orcher.outcome']).toBe('failed');
+    expect(run!.status).toEqual({
+      code: SpanStatusCode.ERROR,
+      message: 'the error could not be turned into text',
+    });
+  });
 });
