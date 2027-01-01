@@ -376,7 +376,7 @@ export class WorkflowExecutor {
           this.logger.warn(
             `[WF-EXEC] Workflow ${logText(request.type)} (${logText(request.executionId)}) threw ` +
               `${error instanceof Error ? error.name : 'a value'} while a step it started is still ` +
-              `waiting (${context.suspensionReason()}). The step's work is already scheduled, so ` +
+              `waiting (${logText(context.suspensionReason())}). The step's work is already scheduled, so ` +
               `the run waits for it and the error is not reported.`
           );
         }
