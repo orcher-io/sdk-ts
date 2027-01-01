@@ -546,10 +546,11 @@ const CLOSED_UNCOMPLETED: ReadonlySet<string> = new Set(['failed', 'cancelled', 
 /**
  * Throw the engine's refusal if a start under `policy` may not use the id of
  * `earlier`, the last execution that carried it here. As an engine does, a
- * start with no policy uses an id only once.
+ * start with no policy uses an id only once. An execution that restarted
+ * fresh hands its id to the next run, whatever the policy.
  */
 function refuseReuse(earlier: ExecutionTrace | undefined, policy?: WorkflowIdReusePolicy): void {
-  if (!earlier) return;
+  if (!earlier || earlier.status === 'restarted') return;
   let problem: string;
   if (earlier.status === 'pending' || earlier.status === 'running') {
     problem =
