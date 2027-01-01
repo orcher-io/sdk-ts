@@ -901,7 +901,9 @@ export interface UpdateWorkflowResponse {
     } | {
         oneofKind: "failure";
         /**
-         * Failure details (if the update was rejected or failed).
+         * Failure details (if the update was rejected or failed). The handler's
+         * own message is in failure.message and the application's type of the
+         * error, if the worker named one, in failure.failure_type.
          *
          * @generated from protobuf field: orcher.v1.Failure failure = 3
          */
@@ -909,6 +911,16 @@ export interface UpdateWorkflowResponse {
     } | {
         oneofKind: undefined;
     };
+    /**
+     * Set, with failure, when the workflow refused the update: its handler
+     * turned it away before changing anything. Unset with failure, the
+     * handler failed while applying it, and what it changed before failing
+     * may stand. Always unset from engines before the field, which cannot
+     * tell the two apart.
+     *
+     * @generated from protobuf field: bool rejected = 4
+     */
+    rejected: boolean;
 }
 // ============================================================================
 // Batch Operations
@@ -1282,6 +1294,127 @@ export interface RunStreamChunk {
      * @generated from protobuf field: string operation_id = 6
      */
     operationId: string;
+}
+/**
+ * DescribeTaskQueueRequest names the task queue to describe.
+ *
+ * @generated from protobuf message orcher.v1.DescribeTaskQueueRequest
+ */
+export interface DescribeTaskQueueRequest {
+    /**
+     * Namespace of the queue (defaults to "default").
+     *
+     * @generated from protobuf field: string namespace = 1
+     */
+    namespace: string;
+    /**
+     * The task queue's name.
+     *
+     * @generated from protobuf field: string task_queue = 2
+     */
+    taskQueue: string;
+}
+/**
+ * TaskQueuePoller is one worker process seen polling a queue.
+ *
+ * @generated from protobuf message orcher.v1.TaskQueuePoller
+ */
+export interface TaskQueuePoller {
+    /**
+     * What the process polled the queue for. Unspecified only from an engine
+     * that records a kind this version doesn't know.
+     *
+     * @generated from protobuf field: orcher.v1.TaskQueuePollerKind kind = 1
+     */
+    kind: TaskQueuePollerKind;
+    /**
+     * The process, as its polls name it (worker_instance_id). Empty when the
+     * caller has an organization and the worker names none, so serves every
+     * organization's runs: it is the operator's.
+     *
+     * @generated from protobuf field: string worker_instance_id = 2
+     */
+    workerInstanceId: string;
+    /**
+     * The identity its polls carry. Empty when worker_instance_id is, for the
+     * same reason.
+     *
+     * @generated from protobuf field: string identity = 3
+     */
+    identity: string;
+    /**
+     * When it was last seen polling, or with a poll open.
+     *
+     * @generated from protobuf field: google.protobuf.Timestamp last_seen = 4
+     */
+    lastSeen?: Timestamp;
+}
+/**
+ * DescribeTaskQueueResponse tells who serves a task queue.
+ *
+ * @generated from protobuf message orcher.v1.DescribeTaskQueueResponse
+ */
+export interface DescribeTaskQueueResponse {
+    /**
+     * The processes seen polling the queue within pollers_seen_within, most
+     * recently seen first, up to a limit.
+     *
+     * @generated from protobuf field: repeated orcher.v1.TaskQueuePoller pollers = 1
+     */
+    pollers: TaskQueuePoller[];
+    /**
+     * The window pollers covers: one minute on this engine.
+     *
+     * @generated from protobuf field: google.protobuf.Duration pollers_seen_within = 2
+     */
+    pollersSeenWithin?: Duration;
+    /**
+     * When a workflow poller was last seen on the queue, also before
+     * pollers_seen_within, for as long as the engine keeps its record of
+     * pollers (a few minutes: the claim timeout and then some); unset when it
+     * has none.
+     *
+     * @generated from protobuf field: google.protobuf.Timestamp workflow_last_polled_at = 3
+     */
+    workflowLastPolledAt?: Timestamp;
+    /**
+     * The same for task pollers.
+     *
+     * @generated from protobuf field: google.protobuf.Timestamp task_last_polled_at = 4
+     */
+    taskLastPolledAt?: Timestamp;
+    /**
+     * Set when the queue's workers are started on demand, so no poller is
+     * expected until work arrives and clients should not warn. Always false
+     * until the engine learns which queues scale on demand.
+     *
+     * @generated from protobuf field: bool scaled_on_demand = 5
+     */
+    scaledOnDemand: boolean;
+}
+/**
+ * The kind of work a poller asked a queue for.
+ *
+ * @generated from protobuf enum orcher.v1.TaskQueuePollerKind
+ */
+export enum TaskQueuePollerKind {
+    /**
+     * @generated from protobuf enum value: TASK_QUEUE_POLLER_KIND_UNSPECIFIED = 0;
+     */
+    UNSPECIFIED = 0,
+    /**
+     * Workflow activations: PollWorkflowExecution, or a worker session's
+     * workflow credits.
+     *
+     * @generated from protobuf enum value: TASK_QUEUE_POLLER_KIND_WORKFLOW = 1;
+     */
+    WORKFLOW = 1,
+    /**
+     * Task attempts: PollTaskExecution, or a worker session's task credits.
+     *
+     * @generated from protobuf enum value: TASK_QUEUE_POLLER_KIND_TASK = 2;
+     */
+    TASK = 2
 }
 // @generated message type with reflection information, may provide speed optimized methods
 class StartWorkflowRequest$Type extends MessageType<StartWorkflowRequest> {
@@ -2985,13 +3118,15 @@ class UpdateWorkflowResponse$Type extends MessageType<UpdateWorkflowResponse> {
         super("orcher.v1.UpdateWorkflowResponse", [
             { no: 1, name: "update_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "result", kind: "scalar", oneof: "outcome", T: 12 /*ScalarType.BYTES*/ },
-            { no: 3, name: "failure", kind: "message", oneof: "outcome", T: () => Failure }
+            { no: 3, name: "failure", kind: "message", oneof: "outcome", T: () => Failure },
+            { no: 4, name: "rejected", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
         ]);
     }
     override create(value?: PartialMessage<UpdateWorkflowResponse>): UpdateWorkflowResponse {
         const message = globalThis.Object.create((this.messagePrototype!));
         message.updateId = "";
         message.outcome = { oneofKind: undefined };
+        message.rejected = false;
         if (value !== undefined)
             reflectionMergePartial<UpdateWorkflowResponse>(this, message, value!);
         return message;
@@ -3016,6 +3151,9 @@ class UpdateWorkflowResponse$Type extends MessageType<UpdateWorkflowResponse> {
                         failure: Failure.internalBinaryRead(reader, reader.uint32(), options, (message.outcome as any).failure)
                     };
                     break;
+                case /* bool rejected */ 4:
+                    message.rejected = reader.bool();
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -3037,6 +3175,9 @@ class UpdateWorkflowResponse$Type extends MessageType<UpdateWorkflowResponse> {
         /* orcher.v1.Failure failure = 3; */
         if (message.outcome.oneofKind === "failure")
             Failure.internalBinaryWrite(message.outcome.failure, writer.tag(3, WireType.LengthDelimited).fork(), options).join();
+        /* bool rejected = 4; */
+        if (message.rejected !== false)
+            writer.tag(4, WireType.Varint).bool(message.rejected);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -3942,6 +4083,207 @@ class RunStreamChunk$Type extends MessageType<RunStreamChunk> {
  * @generated MessageType for protobuf message orcher.v1.RunStreamChunk
  */
 export const RunStreamChunk = new RunStreamChunk$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class DescribeTaskQueueRequest$Type extends MessageType<DescribeTaskQueueRequest> {
+    constructor() {
+        super("orcher.v1.DescribeTaskQueueRequest", [
+            { no: 1, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "task_queue", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<DescribeTaskQueueRequest>): DescribeTaskQueueRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.namespace = "";
+        message.taskQueue = "";
+        if (value !== undefined)
+            reflectionMergePartial<DescribeTaskQueueRequest>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: DescribeTaskQueueRequest): DescribeTaskQueueRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string namespace */ 1:
+                    message.namespace = reader.string();
+                    break;
+                case /* string task_queue */ 2:
+                    message.taskQueue = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: DescribeTaskQueueRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string namespace = 1; */
+        if (message.namespace !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.namespace);
+        /* string task_queue = 2; */
+        if (message.taskQueue !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.taskQueue);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.DescribeTaskQueueRequest
+ */
+export const DescribeTaskQueueRequest = new DescribeTaskQueueRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class TaskQueuePoller$Type extends MessageType<TaskQueuePoller> {
+    constructor() {
+        super("orcher.v1.TaskQueuePoller", [
+            { no: 1, name: "kind", kind: "enum", T: () => ["orcher.v1.TaskQueuePollerKind", TaskQueuePollerKind, "TASK_QUEUE_POLLER_KIND_"] },
+            { no: 2, name: "worker_instance_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 3, name: "identity", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "last_seen", kind: "message", T: () => Timestamp }
+        ]);
+    }
+    override create(value?: PartialMessage<TaskQueuePoller>): TaskQueuePoller {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.kind = 0;
+        message.workerInstanceId = "";
+        message.identity = "";
+        if (value !== undefined)
+            reflectionMergePartial<TaskQueuePoller>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: TaskQueuePoller): TaskQueuePoller {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* orcher.v1.TaskQueuePollerKind kind */ 1:
+                    message.kind = reader.int32();
+                    break;
+                case /* string worker_instance_id */ 2:
+                    message.workerInstanceId = reader.string();
+                    break;
+                case /* string identity */ 3:
+                    message.identity = reader.string();
+                    break;
+                case /* google.protobuf.Timestamp last_seen */ 4:
+                    message.lastSeen = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message.lastSeen);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: TaskQueuePoller, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* orcher.v1.TaskQueuePollerKind kind = 1; */
+        if (message.kind !== 0)
+            writer.tag(1, WireType.Varint).int32(message.kind);
+        /* string worker_instance_id = 2; */
+        if (message.workerInstanceId !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.workerInstanceId);
+        /* string identity = 3; */
+        if (message.identity !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.identity);
+        /* google.protobuf.Timestamp last_seen = 4; */
+        if (message.lastSeen)
+            Timestamp.internalBinaryWrite(message.lastSeen, writer.tag(4, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.TaskQueuePoller
+ */
+export const TaskQueuePoller = new TaskQueuePoller$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class DescribeTaskQueueResponse$Type extends MessageType<DescribeTaskQueueResponse> {
+    constructor() {
+        super("orcher.v1.DescribeTaskQueueResponse", [
+            { no: 1, name: "pollers", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => TaskQueuePoller },
+            { no: 2, name: "pollers_seen_within", kind: "message", T: () => Duration },
+            { no: 3, name: "workflow_last_polled_at", kind: "message", T: () => Timestamp },
+            { no: 4, name: "task_last_polled_at", kind: "message", T: () => Timestamp },
+            { no: 5, name: "scaled_on_demand", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<DescribeTaskQueueResponse>): DescribeTaskQueueResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.pollers = [];
+        message.scaledOnDemand = false;
+        if (value !== undefined)
+            reflectionMergePartial<DescribeTaskQueueResponse>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: DescribeTaskQueueResponse): DescribeTaskQueueResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated orcher.v1.TaskQueuePoller pollers */ 1:
+                    message.pollers.push(TaskQueuePoller.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* google.protobuf.Duration pollers_seen_within */ 2:
+                    message.pollersSeenWithin = Duration.internalBinaryRead(reader, reader.uint32(), options, message.pollersSeenWithin);
+                    break;
+                case /* google.protobuf.Timestamp workflow_last_polled_at */ 3:
+                    message.workflowLastPolledAt = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message.workflowLastPolledAt);
+                    break;
+                case /* google.protobuf.Timestamp task_last_polled_at */ 4:
+                    message.taskLastPolledAt = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message.taskLastPolledAt);
+                    break;
+                case /* bool scaled_on_demand */ 5:
+                    message.scaledOnDemand = reader.bool();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: DescribeTaskQueueResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated orcher.v1.TaskQueuePoller pollers = 1; */
+        for (let i = 0; i < message.pollers.length; i++)
+            TaskQueuePoller.internalBinaryWrite(message.pollers[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* google.protobuf.Duration pollers_seen_within = 2; */
+        if (message.pollersSeenWithin)
+            Duration.internalBinaryWrite(message.pollersSeenWithin, writer.tag(2, WireType.LengthDelimited).fork(), options).join();
+        /* google.protobuf.Timestamp workflow_last_polled_at = 3; */
+        if (message.workflowLastPolledAt)
+            Timestamp.internalBinaryWrite(message.workflowLastPolledAt, writer.tag(3, WireType.LengthDelimited).fork(), options).join();
+        /* google.protobuf.Timestamp task_last_polled_at = 4; */
+        if (message.taskLastPolledAt)
+            Timestamp.internalBinaryWrite(message.taskLastPolledAt, writer.tag(4, WireType.LengthDelimited).fork(), options).join();
+        /* bool scaled_on_demand = 5; */
+        if (message.scaledOnDemand !== false)
+            writer.tag(5, WireType.Varint).bool(message.scaledOnDemand);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.v1.DescribeTaskQueueResponse
+ */
+export const DescribeTaskQueueResponse = new DescribeTaskQueueResponse$Type();
 /**
  * @generated ServiceType for protobuf service orcher.v1.WorkflowService
  */
@@ -3960,5 +4302,6 @@ export const WorkflowService = new ServiceType("orcher.v1.WorkflowService", [
     { name: "BatchTerminateWorkflow", options: {}, I: BatchTerminateWorkflowRequest, O: BatchTerminateWorkflowResponse },
     { name: "BatchSendEvent", options: {}, I: BatchSendEventRequest, O: BatchSendEventResponse },
     { name: "BatchStartWorkflow", options: {}, I: BatchStartWorkflowRequest, O: BatchStartWorkflowResponse },
-    { name: "ReadRunStream", options: { "orcher.v1.experimental_method": true }, I: ReadRunStreamRequest, O: ReadRunStreamResponse }
+    { name: "ReadRunStream", options: { "orcher.v1.experimental_method": true }, I: ReadRunStreamRequest, O: ReadRunStreamResponse },
+    { name: "DescribeTaskQueue", options: {}, I: DescribeTaskQueueRequest, O: DescribeTaskQueueResponse }
 ]);

@@ -108,7 +108,7 @@ export type HandlerUpdateResponse = {
   result:
     | { Completed: { output: HandlerPayload } }
     | { Rejected: { message: string } }
-    | { Failed: { message: string } };
+    | { Failed: { message: string; errorType?: string } };
 };
 
 /** What running the workflow's code produced, as the executor reports it. */
@@ -943,7 +943,10 @@ function updateAnswer(response: HandlerUpdateResponse): UpdateAnswer {
   } else if ('Rejected' in result) {
     answer = { oneofKind: 'rejected', rejected: failure({ message: result.Rejected.message }) };
   } else {
-    answer = { oneofKind: 'failed', failed: failure({ message: result.Failed.message }) };
+    answer = {
+      oneofKind: 'failed',
+      failed: failure({ message: result.Failed.message, errorType: result.Failed.errorType ?? '' }),
+    };
   }
   return UpdateAnswer.create({ updateId: response.update_id, answer });
 }

@@ -66,7 +66,25 @@ describe('ctx.registerUpdateHandler', () => {
       [{ updateId: 'u-2', updateType: 'fail', args: new Uint8Array() }],
       ctx
     );
-    expect(answer.result).toEqual({ Failed: { message: 'no' } });
+    expect(answer.result).toEqual({ Failed: { message: 'no', errorType: 'Error' } });
+  });
+
+  it('tells the caller the type of error a handler threw', async () => {
+    class OutOfStock extends Error {
+      override name = 'OutOfStock';
+    }
+    const ctx = new WorkflowContext(execution as any, false, 0);
+    ctx.registerUpdateHandler('reserve', () => {
+      throw new OutOfStock('no stock left');
+    });
+
+    const [answer] = await (worker() as any).answerUpdates(
+      [{ updateId: 'u-4', updateType: 'reserve', args: new Uint8Array() }],
+      ctx
+    );
+    expect(answer.result).toEqual({
+      Failed: { message: 'no stock left', errorType: 'OutOfStock' },
+    });
   });
 
   it('rejects an update nothing handles', async () => {

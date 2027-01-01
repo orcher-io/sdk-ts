@@ -205,6 +205,26 @@ describe('ActorExecutor', () => {
       expect(result.result.length).toBe(0);
     });
 
+    it('names the type of error an operation threw', async () => {
+      class InsufficientFunds extends Error {
+        override name = 'InsufficientFunds';
+      }
+      @Actor()
+      class TestActor {
+        @Operation()
+        async process(_ctx: any) {
+          throw new InsufficientFunds('insufficient funds');
+        }
+      }
+
+      const executor = new ActorExecutor({ logger, stateClient });
+      const result = await executor.execute(createActorOperation());
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('insufficient funds');
+      expect(result.errorType).toBe('InsufficientFunds');
+    });
+
     it('should report success=true and duration', async () => {
       @Actor()
       class TestActor {
@@ -252,9 +272,7 @@ describe('ActorExecutor', () => {
       }
 
       const executor = new ActorExecutor({ logger, stateClient });
-      const result = await executor.execute(
-        createActorOperation({ actorName: 'Unknown' })
-      );
+      const result = await executor.execute(createActorOperation({ actorName: 'Unknown' }));
 
       expect(result.success).toBe(false);
       expect(result.error).toContain('Unknown');
@@ -274,9 +292,7 @@ describe('ActorExecutor', () => {
       }
 
       const executor = new ActorExecutor({ logger, stateClient });
-      const result = await executor.execute(
-        createActorOperation({ operation: 'nonExistentOp' })
-      );
+      const result = await executor.execute(createActorOperation({ operation: 'nonExistentOp' }));
 
       expect(result.success).toBe(false);
       expect(result.error).toContain('nonExistentOp');
@@ -293,9 +309,7 @@ describe('ActorExecutor', () => {
       }
 
       const executor = new ActorExecutor({ logger, stateClient });
-      const result = await executor.execute(
-        createActorOperation({ operation: 'unknownOp' })
-      );
+      const result = await executor.execute(createActorOperation({ operation: 'unknownOp' }));
 
       expect(result.success).toBe(false);
       expect(result.error).toContain('unknownOp');
@@ -525,9 +539,7 @@ describe('ActorExecutor', () => {
       }
 
       const executor = new ActorExecutor({ logger, stateClient });
-      await executor.execute(
-        createActorOperation({ mode: ProtoOperationMode.EXCLUSIVE })
-      );
+      await executor.execute(createActorOperation({ mode: ProtoOperationMode.EXCLUSIVE }));
 
       expect(capturedMode).toBe('exclusive');
     });
@@ -545,9 +557,7 @@ describe('ActorExecutor', () => {
       }
 
       const executor = new ActorExecutor({ logger, stateClient });
-      await executor.execute(
-        createActorOperation({ mode: ProtoOperationMode.SHARED })
-      );
+      await executor.execute(createActorOperation({ mode: ProtoOperationMode.SHARED }));
 
       expect(capturedMode).toBe('shared');
     });
@@ -565,9 +575,7 @@ describe('ActorExecutor', () => {
       }
 
       const executor = new ActorExecutor({ logger, stateClient });
-      await executor.execute(
-        createActorOperation({ mode: ProtoOperationMode.UNSPECIFIED })
-      );
+      await executor.execute(createActorOperation({ mode: ProtoOperationMode.UNSPECIFIED }));
 
       expect(capturedMode).toBe('exclusive');
     });
@@ -581,7 +589,6 @@ describe('ActorExecutor', () => {
           return { got: input };
         }
       }
-      void TestActor;
 
       const seen: string[] = [];
       const executor = new ActorExecutor({

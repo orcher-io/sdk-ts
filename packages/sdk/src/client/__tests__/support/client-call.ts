@@ -24,7 +24,7 @@ export function answer(what: ClientAnswer['answer']): Uint8Array {
 export function refusal(
   code: ErrorCode,
   message: string,
-  extra: { status?: WorkflowStatus; runId?: string } = {}
+  extra: { status?: WorkflowStatus; runId?: string; errorType?: string } = {}
 ): Uint8Array {
   return answer({
     oneofKind: 'error',
@@ -34,6 +34,7 @@ export function refusal(
       retryable: false,
       runId: extra.runId ?? '',
       status: extra.status ?? WorkflowStatus.UNSPECIFIED,
+      errorType: extra.errorType ?? '',
     },
   });
 }

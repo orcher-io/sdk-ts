@@ -1661,6 +1661,16 @@ export interface UpdateResult {
     } | {
         oneofKind: undefined;
     };
+    /**
+     * The application's type of the error the update failed or was refused
+     * with, such as the thrown exception's class, when result is
+     * error_message. The engine gives it to the caller as
+     * UpdateWorkflowResponse.failure.failure_type. Empty when the worker names
+     * none.
+     *
+     * @generated from protobuf field: string error_type = 5
+     */
+    errorType: string;
 }
 /**
  * RespondUpdateTaskRequest responds to workflow updates.
@@ -5001,7 +5011,8 @@ class UpdateResult$Type extends MessageType<UpdateResult> {
             { no: 1, name: "update_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "result_type", kind: "enum", T: () => ["orcher.v1.UpdateResultType", UpdateResultType, "UPDATE_RESULT_TYPE_"] },
             { no: 3, name: "answer", kind: "scalar", oneof: "result", T: 12 /*ScalarType.BYTES*/ },
-            { no: 4, name: "error_message", kind: "scalar", oneof: "result", T: 9 /*ScalarType.STRING*/ }
+            { no: 4, name: "error_message", kind: "scalar", oneof: "result", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "error_type", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<UpdateResult>): UpdateResult {
@@ -5009,6 +5020,7 @@ class UpdateResult$Type extends MessageType<UpdateResult> {
         message.updateId = "";
         message.resultType = 0;
         message.result = { oneofKind: undefined };
+        message.errorType = "";
         if (value !== undefined)
             reflectionMergePartial<UpdateResult>(this, message, value!);
         return message;
@@ -5036,6 +5048,9 @@ class UpdateResult$Type extends MessageType<UpdateResult> {
                         errorMessage: reader.string()
                     };
                     break;
+                case /* string error_type */ 5:
+                    message.errorType = reader.string();
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -5060,6 +5075,9 @@ class UpdateResult$Type extends MessageType<UpdateResult> {
         /* string error_message = 4; */
         if (message.result.oneofKind === "errorMessage")
             writer.tag(4, WireType.LengthDelimited).string(message.result.errorMessage);
+        /* string error_type = 5; */
+        if (message.errorType !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.errorType);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

@@ -1330,7 +1330,7 @@ export class Worker {
             oneofKind: 'failure',
             failure: {
               message: executed.error ?? 'Actor operation failed',
-              errorType: '',
+              errorType: executed.errorType ?? '',
               nonRetryable: false,
               code: FailureCode.APPLICATION,
               details: new Uint8Array(),
@@ -1626,11 +1626,12 @@ export class Worker {
           result: { Completed: { output } },
         });
       } catch (err) {
+        // The handler ran and threw: the caller is told its message and its
+        // error's type, named as a task's failure is.
+        const failure = describeTaskFailure(err);
         updateResults.push({
           update_id: updateId,
-          result: {
-            Failed: { message: err instanceof Error ? err.message : String(err) },
-          },
+          result: { Failed: { message: failure.message, errorType: failure.type } },
         });
       }
     }

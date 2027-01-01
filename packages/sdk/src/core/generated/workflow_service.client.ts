@@ -5,6 +5,8 @@
 import type { RpcTransport } from "@protobuf-ts/runtime-rpc";
 import type { ServiceInfo } from "@protobuf-ts/runtime-rpc";
 import { WorkflowService } from "./workflow_service";
+import type { DescribeTaskQueueResponse } from "./workflow_service";
+import type { DescribeTaskQueueRequest } from "./workflow_service";
 import type { ReadRunStreamResponse } from "./workflow_service";
 import type { ReadRunStreamRequest } from "./workflow_service";
 import type { BatchStartWorkflowResponse } from "./workflow_service";
@@ -171,6 +173,26 @@ export interface IWorkflowServiceClient {
      * @generated from protobuf rpc: ReadRunStream
      */
     readRunStream(input: ReadRunStreamRequest, options?: RpcOptions): UnaryCall<ReadRunStreamRequest, ReadRunStreamResponse>;
+    /**
+     * DescribeTaskQueue tells who serves a task queue: the worker processes
+     * seen polling it in the last minute, and when it was last polled at all.
+     * Clients use it to warn when a run is started on a queue that no worker
+     * polls, which otherwise waits with no sign of why.
+     *
+     * It reads only the caller's organization and the request's namespace,
+     * and needs the permission that reading runs there needs. Workers that
+     * name no organization serve every organization's runs, so they are
+     * counted for every caller too, with their identity and
+     * worker_instance_id left empty: those belong to the operator. A poll that
+     * names no worker process (worker_instance_id empty, as SDKs on sdk-core
+     * before 0.29 send) is not counted, and a worker whose every slot has been
+     * busy for the last minute has no poll open, so an empty answer means "no
+     * poll seen", not "no worker". Clients that warn should say so, and never
+     * fail a start because of it.
+     *
+     * @generated from protobuf rpc: DescribeTaskQueue
+     */
+    describeTaskQueue(input: DescribeTaskQueueRequest, options?: RpcOptions): UnaryCall<DescribeTaskQueueRequest, DescribeTaskQueueResponse>;
 }
 /**
  * WorkflowService provides the client API for starting and managing workflows.
@@ -354,5 +376,28 @@ export class WorkflowServiceClient implements IWorkflowServiceClient, ServiceInf
     readRunStream(input: ReadRunStreamRequest, options?: RpcOptions): UnaryCall<ReadRunStreamRequest, ReadRunStreamResponse> {
         const method = this.methods[14]!, opt = this._transport.mergeOptions(options);
         return stackIntercept<ReadRunStreamRequest, ReadRunStreamResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * DescribeTaskQueue tells who serves a task queue: the worker processes
+     * seen polling it in the last minute, and when it was last polled at all.
+     * Clients use it to warn when a run is started on a queue that no worker
+     * polls, which otherwise waits with no sign of why.
+     *
+     * It reads only the caller's organization and the request's namespace,
+     * and needs the permission that reading runs there needs. Workers that
+     * name no organization serve every organization's runs, so they are
+     * counted for every caller too, with their identity and
+     * worker_instance_id left empty: those belong to the operator. A poll that
+     * names no worker process (worker_instance_id empty, as SDKs on sdk-core
+     * before 0.29 send) is not counted, and a worker whose every slot has been
+     * busy for the last minute has no poll open, so an empty answer means "no
+     * poll seen", not "no worker". Clients that warn should say so, and never
+     * fail a start because of it.
+     *
+     * @generated from protobuf rpc: DescribeTaskQueue
+     */
+    describeTaskQueue(input: DescribeTaskQueueRequest, options?: RpcOptions): UnaryCall<DescribeTaskQueueRequest, DescribeTaskQueueResponse> {
+        const method = this.methods[15]!, opt = this._transport.mergeOptions(options);
+        return stackIntercept<DescribeTaskQueueRequest, DescribeTaskQueueResponse>("unary", this._transport, method, opt, input);
     }
 }

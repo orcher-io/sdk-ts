@@ -6,7 +6,7 @@
 
 import { ClientError, TimeoutError } from '../core/errors';
 import { hasValidNameCharacters, NAME_RULE } from '../core/names';
-import { wrapWorkflowError, wrapWorkflowResultError } from '../errors/from-native';
+import { updateFailure, wrapWorkflowError, wrapWorkflowResultError } from '../errors/from-native';
 import type { NativeClientHandle, Disposable, WorkflowExecutionDescription } from '../core/types';
 import { WorkflowStatus } from '../core/types';
 import * as protocol from './protocol';
@@ -562,7 +562,10 @@ export class WorkflowHandle<T = unknown> implements Disposable {
    * @param _options - Accepted for API compatibility; not used
    * @returns The update result
    * @throws {ClientError} If the update name is invalid
-   * @throws {OrcherError} If the update fails or is rejected
+   * @throws {UpdateFailedError} If the update's handler failed, with its own
+   *   message and error type; an {@link UpdateRejectedError}, a kind of it,
+   *   if the workflow refused it
+   * @throws {OrcherError} If the update could not be delivered
    *
    * @example
    * ```typescript
@@ -583,7 +586,8 @@ export class WorkflowHandle<T = unknown> implements Disposable {
       const answer = protocol.expect(
         await protocol.call(this.client, {
           oneofKind: 'update',
-          update: { workflow: this.ref, updateName, args: protocol.encodeJson(args) },
+          // No id: sdk-core names the update.
+          update: { workflow: this.ref, updateName, args: protocol.encodeJson(args), updateId: '' },
         }),
         'value'
       );
@@ -591,6 +595,10 @@ export class WorkflowHandle<T = unknown> implements Disposable {
     } catch (err) {
       if (err instanceof ClientError) {
         throw err;
+      }
+      const failed = updateFailure(err, this.workflowId, updateName);
+      if (failed) {
+        throw failed;
       }
       throw wrapWorkflowError(
         err,

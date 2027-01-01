@@ -298,6 +298,14 @@ export interface ClientError {
      * @generated from protobuf field: orcher.client.v1.WorkflowStatus status = 5
      */
     status: WorkflowStatus;
+    /**
+     * The type of error the application raised, for ERROR_CODE_UPDATE_REJECTED,
+     * ERROR_CODE_UPDATE_FAILED and ERROR_CODE_ACTOR_OPERATION_FAILED. Empty
+     * otherwise, and when the code that failed named none.
+     *
+     * @generated from protobuf field: string error_type = 6
+     */
+    errorType: string;
 }
 // ============================================================================
 // Shared vocabulary
@@ -803,6 +811,18 @@ export interface Update {
      * @generated from protobuf field: bytes args = 3
      */
     args: Uint8Array;
+    /**
+     * The id the update is known by. Empty: sdk-core chooses one for this
+     * call. Either way, sdk-core sends every attempt of the call under that
+     * id. A call under an id that is still waiting for its answer on the
+     * engine joins that update instead of starting a second one. The engine
+     * does not look up an update that was already answered, or whose caller
+     * left: asking again under its id after that can run the update again.
+     * On engines before 0.8.0, only calls that reach the same engine join.
+     *
+     * @generated from protobuf field: string update_id = 4
+     */
+    updateId: string;
 }
 /**
  * Cancel asks a run to cancel. Answered with Done.
@@ -1385,7 +1405,32 @@ export enum ErrorCode {
     /**
      * @generated from protobuf enum value: ERROR_CODE_UNKNOWN = 22;
      */
-    UNKNOWN = 22
+    UNKNOWN = 22,
+    /**
+     * The workflow refused the update before applying it: nothing changed.
+     * ClientError.message is the workflow's own message and error_type the
+     * type of error it raised.
+     *
+     * @generated from protobuf enum value: ERROR_CODE_UPDATE_REJECTED = 23;
+     */
+    UPDATE_REJECTED = 23,
+    /**
+     * The workflow's update handler failed while applying it: changes it made
+     * before failing may stand. Also for a failed update from an engine that
+     * does not tell a refusal apart. message and error_type as for a refusal.
+     *
+     * @generated from protobuf enum value: ERROR_CODE_UPDATE_FAILED = 24;
+     */
+    UPDATE_FAILED = 24,
+    /**
+     * The actor operation's handler failed. ClientError.message is its own
+     * message and error_type the type of error it raised, empty from an engine
+     * that does not pass it on. An operation that timed out or was cancelled
+     * keeps the codes it had.
+     *
+     * @generated from protobuf enum value: ERROR_CODE_ACTOR_OPERATION_FAILED = 25;
+     */
+    ACTOR_OPERATION_FAILED = 25
 }
 /**
  * WorkflowStatus is where a workflow run is.
@@ -1974,7 +2019,8 @@ class ClientError$Type extends MessageType<ClientError> {
             { no: 2, name: "message", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 3, name: "retryable", kind: "scalar", T: 8 /*ScalarType.BOOL*/ },
             { no: 4, name: "run_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 5, name: "status", kind: "enum", T: () => ["orcher.client.v1.WorkflowStatus", WorkflowStatus, "WORKFLOW_STATUS_"] }
+            { no: 5, name: "status", kind: "enum", T: () => ["orcher.client.v1.WorkflowStatus", WorkflowStatus, "WORKFLOW_STATUS_"] },
+            { no: 6, name: "error_type", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<ClientError>): ClientError {
@@ -1984,6 +2030,7 @@ class ClientError$Type extends MessageType<ClientError> {
         message.retryable = false;
         message.runId = "";
         message.status = 0;
+        message.errorType = "";
         if (value !== undefined)
             reflectionMergePartial<ClientError>(this, message, value!);
         return message;
@@ -2007,6 +2054,9 @@ class ClientError$Type extends MessageType<ClientError> {
                     break;
                 case /* orcher.client.v1.WorkflowStatus status */ 5:
                     message.status = reader.int32();
+                    break;
+                case /* string error_type */ 6:
+                    message.errorType = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2035,6 +2085,9 @@ class ClientError$Type extends MessageType<ClientError> {
         /* orcher.client.v1.WorkflowStatus status = 5; */
         if (message.status !== 0)
             writer.tag(5, WireType.Varint).int32(message.status);
+        /* string error_type = 6; */
+        if (message.errorType !== "")
+            writer.tag(6, WireType.LengthDelimited).string(message.errorType);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -3313,13 +3366,15 @@ class Update$Type extends MessageType<Update> {
         super("orcher.client.v1.Update", [
             { no: 1, name: "workflow", kind: "message", T: () => WorkflowRef },
             { no: 2, name: "update_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 3, name: "args", kind: "scalar", T: 12 /*ScalarType.BYTES*/ }
+            { no: 3, name: "args", kind: "scalar", T: 12 /*ScalarType.BYTES*/ },
+            { no: 4, name: "update_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<Update>): Update {
         const message = globalThis.Object.create((this.messagePrototype!));
         message.updateName = "";
         message.args = new Uint8Array(0);
+        message.updateId = "";
         if (value !== undefined)
             reflectionMergePartial<Update>(this, message, value!);
         return message;
@@ -3337,6 +3392,9 @@ class Update$Type extends MessageType<Update> {
                     break;
                 case /* bytes args */ 3:
                     message.args = reader.bytes();
+                    break;
+                case /* string update_id */ 4:
+                    message.updateId = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -3359,6 +3417,9 @@ class Update$Type extends MessageType<Update> {
         /* bytes args = 3; */
         if (message.args.length)
             writer.tag(3, WireType.LengthDelimited).bytes(message.args);
+        /* string update_id = 4; */
+        if (message.updateId !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.updateId);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

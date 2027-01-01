@@ -15,6 +15,7 @@ import type { ActorExecution, ActorStateClient } from '../actor/context';
 import type { ActorOperation as ActorOperationProto } from '../core/generated/actor_service';
 import { OperationMode as ProtoOperationMode } from '../core/generated/actor_service';
 import { ActorNotFoundError, OperationNotFoundError } from '../di/errors';
+import { describeTaskFailure } from './errors';
 import type { OperationMode } from '../di/types';
 import { parseJson } from '../core/json-text';
 import { within, type Interceptor } from './interceptors';
@@ -49,6 +50,8 @@ export interface ActorExecutionResult {
   success: boolean;
   /** Error message if failed */
   error?: string;
+  /** The type of error the operation threw, its name, if failed */
+  errorType?: string;
   /** Execution duration in milliseconds */
   duration: number;
 }
@@ -194,6 +197,8 @@ export class ActorExecutor {
         result: new Uint8Array(0),
         success: false,
         error: errorMessage,
+        // Named as a task's failure is, so the caller reads the same type.
+        errorType: describeTaskFailure(error).type,
         duration,
       };
     }

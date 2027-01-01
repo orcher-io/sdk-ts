@@ -207,6 +207,15 @@ export interface CompleteActorOperationRequest {
      * @generated from protobuf field: uint64 duration_ms = 8
      */
     durationMs: string;
+    /**
+     * The type of the error the operation failed with, if status is ERROR:
+     * the application's own name for it, such as the thrown exception's
+     * class. The engine passes it, with error_message and error_code, to the
+     * caller unchanged. Empty when the worker names none.
+     *
+     * @generated from protobuf field: string error_type = 9
+     */
+    errorType: string;
 }
 /**
  * CompleteActorOperationResponse acknowledges the outcome.
@@ -621,6 +630,17 @@ export interface InvokeOperationResponse {
      * @generated from protobuf field: uint64 duration_ms = 6
      */
     durationMs: string;
+    /**
+     * The type of the error the operation failed with, as the worker named it
+     * (CompleteActorOperationRequest.error_type), if status is ERROR. A
+     * worker's error_message and error_code reach the caller unchanged too.
+     * Empty for the engine's own failures (such as error_code NO_HANDLER or
+     * TIMEOUT), for a worker that names none, and from engines before the
+     * field: callers then go by error_code.
+     *
+     * @generated from protobuf field: string error_type = 7
+     */
+    errorType: string;
 }
 // ============================================================================
 // Handler Registration (Service -> Server)
@@ -660,6 +680,15 @@ export interface RegisterHandlersRequest {
      * @generated from protobuf field: string namespace = 4
      */
     namespace: string;
+    /**
+     * How often the service sends Heartbeat. The engine waits a little over
+     * two of these without one before it takes a service whose connections
+     * closed for gone, and fails the operations it was running. Unset or
+     * zero means the default of 10 seconds.
+     *
+     * @generated from protobuf field: google.protobuf.Duration heartbeat_interval = 5
+     */
+    heartbeatInterval?: Duration;
 }
 /**
  * ActorHandler is one actor operation a service can run.
@@ -1337,7 +1366,8 @@ class CompleteActorOperationRequest$Type extends MessageType<CompleteActorOperat
             { no: 5, name: "status", kind: "enum", T: () => ["orcher.v1.ExecutionStatus", ExecutionStatus, "EXECUTION_STATUS_"] },
             { no: 6, name: "error_message", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 7, name: "error_code", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 8, name: "duration_ms", kind: "scalar", T: 4 /*ScalarType.UINT64*/ }
+            { no: 8, name: "duration_ms", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 9, name: "error_type", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<CompleteActorOperationRequest>): CompleteActorOperationRequest {
@@ -1350,6 +1380,7 @@ class CompleteActorOperationRequest$Type extends MessageType<CompleteActorOperat
         message.errorMessage = "";
         message.errorCode = "";
         message.durationMs = "0";
+        message.errorType = "";
         if (value !== undefined)
             reflectionMergePartial<CompleteActorOperationRequest>(this, message, value!);
         return message;
@@ -1382,6 +1413,9 @@ class CompleteActorOperationRequest$Type extends MessageType<CompleteActorOperat
                     break;
                 case /* uint64 duration_ms */ 8:
                     message.durationMs = reader.uint64().toString();
+                    break;
+                case /* string error_type */ 9:
+                    message.errorType = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -1419,6 +1453,9 @@ class CompleteActorOperationRequest$Type extends MessageType<CompleteActorOperat
         /* uint64 duration_ms = 8; */
         if (message.durationMs !== "0")
             writer.tag(8, WireType.Varint).uint64(message.durationMs);
+        /* string error_type = 9; */
+        if (message.errorType !== "")
+            writer.tag(9, WireType.LengthDelimited).string(message.errorType);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2196,7 +2233,8 @@ class InvokeOperationResponse$Type extends MessageType<InvokeOperationResponse> 
             { no: 3, name: "error_message", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "error_code", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 5, name: "execution_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
-            { no: 6, name: "duration_ms", kind: "scalar", T: 4 /*ScalarType.UINT64*/ }
+            { no: 6, name: "duration_ms", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 7, name: "error_type", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
     override create(value?: PartialMessage<InvokeOperationResponse>): InvokeOperationResponse {
@@ -2207,6 +2245,7 @@ class InvokeOperationResponse$Type extends MessageType<InvokeOperationResponse> 
         message.errorCode = "";
         message.executionId = "";
         message.durationMs = "0";
+        message.errorType = "";
         if (value !== undefined)
             reflectionMergePartial<InvokeOperationResponse>(this, message, value!);
         return message;
@@ -2233,6 +2272,9 @@ class InvokeOperationResponse$Type extends MessageType<InvokeOperationResponse> 
                     break;
                 case /* uint64 duration_ms */ 6:
                     message.durationMs = reader.uint64().toString();
+                    break;
+                case /* string error_type */ 7:
+                    message.errorType = reader.string();
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2264,6 +2306,9 @@ class InvokeOperationResponse$Type extends MessageType<InvokeOperationResponse> 
         /* uint64 duration_ms = 6; */
         if (message.durationMs !== "0")
             writer.tag(6, WireType.Varint).uint64(message.durationMs);
+        /* string error_type = 7; */
+        if (message.errorType !== "")
+            writer.tag(7, WireType.LengthDelimited).string(message.errorType);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -2281,7 +2326,8 @@ class RegisterHandlersRequest$Type extends MessageType<RegisterHandlersRequest> 
             { no: 1, name: "service_id", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "handlers", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => ActorHandler },
             { no: 3, name: "metadata", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "scalar", T: 9 /*ScalarType.STRING*/ } },
-            { no: 4, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+            { no: 4, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "heartbeat_interval", kind: "message", T: () => Duration }
         ]);
     }
     override create(value?: PartialMessage<RegisterHandlersRequest>): RegisterHandlersRequest {
@@ -2310,6 +2356,9 @@ class RegisterHandlersRequest$Type extends MessageType<RegisterHandlersRequest> 
                     break;
                 case /* string namespace */ 4:
                     message.namespace = reader.string();
+                    break;
+                case /* google.protobuf.Duration heartbeat_interval */ 5:
+                    message.heartbeatInterval = Duration.internalBinaryRead(reader, reader.uint32(), options, message.heartbeatInterval);
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -2351,6 +2400,9 @@ class RegisterHandlersRequest$Type extends MessageType<RegisterHandlersRequest> 
         /* string namespace = 4; */
         if (message.namespace !== "")
             writer.tag(4, WireType.LengthDelimited).string(message.namespace);
+        /* google.protobuf.Duration heartbeat_interval = 5; */
+        if (message.heartbeatInterval)
+            Duration.internalBinaryWrite(message.heartbeatInterval, writer.tag(5, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

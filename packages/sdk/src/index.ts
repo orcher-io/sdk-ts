@@ -147,6 +147,10 @@ export {
   WorkflowCanceledError,
   WorkflowTerminatedError,
   WorkflowTimedOutError,
+  // What an update or an actor operation whose own handler failed rejects with.
+  UpdateFailedError,
+  UpdateRejectedError,
+  ActorOperationFailedError,
   TaskError,
   RateLimitedError,
   WorkerError,
@@ -164,7 +168,13 @@ export {
   toOrcherError,
   wrapError,
 } from './errors/index';
-export type { WorkflowOutcomeDetails, TaskFailureCode, TaskFailureDetails } from './errors/index';
+export type {
+  WorkflowOutcomeDetails,
+  TaskFailureCode,
+  TaskFailureDetails,
+  UpdateFailureDetails,
+  ActorOperationFailureDetails,
+} from './errors/index';
 
 // The durable task retry policy is the one public `RetryPolicy`. The SDK has no
 // in-process retry helper, because durable workflows delegate retries to the engine.

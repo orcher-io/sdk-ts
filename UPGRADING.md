@@ -15,6 +15,22 @@ what to use in place of anything deprecated.
 
 ## Unreleased
 
+A refused or failed update and a failed actor operation now reject with
+errors of their own, with the handler's own message and error type, as in
+every Orcher SDK. `handle.update()` rejected with an `OrcherError` of code
+`UNKNOWN` and a message starting "Internal SDK error: Update rejected:"; it
+now rejects with `UpdateFailedError` (code `UPDATE_FAILED`), or
+`UpdateRejectedError` (code `UPDATE_REJECTED`), a kind of `UpdateFailedError`,
+from an engine that tells a refusal apart. So `instanceof UpdateFailedError`
+catches both. `client.invokeActor()` for an operation whose handler threw now
+rejects with `ActorOperationFailedError` (code `ACTOR_OPERATION_FAILED`). Each
+carries `message`, what the handler said with nothing in front, and
+`errorType`, the name of the error it threw (undefined from an engine that
+does not pass it on), plus `workflowId` and `updateName`, or `actorName`,
+`key` and `operation`. Timeouts and cancellations keep their errors. On the
+worker, an update handler's and an actor operation's thrown error now reach
+the caller with its name as the type.
+
 A client or worker given no `serverUrl`, `namespace` or `apiKey` now reads
 `ORCHER_SERVER_URL`, `ORCHER_NAMESPACE` and `ORCHER_API_KEY`, before falling
 back to `http://localhost:50051`, `'default'` and no key, as every Orcher SDK

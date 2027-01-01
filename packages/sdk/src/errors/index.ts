@@ -81,6 +81,11 @@ export enum ErrorCode {
   QUERY_ERROR = 'QUERY_ERROR',
   QUERY_NOT_FOUND = 'QUERY_NOT_FOUND',
   QUERY_FAILED = 'QUERY_FAILED',
+
+  // What an application's own handler refused or failed with
+  UPDATE_REJECTED = 'UPDATE_REJECTED',
+  UPDATE_FAILED = 'UPDATE_FAILED',
+  ACTOR_OPERATION_FAILED = 'ACTOR_OPERATION_FAILED',
 }
 
 /**
@@ -194,6 +199,9 @@ export class OrchestrationError extends OrcherError {
       ErrorCode.WORKFLOW_TERMINATED,
       ErrorCode.WORKFLOW_TIMEOUT,
       ErrorCode.TASK_NOT_FOUND,
+      ErrorCode.UPDATE_REJECTED,
+      ErrorCode.UPDATE_FAILED,
+      ErrorCode.ACTOR_OPERATION_FAILED,
     ];
 
     return permanentCodes.includes(this.code) || this.severity === ErrorSeverity.CRITICAL;
@@ -924,4 +932,99 @@ export function wrapError<T extends (...args: any[]) => any>(
       throw toOrcherError(error);
     }
   };
+}
+
+/** What a failed update names besides its message. */
+export interface UpdateFailureDetails {
+  /** The workflow the update was sent to. */
+  workflowId: string;
+  /** The update's name. */
+  updateName: string;
+  /**
+   * The type of error the handler threw, for example its class name.
+   * Undefined when it named none or the engine does not pass it on.
+   */
+  errorType?: string;
+}
+
+/**
+ * An update whose handler failed while applying it: changes it made before
+ * failing may stand. `message` is what the handler said, with nothing in
+ * front.
+ *
+ * Every failed update arrives as this error until the engine tells a refusal
+ * apart, and a refusal is an {@link UpdateRejectedError}, a kind of this one.
+ * So `instanceof UpdateFailedError` keeps catching refusals after an engine
+ * upgrade.
+ */
+export class UpdateFailedError extends OrchestrationError {
+  /** The workflow the update was sent to. */
+  readonly workflowId: string;
+  /** The update's name. */
+  readonly updateName: string;
+  /** The type of error the handler threw, when it named one. */
+  readonly errorType: string | undefined;
+
+  constructor(
+    message: string,
+    details: UpdateFailureDetails,
+    code: ErrorCode = ErrorCode.UPDATE_FAILED
+  ) {
+    super(message, code, details);
+    this.name = 'UpdateFailedError';
+    this.workflowId = details.workflowId;
+    this.updateName = details.updateName;
+    this.errorType = details.errorType;
+  }
+}
+
+/**
+ * An update the workflow refused before applying it, so nothing changed.
+ * Only an engine that tells a refusal apart reports one.
+ */
+export class UpdateRejectedError extends UpdateFailedError {
+  constructor(message: string, details: UpdateFailureDetails) {
+    super(message, details, ErrorCode.UPDATE_REJECTED);
+    this.name = 'UpdateRejectedError';
+  }
+}
+
+/** What a failed actor operation names besides its message. */
+export interface ActorOperationFailureDetails {
+  /** The actor type. */
+  actorName: string;
+  /** The actor instance. */
+  key: string;
+  /** The operation called. */
+  operation: string;
+  /**
+   * The type of error the operation threw, for example its class name.
+   * Undefined when it named none or the engine does not pass it on.
+   */
+  errorType?: string;
+}
+
+/**
+ * An actor operation whose handler failed. `message` is what the operation
+ * said, with nothing in front. An operation that timed out or was canceled
+ * rejects with its own error.
+ */
+export class ActorOperationFailedError extends OrchestrationError {
+  /** The actor type. */
+  readonly actorName: string;
+  /** The actor instance. */
+  readonly key: string;
+  /** The operation called. */
+  readonly operation: string;
+  /** The type of error the operation threw, when it named one. */
+  readonly errorType: string | undefined;
+
+  constructor(message: string, details: ActorOperationFailureDetails) {
+    super(message, ErrorCode.ACTOR_OPERATION_FAILED, details);
+    this.name = 'ActorOperationFailedError';
+    this.actorName = details.actorName;
+    this.key = details.key;
+    this.operation = details.operation;
+    this.errorType = details.errorType;
+  }
 }

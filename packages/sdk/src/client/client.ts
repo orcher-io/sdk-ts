@@ -11,7 +11,7 @@ import { ClientError, wrapError } from '../core/errors';
 import { tlsForUrl } from '../core/tls';
 import { apiKeyOr, namespaceOr, serverUrlOr } from '../environment';
 import { PayloadEncryption, checkedCompression } from '../core/payload-options';
-import { wrapWorkflowError } from '../errors/from-native';
+import { actorOperationFailure, wrapWorkflowError } from '../errors/from-native';
 import { durationToMillis, optionalDurationToMillis } from '../workflow/types';
 import { getNativeModule } from '../core/native';
 import { forwardCoreLogs } from '../core/core-logs';
@@ -689,6 +689,10 @@ export class Client implements Disposable {
       }
       return undefined;
     } catch (err) {
+      const failed = actorOperationFailure(err, actorName, key, operation);
+      if (failed) {
+        throw failed;
+      }
       throw wrapError(
         err,
         `Failed to invoke actor operation ${actorName}.${operation} (key=${key})`

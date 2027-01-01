@@ -15,7 +15,12 @@
 
 import { wrapError } from '../core/errors';
 import type { OrcherError } from '../core/errors';
+import { ErrorCode as ProtocolErrorCode } from '../core/generated/client';
+import type { ClientError as ProtocolError } from '../core/generated/client';
 import {
+  ActorOperationFailedError,
+  UpdateFailedError,
+  UpdateRejectedError,
   ErrorCode,
   WorkflowError,
   WorkflowFailedError,
@@ -165,4 +170,58 @@ export function wrapWorkflowResultError(
       return endedBy ? endedBy(outcome, cause) : new WorkflowFailedError(outcome, failure, cause);
     }
   }
+}
+
+/** The refusal a call was answered with, when `error` is one. */
+function refusalOf(error: unknown): ProtocolError | undefined {
+  const refusal = (error as { refusal?: ProtocolError } | undefined)?.refusal;
+  return refusal && typeof refusal.code === 'number' ? refusal : undefined;
+}
+
+/**
+ * The error for an update whose handler refused or failed, when the engine
+ * answered with one; undefined for any other failure.
+ */
+export function updateFailure(
+  error: unknown,
+  workflowId: string,
+  updateName: string
+): UpdateFailedError | undefined {
+  const refusal = refusalOf(error);
+  if (
+    refusal?.code !== ProtocolErrorCode.UPDATE_FAILED &&
+    refusal?.code !== ProtocolErrorCode.UPDATE_REJECTED
+  ) {
+    return undefined;
+  }
+  const details = {
+    workflowId,
+    updateName,
+    ...(refusal.errorType ? { errorType: refusal.errorType } : {}),
+  };
+  return refusal.code === ProtocolErrorCode.UPDATE_REJECTED
+    ? new UpdateRejectedError(refusal.message, details)
+    : new UpdateFailedError(refusal.message, details);
+}
+
+/**
+ * The error for an actor operation whose handler failed, when the engine
+ * answered with one; undefined for any other failure.
+ */
+export function actorOperationFailure(
+  error: unknown,
+  actorName: string,
+  key: string,
+  operation: string
+): ActorOperationFailedError | undefined {
+  const refusal = refusalOf(error);
+  if (refusal?.code !== ProtocolErrorCode.ACTOR_OPERATION_FAILED) {
+    return undefined;
+  }
+  return new ActorOperationFailedError(refusal.message, {
+    actorName,
+    key,
+    operation,
+    ...(refusal.errorType ? { errorType: refusal.errorType } : {}),
+  });
 }
