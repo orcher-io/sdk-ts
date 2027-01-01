@@ -1104,6 +1104,164 @@ export interface ReplayViolation {
      */
     actual: string;
 }
+// ============================================================================
+// Wire metrics
+// ============================================================================
+
+/**
+ * WireMetrics is what a worker's calls to the engine have done since it
+ * started, as the host measures them the same way for every language: each
+ * RPC method's calls, latency, outcomes and retries, and the work handed to
+ * the language and reported back. Every count only grows, so a language that
+ * reports rates subtracts the previous copy. A language reads one copy at a
+ * time (orcher_host_wire_metrics in sdk-core's C interface) and reports it
+ * through its own metrics library.
+ *
+ * @generated from protobuf message orcher.host.v1.WireMetrics
+ */
+export interface WireMetrics {
+    /**
+     * Each RPC method's measurements, by its full gRPC path, such as
+     * `/orcher.v1.ExecutionService/PollTaskExecution`. A method the worker has
+     * not called is absent.
+     *
+     * @generated from protobuf field: map<string, orcher.host.v1.MethodMetrics> methods = 1
+     */
+    methods: {
+        [key: string]: MethodMetrics;
+    };
+    /**
+     * The work the worker handed to its language and reported back.
+     *
+     * @generated from protobuf field: orcher.host.v1.WorkMetrics work = 2
+     */
+    work?: WorkMetrics;
+    /**
+     * Upper bounds, in milliseconds, of the latency buckets in every
+     * MethodMetrics.latency_buckets, in rising order. Sent with each copy so a
+     * host that changes its buckets needs no change in the language.
+     *
+     * @generated from protobuf field: repeated uint64 latency_bucket_bounds_ms = 3
+     */
+    latencyBucketBoundsMs: string[];
+}
+/**
+ * MethodMetrics is what the worker's calls of one RPC method have done.
+ *
+ * @generated from protobuf message orcher.host.v1.MethodMetrics
+ */
+export interface MethodMetrics {
+    /**
+     * Calls sent.
+     *
+     * @generated from protobuf field: uint64 calls = 1
+     */
+    calls: string;
+    /**
+     * Calls the engine answered with a gRPC status other than OK, by the
+     * status's code number. A code no call got is absent.
+     *
+     * @generated from protobuf field: map<int32, uint64> status_errors = 2
+     */
+    statusErrors: {
+        [key: number]: string;
+    };
+    /**
+     * Calls that got no answer from the engine: the connection or transport
+     * failed.
+     *
+     * @generated from protobuf field: uint64 transport_errors = 3
+     */
+    transportErrors: string;
+    /**
+     * Calls sent again after an earlier attempt of the same call failed.
+     *
+     * @generated from protobuf field: uint64 retries = 4
+     */
+    retries: string;
+    /**
+     * Calls by latency to the first response: one count for each bound in
+     * WireMetrics.latency_bucket_bounds_ms (calls at or under it and over the
+     * one before), and one more, last, for calls slower than the last bound.
+     *
+     * @generated from protobuf field: repeated uint64 latency_buckets = 5
+     */
+    latencyBuckets: string[];
+    /**
+     * The sum of all calls' latencies, in microseconds.
+     *
+     * @generated from protobuf field: uint64 latency_total_us = 6
+     */
+    latencyTotalUs: string;
+}
+/**
+ * WorkMetrics is the work a worker handed to its language and the outcomes
+ * it sent back.
+ *
+ * @generated from protobuf message orcher.host.v1.WorkMetrics
+ */
+export interface WorkMetrics {
+    /**
+     * Workflow activations handed to the language.
+     *
+     * @generated from protobuf field: uint64 activations = 1
+     */
+    activations: string;
+    /**
+     * Journal entries those activations carried.
+     *
+     * @generated from protobuf field: uint64 activation_journal_entries = 2
+     */
+    activationJournalEntries: string;
+    /**
+     * Workflow activation outcomes sent: completions and failures.
+     *
+     * @generated from protobuf field: uint64 workflow_reports = 3
+     */
+    workflowReports: string;
+    /**
+     * Commands those completions carried.
+     *
+     * @generated from protobuf field: uint64 workflow_commands = 4
+     */
+    workflowCommands: string;
+    /**
+     * Workflow activation outcomes sent as failures.
+     *
+     * @generated from protobuf field: uint64 workflow_failures = 5
+     */
+    workflowFailures: string;
+    /**
+     * Tasks handed to the language.
+     *
+     * @generated from protobuf field: uint64 tasks = 6
+     */
+    tasks: string;
+    /**
+     * Bytes of those tasks' input.
+     *
+     * @generated from protobuf field: uint64 task_input_bytes = 7
+     */
+    taskInputBytes: string;
+    /**
+     * Task outcomes sent: completions and failures.
+     *
+     * @generated from protobuf field: uint64 task_reports = 8
+     */
+    taskReports: string;
+    /**
+     * Bytes of the results those completions carried.
+     *
+     * @generated from protobuf field: uint64 task_result_bytes = 9
+     */
+    taskResultBytes: string;
+    /**
+     * Task outcomes sent as failures.
+     *
+     * @generated from protobuf field: uint64 task_failures = 10
+     */
+    taskFailures: string;
+}
 /**
  * ActorMode is how an operation shares an actor with others.
  *
@@ -3518,3 +3676,323 @@ class ReplayViolation$Type extends MessageType<ReplayViolation> {
  * @generated MessageType for protobuf message orcher.host.v1.ReplayViolation
  */
 export const ReplayViolation = new ReplayViolation$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class WireMetrics$Type extends MessageType<WireMetrics> {
+    constructor() {
+        super("orcher.host.v1.WireMetrics", [
+            { no: 1, name: "methods", kind: "map", K: 9 /*ScalarType.STRING*/, V: { kind: "message", T: () => MethodMetrics } },
+            { no: 2, name: "work", kind: "message", T: () => WorkMetrics },
+            { no: 3, name: "latency_bucket_bounds_ms", kind: "scalar", repeat: 1 /*RepeatType.PACKED*/, T: 4 /*ScalarType.UINT64*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<WireMetrics>): WireMetrics {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.methods = {};
+        message.latencyBucketBoundsMs = [];
+        if (value !== undefined)
+            reflectionMergePartial<WireMetrics>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: WireMetrics): WireMetrics {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* map<string, orcher.host.v1.MethodMetrics> methods */ 1:
+                    this.binaryReadMap1(message.methods, reader, options);
+                    break;
+                case /* orcher.host.v1.WorkMetrics work */ 2:
+                    message.work = WorkMetrics.internalBinaryRead(reader, reader.uint32(), options, message.work);
+                    break;
+                case /* repeated uint64 latency_bucket_bounds_ms */ 3:
+                    if (wireType === WireType.LengthDelimited)
+                        for (let e = reader.int32() + reader.pos; reader.pos < e;)
+                            message.latencyBucketBoundsMs.push(reader.uint64().toString());
+                    else
+                        message.latencyBucketBoundsMs.push(reader.uint64().toString());
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    private binaryReadMap1(map: WireMetrics["methods"], reader: IBinaryReader, options: BinaryReadOptions): void {
+        let len = reader.uint32(), end = reader.pos + len, key: keyof WireMetrics["methods"] | undefined, val: WireMetrics["methods"][any] | undefined;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case 1:
+                    key = reader.string();
+                    break;
+                case 2:
+                    val = MethodMetrics.internalBinaryRead(reader, reader.uint32(), options);
+                    break;
+                default: throw new globalThis.Error("unknown map entry field for orcher.host.v1.WireMetrics.methods");
+            }
+        }
+        map[key ?? ""] = val ?? MethodMetrics.create();
+    }
+    override internalBinaryWrite(message: WireMetrics, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* map<string, orcher.host.v1.MethodMetrics> methods = 1; */
+        for (let k of globalThis.Object.keys(message.methods)) {
+            writer.tag(1, WireType.LengthDelimited).fork().tag(1, WireType.LengthDelimited).string(k);
+            writer.tag(2, WireType.LengthDelimited).fork();
+            MethodMetrics.internalBinaryWrite(message.methods[k], writer, options);
+            writer.join().join();
+        }
+        /* orcher.host.v1.WorkMetrics work = 2; */
+        if (message.work)
+            WorkMetrics.internalBinaryWrite(message.work, writer.tag(2, WireType.LengthDelimited).fork(), options).join();
+        /* repeated uint64 latency_bucket_bounds_ms = 3; */
+        if (message.latencyBucketBoundsMs.length) {
+            writer.tag(3, WireType.LengthDelimited).fork();
+            for (let i = 0; i < message.latencyBucketBoundsMs.length; i++)
+                writer.uint64(message.latencyBucketBoundsMs[i]);
+            writer.join();
+        }
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.WireMetrics
+ */
+export const WireMetrics = new WireMetrics$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class MethodMetrics$Type extends MessageType<MethodMetrics> {
+    constructor() {
+        super("orcher.host.v1.MethodMetrics", [
+            { no: 1, name: "calls", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 2, name: "status_errors", kind: "map", K: 5 /*ScalarType.INT32*/, V: { kind: "scalar", T: 4 /*ScalarType.UINT64*/ } },
+            { no: 3, name: "transport_errors", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 4, name: "retries", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 5, name: "latency_buckets", kind: "scalar", repeat: 1 /*RepeatType.PACKED*/, T: 4 /*ScalarType.UINT64*/ },
+            { no: 6, name: "latency_total_us", kind: "scalar", T: 4 /*ScalarType.UINT64*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<MethodMetrics>): MethodMetrics {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.calls = "0";
+        message.statusErrors = {};
+        message.transportErrors = "0";
+        message.retries = "0";
+        message.latencyBuckets = [];
+        message.latencyTotalUs = "0";
+        if (value !== undefined)
+            reflectionMergePartial<MethodMetrics>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: MethodMetrics): MethodMetrics {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* uint64 calls */ 1:
+                    message.calls = reader.uint64().toString();
+                    break;
+                case /* map<int32, uint64> status_errors */ 2:
+                    this.binaryReadMap2(message.statusErrors, reader, options);
+                    break;
+                case /* uint64 transport_errors */ 3:
+                    message.transportErrors = reader.uint64().toString();
+                    break;
+                case /* uint64 retries */ 4:
+                    message.retries = reader.uint64().toString();
+                    break;
+                case /* repeated uint64 latency_buckets */ 5:
+                    if (wireType === WireType.LengthDelimited)
+                        for (let e = reader.int32() + reader.pos; reader.pos < e;)
+                            message.latencyBuckets.push(reader.uint64().toString());
+                    else
+                        message.latencyBuckets.push(reader.uint64().toString());
+                    break;
+                case /* uint64 latency_total_us */ 6:
+                    message.latencyTotalUs = reader.uint64().toString();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    private binaryReadMap2(map: MethodMetrics["statusErrors"], reader: IBinaryReader, options: BinaryReadOptions): void {
+        let len = reader.uint32(), end = reader.pos + len, key: keyof MethodMetrics["statusErrors"] | undefined, val: MethodMetrics["statusErrors"][any] | undefined;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case 1:
+                    key = reader.int32();
+                    break;
+                case 2:
+                    val = reader.uint64().toString();
+                    break;
+                default: throw new globalThis.Error("unknown map entry field for orcher.host.v1.MethodMetrics.status_errors");
+            }
+        }
+        map[key ?? 0] = val ?? "0";
+    }
+    override internalBinaryWrite(message: MethodMetrics, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* uint64 calls = 1; */
+        if (message.calls !== "0")
+            writer.tag(1, WireType.Varint).uint64(message.calls);
+        /* map<int32, uint64> status_errors = 2; */
+        for (let k of globalThis.Object.keys(message.statusErrors))
+            writer.tag(2, WireType.LengthDelimited).fork().tag(1, WireType.Varint).int32(parseInt(k)).tag(2, WireType.Varint).uint64(message.statusErrors[k as any]).join();
+        /* uint64 transport_errors = 3; */
+        if (message.transportErrors !== "0")
+            writer.tag(3, WireType.Varint).uint64(message.transportErrors);
+        /* uint64 retries = 4; */
+        if (message.retries !== "0")
+            writer.tag(4, WireType.Varint).uint64(message.retries);
+        /* repeated uint64 latency_buckets = 5; */
+        if (message.latencyBuckets.length) {
+            writer.tag(5, WireType.LengthDelimited).fork();
+            for (let i = 0; i < message.latencyBuckets.length; i++)
+                writer.uint64(message.latencyBuckets[i]);
+            writer.join();
+        }
+        /* uint64 latency_total_us = 6; */
+        if (message.latencyTotalUs !== "0")
+            writer.tag(6, WireType.Varint).uint64(message.latencyTotalUs);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.MethodMetrics
+ */
+export const MethodMetrics = new MethodMetrics$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class WorkMetrics$Type extends MessageType<WorkMetrics> {
+    constructor() {
+        super("orcher.host.v1.WorkMetrics", [
+            { no: 1, name: "activations", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 2, name: "activation_journal_entries", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 3, name: "workflow_reports", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 4, name: "workflow_commands", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 5, name: "workflow_failures", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 6, name: "tasks", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 7, name: "task_input_bytes", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 8, name: "task_reports", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 9, name: "task_result_bytes", kind: "scalar", T: 4 /*ScalarType.UINT64*/ },
+            { no: 10, name: "task_failures", kind: "scalar", T: 4 /*ScalarType.UINT64*/ }
+        ]);
+    }
+    override create(value?: PartialMessage<WorkMetrics>): WorkMetrics {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.activations = "0";
+        message.activationJournalEntries = "0";
+        message.workflowReports = "0";
+        message.workflowCommands = "0";
+        message.workflowFailures = "0";
+        message.tasks = "0";
+        message.taskInputBytes = "0";
+        message.taskReports = "0";
+        message.taskResultBytes = "0";
+        message.taskFailures = "0";
+        if (value !== undefined)
+            reflectionMergePartial<WorkMetrics>(this, message, value!);
+        return message;
+    }
+    override internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: WorkMetrics): WorkMetrics {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* uint64 activations */ 1:
+                    message.activations = reader.uint64().toString();
+                    break;
+                case /* uint64 activation_journal_entries */ 2:
+                    message.activationJournalEntries = reader.uint64().toString();
+                    break;
+                case /* uint64 workflow_reports */ 3:
+                    message.workflowReports = reader.uint64().toString();
+                    break;
+                case /* uint64 workflow_commands */ 4:
+                    message.workflowCommands = reader.uint64().toString();
+                    break;
+                case /* uint64 workflow_failures */ 5:
+                    message.workflowFailures = reader.uint64().toString();
+                    break;
+                case /* uint64 tasks */ 6:
+                    message.tasks = reader.uint64().toString();
+                    break;
+                case /* uint64 task_input_bytes */ 7:
+                    message.taskInputBytes = reader.uint64().toString();
+                    break;
+                case /* uint64 task_reports */ 8:
+                    message.taskReports = reader.uint64().toString();
+                    break;
+                case /* uint64 task_result_bytes */ 9:
+                    message.taskResultBytes = reader.uint64().toString();
+                    break;
+                case /* uint64 task_failures */ 10:
+                    message.taskFailures = reader.uint64().toString();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    override internalBinaryWrite(message: WorkMetrics, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* uint64 activations = 1; */
+        if (message.activations !== "0")
+            writer.tag(1, WireType.Varint).uint64(message.activations);
+        /* uint64 activation_journal_entries = 2; */
+        if (message.activationJournalEntries !== "0")
+            writer.tag(2, WireType.Varint).uint64(message.activationJournalEntries);
+        /* uint64 workflow_reports = 3; */
+        if (message.workflowReports !== "0")
+            writer.tag(3, WireType.Varint).uint64(message.workflowReports);
+        /* uint64 workflow_commands = 4; */
+        if (message.workflowCommands !== "0")
+            writer.tag(4, WireType.Varint).uint64(message.workflowCommands);
+        /* uint64 workflow_failures = 5; */
+        if (message.workflowFailures !== "0")
+            writer.tag(5, WireType.Varint).uint64(message.workflowFailures);
+        /* uint64 tasks = 6; */
+        if (message.tasks !== "0")
+            writer.tag(6, WireType.Varint).uint64(message.tasks);
+        /* uint64 task_input_bytes = 7; */
+        if (message.taskInputBytes !== "0")
+            writer.tag(7, WireType.Varint).uint64(message.taskInputBytes);
+        /* uint64 task_reports = 8; */
+        if (message.taskReports !== "0")
+            writer.tag(8, WireType.Varint).uint64(message.taskReports);
+        /* uint64 task_result_bytes = 9; */
+        if (message.taskResultBytes !== "0")
+            writer.tag(9, WireType.Varint).uint64(message.taskResultBytes);
+        /* uint64 task_failures = 10; */
+        if (message.taskFailures !== "0")
+            writer.tag(10, WireType.Varint).uint64(message.taskFailures);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message orcher.host.v1.WorkMetrics
+ */
+export const WorkMetrics = new WorkMetrics$Type();
